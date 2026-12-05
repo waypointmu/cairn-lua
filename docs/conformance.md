@@ -1,0 +1,141 @@
+# Conformance
+
+This page records what cairn-lua targets, what was checked, and every place it differs from
+cairn-js or from GMCP+ 3.3.12. A difference is kept in one place in the code where it can be.
+
+## Target
+
+- **Spec.** GMCP+ 3.3.12 says scripts are Lua 5.4. cairn (3.2.10) is the library the spec suggests.
+- **Host.** WaypointMU embeds gopher-lua. Its README says "GopherLua is a Lua5.1(+ goto statement in
+  Lua5.2) VM", and its tests live in `_lua5.1-tests`. So the code is written for **Lua 5.1**, the
+  language the host runs.
+- **Why 5.1 and not 5.4.** The library runs on the host, and a 5.4-only construct would fail to
+  load there. The 5.4 features a library would reach for (integer division, bitwise operators,
+  `goto`, `utf8`, `math.type`, `table.unpack`) are avoided. Where the two versions name a library
+  function differently, one shim covers both (below).
+- **5.4.** The code is written to also load under Lua 5.4 (the shim covers its differences), but
+  this has not been run under 5.4: no Lua 5.4 interpreter was available when this was built. A port
+  to a 5.4 host should run `lua tests/behaviour.lua` first.
+
+## Language
+
+The rules the sources keep (checked by a grep for each construct, see the verification below):
+
+| Avoided | Why | Used instead |
+|---|---|---|
+| `//`, `&`, `\|`, `~`, `<<`, `>>` | 5.3+ operators | `math.floor(a / b)`, arithmetic |
+| `goto`, `::label::` | 5.2+ | loops and `return` |
+| `utf8`, `math.type`, `table.pack`, `table.move` | 5.3+ libraries | `string` and loops |
+| `table.unpack` | 5.2+ name | `core.unpack`, which is `unpack or table.unpack` |
+| `string.format("%d")` on non-integers | 5.4 refuses a fractional `%d` | rounded values; `%4d` only on integral readings |
+| `__len` on tables, `__close`, `__gc` | 5.1 has no `__len` for tables | none needed |
+
+The compatibility shims live in `src/core.lua`, and nowhere else:
+
+- `core.unpack`: `unpack` in 5.1, `table.unpack` in 5.4.
+- `core.numstr(n)`: `string.format("%.14g", n)`. Lua's `tostring` is `%.14g` in 5.1 and adds `.0` to
+  whole floats in 5.4; the JavaScript text of a number is `%.14g`.
+
+## Verification
+
+Run from the repository root:
+
+    lua tests/behaviour.lua
+
+No `lua` was on PATH here, so the tests were run on the host's own VM. A scratch Go program, in the
+session scratchpad and not in this repository, requires `github.com/waypointmu/gopher-lua` with a
+`replace` pointing at `/Users/rock/mush/squat/gopher-lua`, sets the global `CAIRN_ROOT` to the
+repository, and runs the script with `DoFile`:
+
+    luarunner <repository root> tests/behaviour.lua
+
+Result on gopher-lua (Lua 5.1): `cairn lua behaviour: 69 passed, 0 failed`.
+
+The API reference is checked with `python3 tools/apidoc.py --strict`: 15 modules, 0 undocumented
+exports.
+
+What the behaviour tests cover:
+
+| Spec | Checked |
+|---|---|
+| 3.2.17 easing | the spec's formula values; start 0 and end 1 for every named easing; `UNKNOWN_EASING` for names outside the vocabulary and for `steps(0)` |
+| 3.2.17 animation | degrade on a host without animation: the end state is set at once, the handle is done, `onDone` calls at once; `LIMIT_EXCEEDED`; `UNKNOWN_EFFECT`; `sequence`, `parallel`, `stop`, `pause`, `resume` on handles; the legacy four-argument form |
+| 3.2.10 names | every name of the interface exists; the spec's widgets exist; every factory builds an element of its kind |
+| 3.2.10 stubs | `Graph`, `Slider`, `Joystick`, `Lights`, `Viewscreen` draw and keep their end state; `cairn.features` is empty |
+| 3.2.4 widgets | the widget factories build elements with the core props |
+| host ABI | `install` publishes the API on the host global; a library call reaches the host through `abi`; a window opens with its spec; patches address the tree; a batch sends one patch per tree |
+| events | a press reaches the element and bubbles; `stopPropagation` stops it; a window close reaches its listeners |
+| containers, from, screens, themes, data, workspaces | children, removal and find; a plain table tree builds; a screen sends its frame; the theme and its state; package data; a workspace sends its keymap and answers a prompt, and a cancelled prompt gives nil |
+| errors | errors are tables with `code` and `message`; `CairnUnsupported` carries its name and feature |
+
+## Divergences from cairn-js
+
+Each is a deliberate difference of the Lua form; none changes a public name.
+
+1. **Methods and properties.** Lua methods are called with a colon: `el:animate(to, opts)`,
+   `wm:window(opts, ...)`. Properties are read and written as fields: `el.text`, `el.visible = false`,
+   `window.title`. They are accessors (`Class._getters.name` and `_setters.name`, run by
+   `__index` and `__newindex`). Namespaces that are plain objects in JavaScript (`cairn.anim`,
+   `cairn.data`, `cairn.themes`, and the module functions) are called with a dot.
+2. **Batching.** JavaScript queues patches to the end of the turn with a microtask. Lua has no
+   microtask, so a patch is sent at the end of the call that queued it. `cairn.batch(fn)` (and
+   `wm:batch(fn)`) runs `fn` and sends its changes as one patch per tree. The per-turn form is not
+   reproduced: a package that wants one patch for several changes wraps them in `batch`.
+3. **Promises.** `workspace.prompt` and `workspace.confirm` take a callback instead of returning a
+   Promise: `ws:prompt(label, default, function(answer) ... end)`. The callback is called once, with
+   nil for a cancelled prompt, and with `true` or `false` for `confirm`.
+4. **`undefined` and `null`.** Lua has one absent value, `nil`. A prop set to `nil` is removed, and
+   the patch carries `nil`. JavaScript's `null` cannot be sent; the host sees no value. Where
+   JavaScript writes `x ?? d`, the library writes `core.nullish(x, d)`, which keeps `false` and `0`.
+5. **Module names and loading.** cairn-js is ES modules. cairn-lua names its modules `cairn`,
+   `cairn.<m>` and `cairn.host.<h>`, which a host's searcher maps to files (see
+   [architecture.md](architecture.md#module-names-and-the-searcher)). The host file is
+   `hosts/cairn.wpmu.lua`, not `hosts/cairn.wpmu.js`, and is reached through `src/host.lua`.
+6. **Errors.** Errors are tables with `name`, `code` and `message` (and `cairnName`, `feature` for
+   `UNSUPPORTED`), made by `CairnError(code, message)` and `CairnUnsupported(name, feature)`, and
+   raised with `error()`. They are not `Error` instances. `tostring(e)` gives
+   `CairnError [CODE]: message`.
+7. **Plain `Error`s.** cairn-js throws `Error` for a `List` with a function `verbFor`, for an `Image`
+   without `alt`, and for an unknown `from` element. These are string errors in Lua, with the same
+   text, since they carry no code.
+8. **Types.** TypeScript interfaces (`ThemeSpec`, `WindowOptions`, `WorkspaceSpec`, `TweenOptions`,
+   `EffectOptions`) have no Lua form. Their fields are documented as the options table with `@param`
+   and `@field`.
+9. **Order.** Lua tables have no insertion order. Patch lists are built in the order the code walks
+   them, but the order of props in `from`'s spec and of a window's `on` events is by `pairs`. A
+   `Lights` panel keeps its own order list, so its markers draw in the order the lights were added,
+   as in cairn-js.
+10. **Text.** Lua strings are bytes. The graph's block characters and the lights' `●` and `○` are
+    whole UTF-8 strings in a table, never indexed. `Joystick` pads with `%4d` where cairn-js uses
+    `padStart(4)`.
+11. **Rounding.** `Math.round(x)` is `math.floor(x + 0.5)`, as JavaScript rounds halves upward.
+12. **Three cairn-js defects were not reproduced.**
+    - `Workspace.elements` is documented as the elements of the panes, but cairn-js never fills it
+      (the `els` list is local to `workspace()`). cairn-lua fills it.
+    - The `Screen.dispose` comment in cairn-js says it removes "the screen and its windows", but the
+      code only sets the frame to null. cairn-lua does what the code does, and its comment says
+      so.
+    - cairn-js's `_apply` switch takes `min` and `max` as layout bounds, so a numeric `max` (a
+      gauge's range, `Gauge({ max = 100 })`, the bar's `max`) is never set as a prop. cairn-lua sends
+      a number as the widget prop and a table as the layout bounds (`src/element.lua`, the `min`/`max`
+      branch). cairn-js needs the same test.
+13. **`cairn.anim.stop`, `pause`, `resume`.** GMCP+ 3.2.17 lists these as `cairn.anim` calls. cairn-js
+    has no such functions, so `cairn.anim.stop(h)` fails there. cairn-lua adds them as thin
+    wrappers over the handle methods. cairn-js should gain them too.
+14. **Setting `Slider.value`.** cairn-js's getter-only `value` throws in strict mode. cairn-lua's
+    `value` setter raises a string error that says to call `slider:set(v)`.
+15. **`Window:float()`** with no position sends `nil` as the third argument, where cairn-js sends
+    `null`.
+16. **Tests.** cairn-js's `tests/behaviour.mjs` runs on its built bundle. The Lua tests run the
+    sources directly, with a loader that maps the module names; there is no build.
+
+## Divergences from GMCP+ 3.3.12
+
+1. **Language.** 3.3.12 gives Lua 5.4. cairn-lua targets the host's Lua 5.1 subset (see
+   [Target](#target)). The code also avoids 5.4-only names, so a 5.4 host can load it, but that
+   has not been run.
+2. **Module loading.** 3.3.12 says `require` loads the package's own files by relative path. cairn's
+   own modules are loaded through the host's searcher under the `cairn` names, so they do not
+   collide with a package's files.
+3. **The `gnext` core API** is not part of cairn and is not written here. cairn is for drawing; a
+   package uses `gnext` for data and events (3.3.12).
