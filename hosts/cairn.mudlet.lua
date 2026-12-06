@@ -6,13 +6,15 @@
 -- (waypointmu-libs/mudlet-lua/files/lua/geyser) and the engine's lang/lua/mudlet, but no Mudlet
 -- install and no Lua interpreter were available, so nothing here has been run.
 --
--- Shape: the same table as hosts/cairn.wpmu.lua, so src/host.lua can point here unchanged.
+-- Shape: the same table as hosts/cairn.wpmu.lua (wm, anim, workspace, catalogue, callback, log,
+-- install), so src/host.lua can point here unchanged.
 --
 -- Layers. Each entry says which layer it goes through:
 --   [Geyser] a Geyser class or method (files/lua/geyser). Geyser calls the Mudlet C functions.
---   [C]      a Mudlet C function called directly (echo, registerAnonymousEventHandler,
---            getMainWindowSize, setLabelToolTip). cecho is GUIUtils.lua, built on echo.
---   [Lua]    state kept in this file, because Mudlet has no object for it. Nothing is drawn.
+--   [C]      a Mudlet C function called directly. The engine implements each one in
+--            lang/lua/mudlet. cecho is GUIUtils.lua.
+--   [Lua]    state kept in this file, with no Mudlet object behind it. Bindings and events are
+--            routed here.
 --   [stub]   degraded: returns the neutral value cairn expects. The reason is in the comment.
 
 -- ---------------------------------------------------------------------------------------------
@@ -23,7 +25,7 @@ local function neutral(value)
   return function() return value end
 end
 
--- A name safe for a Mudlet window name (they are global).
+-- A name safe for a Mudlet object name (they are global).
 local function safeName(s)
   return (tostring(s):gsub("[^%w_]", "_"))
 end
@@ -38,6 +40,11 @@ local function geyserLen(v)
   return nil
 end
 
+-- A fraction (0 to 1) as a Geyser percent string.
+local function pct(f)
+  return string.format("%.4f%%", f * 100)
+end
+
 -- [C] echo, with cecho (GUIUtils.lua) colouring the level prefix. The text goes through echo,
 -- so colour tags inside it are not read.
 local function log(level, text)
@@ -46,40 +53,52 @@ local function log(level, text)
   echo(tostring(text) .. "\n")
 end
 
+local warned = {}
+local function warnOnce(key, text)
+  if not warned[key] then
+    warned[key] = true
+    log("info", text)
+  end
+end
+
 -- ---------------------------------------------------------------------------------------------
 -- State kept on this side. Mudlet has no retained tree, so cairn's nodes map to Geyser objects
--- here. trees[windowId].nodes[cairnId] = { id, name, widget, obj, parent, children, props }.
+-- here. trees[treeName].nodes[cairnId] = record { id, name, widget, obj, parent, children,
+-- props, tree, on, live, binds, inner, rowObjs }.
 
-local trees = {}        -- window id (also the tree name) -> { nodes = {} }
+local trees = {}        -- tree name -> { nodes = {} }
 local windows = {}      -- window id -> { id, title, surface, screen, z, obj }
 local windowOrder = {}  -- window ids in the order they were opened
+local frames = {}       -- screen name -> { uw, tree }, so a frame can be replaced
 local screens = {}      -- screen name -> true
 local currentScreen = "main"
 local windowZ = 0
-local packageData = {}  -- wm.data: a flat map keyed by path (not saved)
+local packageData = {}  -- wm.data: a flat map keyed by path (session only, not saved)
+local bindings = {}     -- source string ("data:x.y", "gmcp:A.B.c") -> list of { rec, prop }
+local gmcpEvents = {}   -- gmcp event name -> true, once its handler is registered
+local wmHandlers = {}   -- functions given to wm.on
+local wmEventsOn = false
 local themes = { plain = { name = "plain", roles = {}, fonts = {}, shapes = {}, sounds = {}, states = { normal = {} } } }
 local currentTheme, themeState = "plain", "normal"
 local callbacks = {}    -- callback id -> cairn function (see abi.callback)
 local nameSeq = 0
-local warnedWidgets = {}
 
 local function nextName(prefix)
   nameSeq = nameSeq + 1
   return prefix .. nameSeq
 end
 
--- Widgets drawn on Mudlet: label (Geyser.Label), gauge (Geyser.Gauge), console
--- (Geyser.MiniConsole). Containers (a node with children) are Geyser containers. Other widgets
--- (button, input, list, tree, table, map, radar, image, scene, editor, elbow, band) are not
--- created: see the report.
-local function unsupportedWidget(widget)
-  if not warnedWidgets[widget] then
-    warnedWidgets[widget] = true
-    log("info", "cairn: widget '" .. tostring(widget) .. "' is not drawn on Mudlet (not created)")
-  end
+-- Sends a cairn event to the callback cairn registered for it on this node. rec.on is the node's
+-- cairn event table: rec.on[name].callback is the callback id.
+local function dispatch(rec, eventName, value)
+  local spec = rec.on and rec.on[eventName]
+  local f = spec and spec.callback and callbacks[spec.callback]
+  if f then f({ tree = rec.tree, node = rec.id, name = eventName, value = value }) end
 end
 
--- Sets props on a record's Geyser object. Props with no Mudlet form stay in rec.props only.
+-- ---------------------------------------------------------------------------------------------
+-- Props. Props with no Mudlet form stay in rec.props only.
+
 local function applyProps(rec, props)
   local obj = rec.obj
   for k, v in pairs(props) do rec.props[k] = v end
@@ -88,24 +107,22 @@ local function applyProps(rec, props)
   if rec.widget == "label" then
     -- Geyser.Label:echo(message) wraps echo(name, text) [C].
     if props.text ~= nil then obj:echo(tostring(props.text)) end
-    -- Geyser.Label:setStyleSheet(css) wraps setLabelStyleSheet [C]. fill is the background, color
-    -- the text colour, both as CSS colour values.
+    -- Geyser.Label:setStyleSheet(css) wraps setLabelStyleSheet [C]. fill is the background and
+    -- color the text colour, both as CSS colour values.
     if props.fill ~= nil or props.color ~= nil then
       local css = ""
       if p.fill ~= nil then css = css .. "background-color: " .. tostring(p.fill) .. "; " end
       if p.color ~= nil then css = css .. "color: " .. tostring(p.color) .. "; " end
       obj:setStyleSheet(css)
     end
-    -- setLabelToolTip [C] (in the engine's lang/lua/mudlet/labelfns.go).
+    -- setLabelToolTip [C] (engine: lang/lua/mudlet/labelfns.go).
     if props.tip ~= nil then setLabelToolTip(rec.name, tostring(props.tip)) end
 
   elseif rec.widget == "gauge" then
-    -- Geyser.Gauge:setValue(current, max, text): a front label, a back label and a text label
-    -- (GeyserGauge.lua 579-581), each created with createLabel [C] by Geyser.Label:new.
-    if props.value ~= nil or props.max ~= nil then
-      if type(p.value) == "number" then
-        obj:setValue(p.value, type(p.max) == "number" and p.max or 100)
-      end
+    -- Geyser.Gauge:setValue(current, max, text). The gauge is a Geyser.Container of three labels
+    -- (back, front, text), each made with Geyser.Label:new, which calls createLabel [C].
+    if (props.value ~= nil or props.max ~= nil) and type(p.value) == "number" then
+      obj:setValue(p.value, type(p.max) == "number" and p.max or 100)
     end
     if props.text ~= nil then obj:setText(tostring(props.text)) end -- Geyser.Gauge:setText
     if props.fill ~= nil then
@@ -115,20 +132,136 @@ local function applyProps(rec, props)
     if props.tip ~= nil then obj:setToolTip(tostring(props.tip)) end -- Geyser.Gauge:setToolTip
 
   elseif rec.widget == "console" then
-    -- Geyser.MiniConsole:clear wraps clearWindow [C]; each line is echoed into the console.
+    -- Geyser.MiniConsole:clear wraps clearWindow [C]; each line goes in with Geyser.Window:echo,
+    -- which calls echo(name, text) [C]. Lines are sent whole on each change, so this replaces.
     if type(props.lines) == "table" then
       obj:clear()
       for _, line in ipairs(props.lines) do
-        obj:echo(tostring(line) .. "\n") -- Geyser.Window:echo, which calls echo(name, text) [C]
+        obj:echo(tostring(line) .. "\n")
+      end
+    end
+
+  elseif rec.widget == "button" then
+    -- Geyser.Button:setMsg(msg) sets the text. A click runs the function set in buildNode.
+    if props.text ~= nil then obj:setMsg(tostring(props.text)) end
+
+  elseif rec.widget == "input" then
+    -- Geyser.CommandLine:clear and append wrap the command line's text [C].
+    if props.value ~= nil then
+      obj:clear()
+      if tostring(props.value) ~= "" then obj:append(tostring(props.value)) end
+    end
+
+  elseif rec.widget == "list" then
+    -- Mudlet has no list widget. The list is a Geyser.ScrollBox holding a Geyser.VBox of
+    -- Geyser.Label rows (one label per row, stacked by the VBox). Rebuilt whenever rows change.
+    if props.rows ~= nil then
+      for _, row in ipairs(rec.rowObjs) do row:delete() end
+      rec.rowObjs = {}
+      for i, row in ipairs(type(props.rows) == "table" and props.rows or {}) do
+        local label = Geyser.Label:new({
+          name = nextName(rec.name .. "_row"), width = "100%", height = "1c", fillBg = 1,
+        }, rec.inner)
+        label:echo(tostring(row.text or ""))
+        local value = row.value
+        label:setClickCallback(function() dispatch(rec, "select", value) end)
+        rec.rowObjs[i] = label
       end
     end
   end
-  -- Other props (style_*, placeholder, enabled, scope, items, ...) have no Mudlet form here.
+  -- Other props (style_*, placeholder, enabled, scope, ...) have no Mudlet form here.
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Data binding. Mudlet has no binding, so it is done here. A bound prop is re-applied when its
+-- source changes:
+--   data:<path> and var:<path>  wm.data.set(path, v) refreshes these, from packageData.
+--   gmcp:<Pkg.Path.key>         a Mudlet event, "gmcp.<Pkg.Path>", fires when the GMCP table
+--                               changes (the engine's layer_test.go uses this event name). The
+--                               value is read from the global gmcp table.
+--   cmcp:...                    not fed on Mudlet (no source in this host).
+--   =<expr>                     computed values are not evaluated here (skipped).
+
+local function readPath(root, dotted)
+  local v = root
+  for part in string.gmatch(dotted, "[^%.]+") do
+    if type(v) ~= "table" then return nil end
+    v = v[part]
+  end
+  return v
+end
+
+local function resolveSource(src)
+  local kind, path = src:match("^(%a+):(.+)$")
+  if kind == "data" or kind == "var" then return packageData[path] end
+  if kind == "gmcp" then return readPath(_G.gmcp, path) end
+  return nil
+end
+
+local function refreshSource(src)
+  local list = bindings[src]
+  if not list then return end
+  local v = resolveSource(src)
+  for _, b in ipairs(list) do
+    if b.rec.live then applyProps(b.rec, { [b.prop] = v }) end
+  end
+end
+
+local function ensureGmcpEvent(path)
+  local prefix = path:match("^(.*)%.[^%.]+$")
+  if not prefix then return end
+  local ev = "gmcp." .. prefix
+  if gmcpEvents[ev] then return end
+  gmcpEvents[ev] = true
+  -- [C] registerAnonymousEventHandler (engine: lang/lua/mudlet/events.go)
+  registerAnonymousEventHandler(ev, function()
+    for src in pairs(bindings) do
+      if src:match("^gmcp:") then refreshSource(src) end
+    end
+  end)
+end
+
+local function bindRec(rec, prop, src)
+  bindings[src] = bindings[src] or {}
+  table.insert(bindings[src], { rec = rec, prop = prop })
+  rec.binds = rec.binds or {}
+  rec.binds[prop] = src
+  local kind, path = src:match("^(%a+):(.+)$")
+  if kind == "gmcp" then ensureGmcpEvent(path) end
+  applyProps(rec, { [prop] = resolveSource(src) })
+end
+
+local function unbindRec(rec, prop)
+  local src = rec.binds and rec.binds[prop]
+  if not src then return end
+  rec.binds[prop] = nil
+  local list = bindings[src] or {}
+  for i = #list, 1, -1 do
+    if list[i].rec == rec and list[i].prop == prop then table.remove(list, i) end
+  end
+  if #list == 0 then bindings[src] = nil end
+end
+
+local function unbindAll(rec)
+  for prop in pairs(rec.binds or {}) do unbindRec(rec, prop) end
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Node records. A node becomes a Geyser object under its parent's Geyser object.
+
+-- Widgets built here: label (Geyser.Label), button (Geyser.Button), input (Geyser.CommandLine),
+-- gauge (Geyser.Gauge), console (Geyser.MiniConsole), list (Geyser.ScrollBox of rows), frame
+-- (Adjustable.Container, movable and resizable), and containers: Geyser.VBox and Geyser.HBox
+-- stack their children, Geyser.Container does not (grid, split, tabs).
+-- Other widgets (tree, table, map, radar, image, scene, editor, elbow, band) are not created.
+local function unsupportedWidget(widget)
+  warnOnce("widget:" .. tostring(widget),
+    "cairn: widget '" .. tostring(widget) .. "' has no Mudlet form here and is not created")
 end
 
 local buildNode
 
--- Creates the Geyser object for a cairn node under the parent record, then its children.
+-- Creates the Geyser object for a cairn node under `parent`, then its children.
 buildNode = function(t, treeName, sub, parent)
   local l = sub.layout or {}
   local name = safeName(treeName) .. "_" .. safeName(sub.id)
@@ -139,56 +272,76 @@ buildNode = function(t, treeName, sub, parent)
     hidden = l.hidden and true or false, -- Geyser creates the element hidden
   }
   local parentObj = parent and parent.obj or nil
-  local obj, widget, container
+  local w = sub.widget
+  local obj, widget, container, inner
+  local clickable = false
 
-  if sub.children then
-    -- Geyser.VBox stacks children in a column and Geyser.HBox in a row, so these do the layout.
-    -- The window root is a column (Window:_init sets dir = "col"). Other containers (grid, split,
-    -- tabs, frame) use Geyser.Container, which does not lay its children out.
-    container, widget = true, sub.widget
-    if sub.widget == "stack" and l.dir == "row" then
+  if w == "frame" then
+    -- Adjustable.Container:new is a Geyser.Container the user can move and resize by its border.
+    widget, container = "frame", true
+    obj = Adjustable.Container:new(cons, parentObj)
+  elseif sub.children then
+    -- Geyser.VBox stacks children in a column and Geyser.HBox in a row. The window root is a
+    -- column (Window:_init sets dir = "col"). Other containers use Geyser.Container.
+    widget, container = w, true
+    if w == "stack" and l.dir == "row" then
       obj = Geyser.HBox:new(cons, parentObj)
-    elseif sub.widget == "stack" then
+    elseif w == "stack" then
       obj = Geyser.VBox:new(cons, parentObj)
     else
       obj = Geyser.Container:new(cons, parentObj)
     end
-  elseif sub.widget == "label" then
+  elseif w == "label" then
     -- Geyser.Label:new calls createLabel(windowname, name, x, y, w, h, fillBg) [C].
-    widget = "label"
+    widget, clickable = "label", true
     cons.fillBg = 1
     obj = Geyser.Label:new(cons, parentObj)
-  elseif sub.widget == "gauge" then
-    -- Geyser.Gauge:new builds three labels (back, front, text) through Geyser.Label:new.
-    widget = "gauge"
+  elseif w == "button" then
+    -- Geyser.Button:new. Its press is wired through setClickCallback.
+    widget, clickable = "button", true
+    obj = Geyser.Button:new(cons, parentObj)
+  elseif w == "input" then
+    -- Geyser.CommandLine:new calls createCommandLine [C]. setAction runs on submit.
+    widget = "input"
+    obj = Geyser.CommandLine:new(cons, parentObj)
+  elseif w == "gauge" then
+    -- Geyser.Gauge:new builds its three labels through Geyser.Label:new.
+    widget, clickable = "gauge", true
     obj = Geyser.Gauge:new(cons, parentObj)
-  elseif sub.widget == "console" then
+  elseif w == "console" then
     -- Geyser.MiniConsole:new calls createMiniConsole(windowname, name, x, y, w, h) [C].
     widget = "console"
     obj = Geyser.MiniConsole:new(cons, parentObj)
+  elseif w == "list" then
+    -- No list widget in Geyser: a ScrollBox holding a VBox of rows (rows are labels).
+    widget = "list"
+    obj = Geyser.ScrollBox:new(cons, parentObj)
+    inner = Geyser.VBox:new({ name = name .. "_rows", width = "100%" }, obj)
   else
-    unsupportedWidget(sub.widget)
+    unsupportedWidget(w)
     return nil
   end
   if not obj then return nil end
 
   local rec = {
-    id = sub.id, name = name, widget = widget, obj = obj, parent = parent,
-    container = container, children = {}, props = {},
+    id = sub.id, name = name, widget = widget, obj = obj, parent = parent, tree = treeName,
+    container = container, children = {}, props = {}, on = sub.on, live = true,
+    inner = inner, rowObjs = {},
   }
   t.nodes[sub.id] = rec
   if parent then parent.children[sub.id] = rec end
 
-  -- Click: cairn's node.on.click carries the callback id from abi.callback. Geyser's
-  -- Label:setClickCallback calls setLabelClickCallback [C] (windows.go, labelCallbacks).
-  -- Gauges are not wired: their clicks land on the child labels, which Geyser owns.
-  local click = sub.on and sub.on.click
-  if widget == "label" and click and click.callback then
-    local cbId, tree, nodeId = click.callback, treeName, sub.id
-    obj:setClickCallback(function()
-      local f = callbacks[cbId]
-      if f then f({ tree = tree, node = nodeId, name = "click" }) end
-    end)
+  -- Click wiring: label and button, and a gauge through its front label (the Gauge class has no
+  -- click callback of its own).
+  if clickable and widget == "label" then
+    obj:setClickCallback(function() dispatch(rec, "click") end)           -- Geyser.Label
+  elseif clickable and widget == "gauge" then
+    obj.front:setClickCallback(function() dispatch(rec, "click") end)     -- front label of the gauge
+  elseif clickable and widget == "button" then
+    obj:setClickFunction(function() dispatch(rec, "click") end)           -- Geyser.Button
+  end
+  if widget == "input" then
+    obj:setAction(function(text) dispatch(rec, "submit", text) end)       -- Geyser.CommandLine
   end
 
   applyProps(rec, sub.props or {})
@@ -198,8 +351,10 @@ buildNode = function(t, treeName, sub, parent)
   return rec
 end
 
--- Removes a record and its descendants from the tree index.
+-- Removes a record and its descendants from the index, and drops their bindings.
 local function forget(t, rec)
+  rec.live = false
+  unbindAll(rec)
   t.nodes[rec.id] = nil
   for _, c in pairs(rec.children) do forget(t, c) end
 end
@@ -245,21 +400,35 @@ local function patch(treeName, patches)
         if w or h then rec.obj:resize(w, h) end -- Geyser.Container:resize, which calls resizeWindow [C]
       end
     elseif op == "bind" then
-      -- [stub] Geyser has no data binding. cairn's "gmcp:", "data:" and "var:" sources would need
-      -- a Mudlet event handler per source. Bindings are ignored; the node keeps its last value.
+      local rec = t.nodes[p.node]
+      if rec then
+        local value = p.value
+        if value == nil or value == "" then
+          unbindRec(rec, p.prop)
+        elseif tostring(value):sub(1, 1) == "=" then
+          warnOnce("computed", "cairn: computed bindings are not evaluated on Mudlet (skipped)")
+        else
+          unbindRec(rec, p.prop)
+          bindRec(rec, p.prop, tostring(value))
+        end
+      end
     end
   end
 end
 
 -- ---------------------------------------------------------------------------------------------
--- Windows. Each cairn window is a Geyser.VBox at the top level (the Geyser root).
+-- Windows. Each cairn window is a Geyser.UserWindow: it has a title, floats or docks, and holds a
+-- Geyser.VBox that stacks the window's children.
+
+-- Geyser.UserWindow dock positions (UserWindow:setDockPosition): "l", "r", "t", "b", "floating".
+local dockCodes = { left = "l", right = "r", top = "t", bottom = "b" }
 
 local function closeWindow(id)
   local w = windows[id]
   if not w then return end
-  w.obj:delete() -- Geyser.Container:delete
-  windows[id] = nil
   trees[id] = nil
+  w.obj:delete() -- Geyser.Container:delete (closes the user window)
+  windows[id] = nil
   for i, x in ipairs(windowOrder) do
     if x == id then table.remove(windowOrder, i) break end
   end
@@ -271,23 +440,29 @@ local function openWindow(spec, node)
   if windows[id] then closeWindow(id) end
 
   local size, at = spec.size or {}, spec.at or {}
-  -- Geyser.VBox:new with no container adds the window to the Geyser root.
-  local obj = Geyser.VBox:new({
+  local docked = spec.surface == "dock" and dockCodes[spec.dock] ~= nil
+  -- Geyser.UserWindow:new(cons). titleText sets the title; docked = false floats the window.
+  local obj = Geyser.UserWindow:new({
     name = safeName(id),
+    titleText = spec.title,
     x = geyserLen(at.x),
     y = geyserLen(at.y),
     width = geyserLen(size.w),
     height = geyserLen(size.h),
+    docked = docked,
+    dockPosition = docked and dockCodes[spec.dock] or nil,
   })
+  -- The window's children stack in a VBox that fills the user window.
+  local root = Geyser.VBox:new({ name = safeName(id) .. "_root", width = "100%", height = "100%" }, obj)
 
   local t = { nodes = {} }
   trees[id] = t
   local rootId = node and node.id or "root"
-  local root = { id = rootId, name = safeName(id), widget = "stack", obj = obj, container = true,
-    children = {}, props = {} }
-  t.nodes[rootId] = root
+  local rootRec = { id = rootId, name = safeName(id), widget = "stack", obj = root, container = true,
+    children = {}, props = {}, tree = id, live = true, rowObjs = {} }
+  t.nodes[rootId] = rootRec
   for _, c in ipairs(node and node.children or {}) do
-    buildNode(t, id, c, root)
+    buildNode(t, id, c, rootRec)
   end
 
   windowZ = windowZ + 1
@@ -295,6 +470,10 @@ local function openWindow(spec, node)
     screen = currentScreen, z = windowZ, obj = obj }
   windowOrder[#windowOrder + 1] = id
   return { id = id, tree = id }
+end
+
+local function emitWm(e)
+  for _, h in ipairs(wmHandlers) do h(e) end
 end
 
 -- ---------------------------------------------------------------------------------------------
@@ -306,20 +485,29 @@ local abi = {
     op = function(id, op, arg)
       local w = windows[id]
       if not w then return nil end
+      local o = w.obj
       if op == "close" then
         closeWindow(id)
       elseif op == "raise" then
-        w.obj:raise()   -- Geyser.Container:raise
+        o:raise()                                       -- Geyser.Container:raise
       elseif op == "minimise" then
-        w.obj:hide()    -- Geyser.Container:hide, which calls hideWindow [C]
+        o:hide()                                        -- Geyser.UserWindow:hide
       elseif op == "restore" then
-        w.obj:show()    -- Geyser.Container:show, which calls showWindow [C]
+        o:show()                                        -- Geyser.UserWindow:show
       elseif op == "title" then
-        -- [Lua] stored only: a Geyser container has no title bar.
         w.title = arg
+        o:setTitle(tostring(arg))                       -- Geyser.UserWindow:setTitle
+      elseif op == "surface" then
+        if arg == "float" then o:setDockPosition("floating") end -- Geyser.UserWindow:setDockPosition
+        -- "tile" is applied by wm.tile. Other surfaces: see the stubs below.
+      elseif op == "dock" then
+        o:setDockPosition(dockCodes[arg] or "floating") -- Geyser.UserWindow:setDockPosition
+      elseif op == "float" then
+        o:setDockPosition("floating")
+        if type(arg) == "table" then o:move(geyserLen(arg.x), geyserLen(arg.y)) end -- Geyser.UserWindow:move
       end
-      -- [stub] surface, maximise, dock, float, tab, spec: Mudlet has no docking, floating, tabs,
-      -- maximise or variants for containers. The request is ignored.
+      -- [stub] maximise, tab, spec: Mudlet has no maximised or tabbed user windows, and no window
+      -- variants. The request is ignored.
       return nil
     end,
 
@@ -334,7 +522,7 @@ local abi = {
       end
       local names = {}
       for name in pairs(screens) do names[#names + 1] = name end
-      -- [C] getMainWindowSize (engine: lang/lua/mudlet/system.go): the main window's size in px.
+      -- [C] getMainWindowSize (engine: lang/lua/mudlet/system.go): the main window size in px.
       local w, h = getMainWindowSize()
       return {
         windows = list,
@@ -347,22 +535,62 @@ local abi = {
       }
     end,
 
-    -- window(spec, node): [Geyser] a Geyser.VBox at the top level, with the node's children.
+    -- window(spec, node): [Geyser] a Geyser.UserWindow with a VBox root.
     window = function(spec, node) return openWindow(spec, node) end,
 
-    -- focus(windowId, head): [stub] Mudlet has no focus for Geyser containers. Ignored.
+    -- focus(windowId, head): [stub] no Mudlet function sets focus. The engine has hasFocus
+    -- (approximated) and setTextEditTabMovesFocus, and the vendored files have no setter. The
+    -- missing function is a focus setter for a label, window or command line.
     focus = neutral(nil),
 
-    -- frame(screen, node): [stub] Mudlet has no frame chrome. nil makes cairn skip mounting it
-    -- (src/screen.lua).
-    frame = neutral(nil),
+    -- frame(screen, node): [Geyser] a Geyser.UserWindow titled with the screen name, holding the
+    -- frame's children in a VBox. node == nil removes the frame. Returns the tree name, so cairn
+    -- mounts the frame (src/screen.lua).
+    frame = function(screen, node)
+      local old = frames[screen]
+      if old then
+        trees[old.tree] = nil
+        old.uw:delete()
+        frames[screen] = nil
+      end
+      if node == nil then return nil end
+      local tree = safeName(screen) .. "_frame"
+      local uw = Geyser.UserWindow:new({ name = tree, titleText = screen, docked = false,
+        x = "0%", y = "0%", width = "100%", height = "100%" })
+      local root = Geyser.VBox:new({ name = tree .. "_root", width = "100%", height = "100%" }, uw)
+      local t = { nodes = {} }
+      trees[tree] = t
+      local rootRec = { id = node.id or "root", name = tree, widget = "stack", obj = root, container = true,
+        children = {}, props = {}, tree = tree, live = true, rowObjs = {} }
+      t.nodes[rootRec.id] = rootRec
+      for _, c in ipairs(node.children or {}) do buildNode(t, tree, c, rootRec) end
+      frames[screen] = { uw = uw, tree = tree }
+      return tree
+    end,
 
-    -- tile(screen, direction, windowIds): [stub] Mudlet has no tiling. Windows keep their own
-    -- geometry.
-    tile = neutral(nil),
+    -- tile(screen, direction, windowIds): [Geyser] the windows share the screen in equal strips
+    -- (Geyser.UserWindow:move and resize, with percent sizes). The strips are not resizable by
+    -- the user: Geyser.Adjustable.Container wraps Geyser containers, and these are user windows.
+    tile = function(screen, dir, ids)
+      local n = #ids
+      if n == 0 then return end
+      for i, id in ipairs(ids) do
+        local w = windows[id]
+        if w then
+          local f, share = (i - 1) / n, 1 / n
+          if dir == "row" then
+            w.obj:move(pct(f), "0%")
+            w.obj:resize(pct(share), "100%")
+          else
+            w.obj:move("0%", pct(f))
+            w.obj:resize("100%", pct(share))
+          end
+        end
+      end
+    end,
 
-    -- show(screen, head): [Geyser] shows the windows of the screen (Container:show) and hides the
-    -- rest (Container:hide). The head is ignored: Mudlet has one main window.
+    -- show(screen, head): [Geyser] shows the windows of the screen (show) and hides the rest
+    -- (hide). The head is ignored: Mudlet has one main window.
     show = function(name, head)
       if name == nil then return end
       currentScreen = name
@@ -381,14 +609,32 @@ local abi = {
     -- patch(tree, patches): [Geyser] see patch() above.
     patch = function(tree, patches) patch(tree, patches) end,
 
-    -- on(handler): [stub] Mudlet raises no window-manager events cairn reads (window, screen,
-    -- focus, theme, head). The handler is never called.
-    on = neutral(nil),
+    -- on(handler): [C] registerAnonymousEventHandler, for the events the engine raises:
+    -- sysWindowResizeEvent (the main window, as kind "head") and sysUserWindowResizeEvent (a user
+    -- window, as kind "window"). [stub] sysWindowMousePressEvent and sysWindowMouseReleaseEvent
+    -- are not raised by the engine (lang/lua/mudlet), so the press and release kinds never fire.
+    on = function(handler)
+      wmHandlers[#wmHandlers + 1] = handler
+      if not wmEventsOn then
+        wmEventsOn = true
+        registerAnonymousEventHandler("sysWindowResizeEvent", function(_, w, h)
+          emitWm({ kind = "head", head = "main", detail = "resize", value = { w = w, h = h } })
+        end)
+        registerAnonymousEventHandler("sysUserWindowResizeEvent", function(_, w, h, name)
+          emitWm({ kind = "window", window = name, detail = "resize", value = { w = w, h = h } })
+        end)
+      end
+    end,
 
     data = {
-      -- get(path), set(path, value): [Lua] a flat map, for this session only.
+      -- get(path): [Lua] the value at a path. set(path, value): [Lua] stores it and refreshes the
+      -- elements bound to that path with "data:" or "var:" sources.
       get = function(path) return packageData[path] end,
-      set = function(path, value) packageData[path] = value end,
+      set = function(path, value)
+        packageData[path] = value
+        refreshSource("data:" .. path)
+        refreshSource("var:" .. path)
+      end,
     },
 
     theme = {
@@ -431,20 +677,27 @@ local abi = {
   },
 
   workspace = {
-    -- [stub] workspaces (menus, panes, status line, prompts) have no Mudlet form. cairn gets a
-    -- nil tree, and its later calls do nothing.
+    -- [stub] workspaces (menus, panes, status line, prompts) have no Mudlet form here. cairn gets
+    -- a nil tree, and its later calls do nothing.
     open = neutral(nil),
     call = neutral(nil),
   },
 
-  -- catalogue(): the events each drawable widget raises (src/core.lua eventsOf). A label raises
-  -- click, from setClickCallback [Geyser]. Gauges and consoles raise none here.
+  -- catalogue(): the events each drawable widget raises (src/core.lua eventsOf).
   catalogue = function()
-    return { label = { "click" }, gauge = {}, console = {} }
+    return {
+      label = { "click" },
+      gauge = { "click" },
+      button = { "click" },
+      input = { "submit" },
+      list = { "select" },
+      console = {},
+      frame = {},
+    }
   end,
 
-  -- callback(fn): [Lua] stores fn and returns its id. Clicks reach fn through the closures set in
-  -- buildNode (Label:setClickCallback [Geyser] -> setLabelClickCallback [C]).
+  -- callback(fn): [Lua] stores fn and returns its id. The widget closures call it through
+  -- dispatch(), from the Geyser click and submit callbacks [Geyser] -> [C].
   callback = function(fn)
     local id = nextName("cairn_cb_")
     callbacks[id] = fn
