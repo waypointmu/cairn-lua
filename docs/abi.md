@@ -23,6 +23,63 @@ differences that matter to a host are these:
 - The library does not check the ABI version, does not report degraded items, and does not read
   `reducedMotion`. The JavaScript edition does all three. See "Known gaps".
 
+## Index
+
+Every ABI entry this document describes, grouped by host group. Each entry name links to its section. The last group lists the entries the library does not call. Data shapes (S1 to S19) are not entries; see [Data shapes](#data-shapes).
+
+- [Load](#load)
+  - [`abi.install`](#abiinstallapi)
+- [Logging](#logging)
+  - [`abi.log`](#abiloglevel-text)
+- [Events and catalogue](#events-and-catalogue)
+  - [`abi.callback`](#abicallbackfn)
+  - [`abi.catalogue`](#abicatalogue)
+- [Window manager](#window-manager)
+  - [`abi.wm.on`](#abiwmonhandler)
+  - [`abi.wm.info`](#abiwminfo)
+  - [`abi.wm.patch`](#abiwmpatchtree-patches)
+  - [`abi.wm.focus`](#abiwmfocuswindowid-head)
+- [Windows](#windows)
+  - [`abi.wm.window`](#abiwmwindowspec-node)
+  - [`abi.wm.op`](#abiwmopwindowid-op-arg)
+- [Screens](#screens)
+  - [`abi.wm.screen`](#abiwmscreenname)
+  - [`abi.wm.frame`](#abiwmframescreen-node)
+  - [`abi.wm.tile`](#abiwmtilescreen-direction-windowids)
+  - [`abi.wm.show`](#abiwmshowscreen-head)
+- [Package data](#package-data)
+  - [`abi.wm.data.get`](#abiwmdatagetpath)
+  - [`abi.wm.data.set`](#abiwmdatasetpath-value)
+- [Themes](#themes)
+  - [`abi.wm.theme.get`](#abiwmthemegetname)
+  - [`abi.wm.theme.set`](#abiwmthemesetname)
+  - [`abi.wm.theme.register`](#abiwmthemeregisterspec)
+  - [`abi.wm.theme.extend`](#abiwmthemeextendbase-name-overrides)
+  - [`abi.wm.theme.state`](#abiwmthemestatename)
+- [Animation](#animation)
+  - [`abi.anim.available`](#abianimavailable)
+  - [`abi.anim.tween`](#abianimtweentargetid-to-opts)
+  - [`abi.anim.effect`](#abianimeffecttargetid-name-opts)
+  - [`abi.anim.stop`](#abianimstopanimationid-opts)
+  - [`abi.anim.pause`](#abianimpauseanimationid-and-abianimresumeanimationid)
+  - [`abi.anim.resume`](#abianimpauseanimationid-and-abianimresumeanimationid)
+  - [`abi.anim.done`](#abianimdoneanimationid-fn)
+- [Element states](#element-states) (no entries: the Lua library has no `abi.el.*` API)
+- [Workspaces](#workspaces)
+  - [`abi.workspace.open`](#abiworkspaceopenspec-onevent)
+  - [`abi.workspace.call`](#abiworkspacecalltree-operation-)
+- [Degradation reports](#degradation-reports) (no entries: the Lua library reports no degraded items)
+- [Entries the library does not call](#entries-the-library-does-not-call)
+  - [`abi.version`](#entries-the-library-does-not-call) (not used by the Lua library)
+  - [`abi.el.set`](#entries-the-library-does-not-call)
+  - [`abi.el.setState`](#entries-the-library-does-not-call)
+  - [`abi.el.bind`](#entries-the-library-does-not-call)
+  - [`abi.gmcp.supportReport`](#entries-the-library-does-not-call)
+  - [`abi.timer.after`](#entries-the-library-does-not-call)
+  - [`abi.timer.every`](#entries-the-library-does-not-call)
+  - [`abi.timer.cancel`](#entries-the-library-does-not-call)
+  - [`abi.wm.attention`](#entries-the-library-does-not-call)
+
 ## How to read an entry
 
 Each entry has a heading with its full path, then a table of arguments (name, type, whether
@@ -45,39 +102,6 @@ The library calls 30 entries. Each one appears below. Five entries that the Java
 host file defines are never used by the Lua library; they are listed under "Entries the library
 does not call".
 
-| # | Entry | Section |
-|---|---|---|
-| 1 | `abi.install` | Load |
-| 2 | `abi.log` | Logging |
-| 3 | `abi.callback` | Events and catalogue |
-| 4 | `abi.catalogue` | Events and catalogue |
-| 5 | `abi.wm.on` | Window manager |
-| 6 | `abi.wm.info` | Window manager |
-| 7 | `abi.wm.patch` | Window manager |
-| 8 | `abi.wm.window` | Windows |
-| 9 | `abi.wm.op` | Windows |
-| 10 | `abi.wm.focus` | Windows |
-| 11 | `abi.wm.screen` | Screens |
-| 12 | `abi.wm.frame` | Screens |
-| 13 | `abi.wm.tile` | Screens |
-| 14 | `abi.wm.show` | Screens |
-| 15 | `abi.wm.data.get` | Package data |
-| 16 | `abi.wm.data.set` | Package data |
-| 17 | `abi.wm.theme.get` | Themes |
-| 18 | `abi.wm.theme.set` | Themes |
-| 19 | `abi.wm.theme.register` | Themes |
-| 20 | `abi.wm.theme.extend` | Themes |
-| 21 | `abi.wm.theme.state` | Themes |
-| 22 | `abi.anim.available` | Animation |
-| 23 | `abi.anim.tween` | Animation |
-| 24 | `abi.anim.effect` | Animation |
-| 25 | `abi.anim.stop` | Animation |
-| 26 | `abi.anim.pause` | Animation |
-| 27 | `abi.anim.resume` | Animation |
-| 28 | `abi.anim.done` | Animation |
-| 29 | `abi.workspace.open` | Workspaces |
-| 30 | `abi.workspace.call` | Workspaces |
-
 Conventions used in the tables below:
 
 - `windowId`, `tree`, `node` and `screen`: strings. A tree id is returned by `abi.wm.window`,
@@ -90,6 +114,8 @@ Conventions used in the tables below:
 ---
 
 ## Load
+
+[Back to index](#index)
 
 ### `abi.install(api)`
 
@@ -112,6 +138,8 @@ every key onto `host.ui`.
 
 ## Logging
 
+[Back to index](#index)
+
 ### `abi.log(level, text)`
 
 | Argument | Type | Required | Meaning |
@@ -129,6 +157,8 @@ library calls it from `M.flush()`, outside any `pcall`, so a raise there escapes
 ---
 
 ## Events and catalogue
+
+[Back to index](#index)
 
 ### `abi.callback(fn)`
 
@@ -168,6 +198,8 @@ valid stub: nodes then request no events at all. The library does not request `c
 ---
 
 ## Window manager
+
+[Back to index](#index)
 
 ### `abi.wm.on(handler)`
 
@@ -240,6 +272,8 @@ shapes are S5.
 
 ## Windows
 
+[Back to index](#index)
+
 ### `abi.wm.window(spec, node)`
 
 Creates a window on the current screen. Called by `Window:_open()` in `src/window.lua`.
@@ -293,6 +327,8 @@ an event with `kind = "window"` and `detail = "close"` (see S11).
 ---
 
 ## Screens
+
+[Back to index](#index)
 
 ### `abi.wm.screen(name)`
 
@@ -361,6 +397,8 @@ Makes a screen the visible one, on one head or on all of them.
 
 ## Package data
 
+[Back to index](#index)
+
 ### `abi.wm.data.get(path)`
 
 | Argument | Type | Required | Meaning |
@@ -391,6 +429,8 @@ The library calls `core.flush()` first, so pending patches reach the host before
 ---
 
 ## Themes
+
+[Back to index](#index)
 
 Theme entries read a theme's shape (S14). The `Theme` getters read `roles`, `fonts`, `shapes`,
 `sounds` and `states` from `abi.wm.theme.get(name)`, and `current` and `state` from
@@ -466,6 +506,8 @@ Switches the world's theme state, for example `"red"` for a red alert. The libra
 ---
 
 ## Animation
+
+[Back to index](#index)
 
 The library reads `abi.anim.available` on every animation call. It does not read it at load.
 
@@ -573,6 +615,8 @@ run, and a `sequence` waiting on it stalls.
 
 ## Element states
 
+[Back to index](#index)
+
 The Lua library does not use `abi.el.*`. It has no element-state API: `src/element.lua` defines no
 `state` method and never sends `states`. Hover and the other states are not drawn by a Lua
 package. Nothing to implement for these states.
@@ -580,6 +624,8 @@ package. Nothing to implement for these states.
 ---
 
 ## Workspaces
+
+[Back to index](#index)
 
 A workspace is a full-screen environment with panes, a status line, menus and a keymap.
 
@@ -636,6 +682,8 @@ cannot show a prompt should call the callback at once with a cancel (`ok` false)
 ---
 
 ## Degradation reports
+
+[Back to index](#index)
 
 The Lua library does not report degraded items. It has no equivalent of `abi.gmcp.supportReport`,
 and a degraded `Joystick`, `Lights`, `Viewscreen` or animation is not recorded for the client. A
@@ -948,6 +996,8 @@ The entries `abi.gmcp`, `abi.el`, `abi.timer` and `abi.version` are not used by 
 for it need not provide them.
 
 ## Entries the library does not call
+
+[Back to index](#index)
 
 The JavaScript host file (`hosts/cairn.wpmu.js`) defines the entries below. No module in `src/*.lua`
 calls them (checked by searching `abi.` across `src/`). A Lua host need not provide them.
