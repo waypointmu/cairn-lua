@@ -49,8 +49,9 @@ function AnimHandle:onDone(fn)
   return self
 end
 
---- Stops the animation. With `finish = true`, it jumps to its end state first.
---- @param opts table|nil `{ finish = true }` to jump to the end state.
+--- Stops the animation. The options are passed to the host, which jumps to the end state when
+--- `finish = true`; this library does not jump by itself.
+--- @param opts table|nil `{ finish = true }`, passed to the host.
 function AnimHandle:stop(opts)
   if self.done then return end
   if self._hostId ~= nil and abi.anim.available then abi.anim.stop(self._hostId, opts or {}) end
