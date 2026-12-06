@@ -69,7 +69,7 @@ end
 function M.Gauge(p)
   p = p or {}
   local g = Element.new("gauge", "gauge", core.merge({ value = 0 }, core.omit(p, "vertical")))
-  if p.vertical then g:_apply("orient", "v") end
+  if p.vertical then g:_apply("orientation", "vertical") end
   return g
 end
 

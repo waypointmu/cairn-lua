@@ -757,7 +757,7 @@ Not used by the Lua library. See "Degradation reports".
 |---|---|---|
 | `tree` | string | The tree the node is in. |
 | `node` | string | The node's id. |
-| `name` | string | The host's event name. The library maps `click` to `press` and passes `pick`, `select`, `change`, `submit`, `toggle`, `resize`, `key` and `link` unchanged. Any other name passes through. |
+| `name` | string | The host's event name. The library maps `click` to `click` (and also delivers it as `press`) and passes `pick`, `select`, `change`, `submit`, `toggle`, `resize`, `key` and `link` unchanged. Any other name passes through. |
 | `value` | any | The event's value. |
 
 ### S11. Window-manager event (`abi.wm.on` handler argument)
@@ -783,7 +783,7 @@ with `type` set to the mapped event name.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `type` | string | The mapped event name. A button press is `"press"` (see Known gaps). |
+| `type` | string | The mapped event name. A host click is delivered twice, once as `"click"` and once as `"press"`, each in its own table (see Known gaps). |
 | `target` | Element, Window or `nil` | The element the event came from. |
 | `value` | any | The event's value. |
 | `contact` | any | Set for `pick` (equal to `value`). |
@@ -996,19 +996,19 @@ is unchanged.
 3. **There is no version declaration.** The reference Lua host has no `version` field, the library
    has no `cairn.version`, `cairn.abi` or `requiresEngine`, and no `manifest.json` exists in this
    repository.
-4. **Click events are named `press` in Lua.** `M.uiToApi` maps the host's `click` to `press`
-   (`src/core.lua`). The JavaScript edition maps `click` to `click` and keeps `press` as an alias.
-   A Lua package that listens for `"click"` on a button never hears it.
-5. **The slider's buttons do not work.** `SliderElement:_init` registers `on("click")` on its plus and
-   minus buttons (`src/widgets.lua`). The dispatch type for a host `click` is `press`, so those handlers
-   never run. Fixing it means changing the listener to `press`, or the mapping; neither is changed here.
+4. **A host click is also a `press`.** `M.uiToApi` maps the host's `click` to `click`, and
+   `M.onUIEvent` (`src/core.lua`) then sends the event to `click` listeners and to `press` listeners,
+   so both names work. The JavaScript edition keeps `press` as an alias the same way.
+5. **The slider's buttons work.** `SliderElement:_init` listens for `"click"` on its plus and minus
+   buttons (`src/widgets.lua`), and a host click reaches them (see 4). The behaviour tests cover it.
 6. **The library subscribes to no lifecycle events.** `Element:_node` requests only the catalogue's
    events. `change`, `show` and `hide` are not requested for any node, as the JavaScript edition does.
 7. **There are no element states.** `src/element.lua` has no `state` method, and no `hover` emulation.
    The JavaScript edition's hover emulation and `Element.state` have no Lua counterpart.
-8. **A gauge's `vertical` sends `orient`.** `M.Gauge` calls `g:_apply("orient", "v")` (`src/widgets.lua`).
-   The JavaScript edition never sends `orient` and sends `orientation` instead. The Lua gauge does not
-   validate `orientation` and does not map `label` to `text`.
+8. **A gauge's `vertical` sends `orientation = "vertical"`.** `M.Gauge` calls
+   `g:_apply("orientation", "vertical")` (`src/widgets.lua`), as the JavaScript edition does. A bar sends
+   `orientation = "horizontal"`. The Lua gauge does not validate `orientation` and does not map `label`
+   to `text`.
 9. **The graph is text.** `GraphElement` is a `label` of block characters. It does not use the host's
    `graph` widget, which the JavaScript edition does.
 10. **No reduced-motion check.** `abi.wm.info().reducedMotion` is never read. Tweens and effects run

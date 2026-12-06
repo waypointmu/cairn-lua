@@ -172,9 +172,7 @@ end
 -- Events.
 
 --- @internal Shared between modules; not part of the public API.
-M.uiToApi = { click = "press", pick = "pick", select = "select", change = "change", submit = "submit", toggle = "toggle", resize = "resize", key = "key", link = "link" }
---- @internal Shared between modules; not part of the public API.
-M.apiToUi = { press = "click" }
+M.uiToApi = { click = "click", pick = "pick", select = "select", change = "change", submit = "submit", toggle = "toggle", resize = "resize", key = "key", link = "link" }
 
 --- @internal Shared between modules; not part of the public API.
 M.byNode = {} -- "tree|node" -> element
@@ -199,18 +197,31 @@ end
 function M.onUIEvent(e)
   local el = M.byNode[tostring(e.tree) .. "|" .. tostring(e.node)]
   local stopped = false
-  local evt = { type = M.uiToApi[e.name] or e.name, target = el, value = e.value }
-  function evt:stopPropagation()
-    stopped = true
+  -- A host click is a "click" event. "press" is the older name for the same gesture, so a click
+  -- also reaches the listeners that asked for "press". Each name gets its own event table.
+  local types = { M.uiToApi[e.name] or e.name }
+  if e.name == "click" then types[2] = "press" end
+  local function eventOf(t)
+    local evt = { type = t, target = el, value = e.value }
+    function evt:stopPropagation()
+      stopped = true
+    end
+    if t == "pick" then evt.contact = e.value end
+    if t == "select" then evt.item = e.value end
+    return evt
   end
-  if evt.type == "pick" then evt.contact = e.value end
-  if evt.type == "select" then evt.item = e.value end
   local cur = el
   while cur and not stopped do
-    cur:_emit(evt)
+    for _, t in ipairs(types) do
+      if stopped then break end
+      cur:_emit(eventOf(t))
+    end
     cur = cur.parent
   end
-  if not stopped then M.hooks.wm:_emit(evt) end
+  for _, t in ipairs(types) do
+    if stopped then break end
+    M.hooks.wm:_emit(eventOf(t))
+  end
 end
 
 --- @internal Filled in by the modules that own these: label by widgets, wm by wm.

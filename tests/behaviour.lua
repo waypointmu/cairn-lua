@@ -468,6 +468,30 @@ test("a press reaches the element, then bubbles unless stopped", function()
   assert(seen[1] == "button" and seen[2] == nil, "stopPropagation stops the bubble")
 end)
 
+test("a host click reaches click listeners and press listeners", function()
+  clearCalls()
+  local btn = cairn.Button({ id = "both", text = "Both" })
+  cairn.wm:window({ id = "bc", title = "BC" }, btn)
+  local seen = {}
+  btn:on("click", function(e) seen[#seen + 1] = "click:" .. e.type end)
+  btn:on("press", function(e) seen[#seen + 1] = "press:" .. e.type end)
+  dispatchFn({ tree = btn._tree, node = btn.id, name = "click" })
+  assert(table.concat(seen, ",") == "click:click,press:press", "got " .. table.concat(seen, ","))
+end)
+
+test("a click on a slider button changes the value", function()
+  clearCalls()
+  local sl = cairn.Slider({ min = 0, max = 10, step = 2, value = 4 })
+  cairn.wm:window({ id = "sc", title = "SC" }, sl)
+  local minus, plus = sl.children[1], sl.children[3]
+  assert(minus._tree ~= nil and plus._tree ~= nil, "the buttons are mounted")
+  dispatchFn({ tree = minus._tree, node = minus.id, name = "click" })
+  assert(sl.value == 2, "minus click: " .. tostring(sl.value))
+  dispatchFn({ tree = plus._tree, node = plus.id, name = "click" })
+  dispatchFn({ tree = plus._tree, node = plus.id, name = "click" })
+  assert(sl.value == 6, "two plus clicks: " .. tostring(sl.value))
+end)
+
 test("a window close event reaches its listeners and forgets the window", function()
   local w = cairn.wm:window({ id = "close", title = "X" })
   local closed = false
@@ -612,9 +636,27 @@ test("a gauge keeps its numeric min and max as widget props", function()
   assert(l._layout.max_w == "4c", "a table max is layout bounds")
 end)
 
-test("a gauge with vertical set orients it", function()
-  local g = cairn.Gauge({ vertical = true })
-  assert(g._props.orient == "v")
+-- Finds the first node in a patch or window spec whose props carry `name`.
+local function findProp(t, name, seen)
+  seen = seen or {}
+  if type(t) ~= "table" or seen[t] then return nil end
+  seen[t] = true
+  if type(t.props) == "table" and t.props[name] ~= nil then return t.props[name] end
+  for _, v in pairs(t) do
+    local found = findProp(v, name, seen)
+    if found ~= nil then return found end
+  end
+  return nil
+end
+
+test("a vertical gauge sends orientation vertical to the host", function()
+  clearCalls()
+  cairn.wm:window({ id = "vg", title = "VG" }, cairn.Gauge({ value = 1, vertical = true }))
+  local c = lastCall("raw.wm.window")
+  assert(findProp(c.args[2], "orientation") == "vertical", "orientation is vertical")
+  assert(findProp(c.args[2], "orient") == nil, "the old orient name is not sent")
+  local b = cairn.Bar({ value = 1 })
+  assert(b._props.orientation == "horizontal", "a bar sends orientation horizontal")
 end)
 
 test("a grid counts its template columns", function()
