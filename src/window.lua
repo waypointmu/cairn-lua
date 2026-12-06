@@ -41,8 +41,17 @@ M.Window = Window
 
 --- @internal
 function Window:_init(opts, existing)
-  Container._init(self, "window", "stack", { id = "root" })
-  core.registry["root"] = nil
+  -- The root's id is unique per window: animation and element calls name nodes by id alone. The
+  -- key is the window's id when given, else a generated one (the host assigns the id later, in
+  -- wm.window, after the node is built).
+  local key
+  if existing then
+    key = existing.id
+  else
+    key = opts.id or ("w" .. element.nextSeq())
+  end
+  Container._init(self, "window", "stack", { id = "root:" .. key })
+  core.registry[self.id] = nil
   self._layout.dir = "col"
   self._opts = core.copy(opts)
   if existing then

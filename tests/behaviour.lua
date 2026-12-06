@@ -67,6 +67,9 @@ local function clearCalls()
   calls = {}
 end
 
+-- When true, the host's workspace call returns nothing (it did not show a prompt).
+local workspaceReturnsNothing = false
+
 local raw = {
   wm = {
     op = recorder("raw.wm.op"),
@@ -102,7 +105,10 @@ local raw = {
   },
   workspace = {
     open = recorder("raw.workspace.open", function() return "ws1" end),
-    call = recorder("raw.workspace.call"),
+    call = recorder("raw.workspace.call", function()
+      if workspaceReturnsNothing then return nil end
+      return true
+    end),
   },
   catalogue = recorder("raw.catalogue", function()
     return { button = { "press" }, list = { "select" }, tree = { "select" }, table = { "select" } }
@@ -253,6 +259,37 @@ test("the element animate form takes (to, opts)", function()
   assert(h.done == true and t.text == "y")
 end)
 
+test("a nil animation id from the host finishes the handle at once, without host done", function()
+  local host = require("cairn.host")
+  local saved = {
+    available = host.anim.available,
+    tween = host.anim.tween,
+    effect = host.anim.effect,
+    done = host.anim.done,
+  }
+  local doneCalls = 0
+  host.anim.available = true
+  host.anim.tween = function() return nil end
+  host.anim.effect = function() return nil end
+  host.anim.done = function() doneCalls = doneCalls + 1 end
+  local ok, err = pcall(function()
+    local t = cairn.Label({ text = "t" })
+    local fired = 0
+    local h = cairn.anim.tween(t, { text = "u" }, { onDone = function() fired = fired + 1 end })
+    assert(h.done == true, "tween handle done with a nil id")
+    assert(fired == 1, "tween onDone fired once")
+    local e = cairn.anim.effect(t, "pulse", { onDone = function() fired = fired + 1 end })
+    assert(e.done == true, "effect handle done with a nil id")
+    assert(fired == 2, "effect onDone fired")
+    assert(doneCalls == 0, "host done is not called with a nil id")
+  end)
+  host.anim.available = saved.available
+  host.anim.tween = saved.tween
+  host.anim.effect = saved.effect
+  host.anim.done = saved.done
+  assert(ok, err)
+end)
+
 test("AnimHandle is exported", function()
   assert(cairn.AnimHandle ~= nil)
 end)
@@ -344,6 +381,30 @@ test("a window opens with its spec and tree", function()
   assert(c ~= nil and c.args[1].title == "Main", "window spec sent")
   assert(w.windowId == "w1", "window id from the host")
   assert(w.title == "Main", "title read back from the host")
+end)
+
+test("two windows get different root ids, derived from their own ids", function()
+  clearCalls()
+  cairn.wm:window({ id = "alpha", title = "A" }, cairn.Label({ text = "a" }))
+  local ra = lastCall("raw.wm.window").args[2].id
+  cairn.wm:window({ id = "beta", title = "B" }, cairn.Label({ text = "b" }))
+  local rb = lastCall("raw.wm.window").args[2].id
+  assert(ra == "root:alpha", "root id from the window id: " .. ra)
+  assert(rb == "root:beta", "root id from the window id: " .. rb)
+  assert(ra ~= rb, "roots of two windows differ")
+  clearCalls()
+  cairn.wm:window({ title = "C" })
+  cairn.wm:window({ title = "D" })
+  local g1 = lastCall("raw.wm.window").args[2].id
+  clearCalls()
+  cairn.wm:window({ title = "E" })
+  local g2 = lastCall("raw.wm.window").args[2].id
+  assert(string.sub(g1, 1, 6) == "root:w" and string.sub(g2, 1, 6) == "root:w", "generated keys")
+  assert(g1 ~= g2, "generated root ids differ")
+  -- Child ids still resolve through the registry after the root id changed.
+  local child = cairn.Label({ id = "status-line", text = "s" })
+  cairn.wm:window({ id = "gamma", title = "G" }, child)
+  assert(cairn.wm:find("status-line") == child, "a child id is found by find")
 end)
 
 test("a mounted label sends a set_prop patch", function()
@@ -575,6 +636,32 @@ test("workspace prompt answers its callback, and cancel gives nil", function()
   fn = lastCall("raw.workspace.call").args[5]
   fn("", false)
   assert(got == nil, "cancelled gives nil")
+end)
+
+test("prompt settles with nil when the host returns nothing", function()
+  clearCalls()
+  local ws = cairn.workspace({ title = "P", panes = { element = cairn.Label({ text = "p" }) } })
+  workspaceReturnsNothing = true
+  local calls, got = 0, "unset"
+  local ok, err = pcall(function()
+    ws:prompt("Name?", "x", function(v) calls = calls + 1; got = v end)
+  end)
+  workspaceReturnsNothing = false
+  assert(ok, err)
+  assert(calls == 1 and got == nil, "settled once with nil")
+end)
+
+test("confirm settles with false when the host returns nothing", function()
+  clearCalls()
+  local ws = cairn.workspace({ title = "C", panes = { element = cairn.Label({ text = "c" }) } })
+  workspaceReturnsNothing = true
+  local calls, got = 0, "unset"
+  local ok, err = pcall(function()
+    ws:confirm("Sure?", function(v) calls = calls + 1; got = v end)
+  end)
+  workspaceReturnsNothing = false
+  assert(ok, err)
+  assert(calls == 1 and got == false, "settled once with false")
 end)
 
 test("errors are tables with code and message, raised with error()", function()

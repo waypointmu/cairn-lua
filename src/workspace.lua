@@ -95,9 +95,17 @@ end
 --- @param callback function Called with the answer, or nil.
 function Workspace:prompt(label, def, callback)
   core.flush()
-  abi.workspace.call(self.tree, "prompt", label, def or "", function(v, ok)
+  local settled = false
+  local r = abi.workspace.call(self.tree, "prompt", label, def or "", function(v, ok)
+    if settled then return end
+    settled = true
     callback(ok and v or nil)
   end)
+  -- A host that returns nothing did not show the prompt: it is cancelled at once.
+  if r == nil and not settled then
+    settled = true
+    callback(nil)
+  end
 end
 
 --- Asks the player to confirm. The answer comes to `callback`, called once with true or false.
@@ -105,9 +113,17 @@ end
 --- @param callback function Called with the answer, a boolean.
 function Workspace:confirm(text, callback)
   core.flush()
-  abi.workspace.call(self.tree, "confirm", text, function(ok)
+  local settled = false
+  local r = abi.workspace.call(self.tree, "confirm", text, function(ok)
+    if settled then return end
+    settled = true
     callback(ok == true)
   end)
+  -- A host that returns nothing did not show the confirm: it is cancelled at once.
+  if r == nil and not settled then
+    settled = true
+    callback(false)
+  end
 end
 
 -- The pane tree and the elements it holds, for `workspace`. Appends each element to `els`.

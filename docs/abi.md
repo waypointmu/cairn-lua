@@ -281,7 +281,7 @@ Creates a window on the current screen. Called by `Window:_open()` in `src/windo
 | Argument | Type | Required | Meaning |
 |---|---|---|---|
 | `spec` | table | yes | The window's options after `specOf` (shape S1). Every key the package gave is forwarded unchanged. |
-| `node` | table | yes | The window's root node (shape S3): id `"root"`, widget `"stack"`, column layout, and the children. |
+| `node` | table | yes | The window's root node (shape S3): id `"root:<key>"` (known gap 22), widget `"stack"`, column layout, and the children. |
 
 **Returns.** A table `{ id = string, tree = string }` (shape S13). The library sets `windowId` to
 `id` and mounts the node tree under `tree`.
@@ -545,8 +545,8 @@ raises its own errors before the call: `LIMIT_EXCEEDED` (`ms` outside 0 to 5000)
 `UNKNOWN_EASING`. The Lua library does not refuse property names (the JavaScript edition does).
 
 **Degradation.** When the flag is false, the library does not call this entry: it sets the end
-state at once. If the host returns `nil`, the library calls `abi.anim.done(nil, fn)`, and the
-handle is never done unless the host calls `fn` some other way. A sequence that waits on it stalls.
+state at once. If the host returns `nil`, the library does not call `abi.anim.done`: the handle is
+finished at once, as a degraded animation is, and a sequence waiting on it moves on.
 
 ### `abi.anim.effect(targetId, name, opts)`
 
@@ -676,8 +676,10 @@ passes `nil` to the package's callback when `ok` is false, and `Workspace:confir
 **Errors.** The host may raise; it propagates from the `Workspace` method.
 
 **Degradation.** A no-op for `status`, `title`, `enable`, `focus` and `close` is silent. For
-`prompt` and `confirm` the callback never runs, and the package's callback never fires. A host that
-cannot show a prompt should call the callback at once with a cancel (`ok` false).
+`prompt` and `confirm`, a host that returns `nil` from the call gets the cancel at once: the callback
+receives `nil` for `prompt` and `false` for `confirm`. A host that shows a prompt and calls back later
+must return a non-nil value, or the cancel comes first. A host that cannot show a prompt should call
+the callback with a cancel (`ok` false) or return nothing.
 
 ---
 
@@ -1068,9 +1070,9 @@ is unchanged.
 12. **`sequence` does not hold handles.** Each tween and effect starts its host call when it is made,
     so `sequence` only chains `onDone` callbacks and every handle runs at once. The JavaScript edition
     holds each later handle until the one before it finishes.
-13. **A `nil` animation id is treated differently.** The Lua library checks `_hostId ~= nil`, so a `nil`
-    id means `stop`, `pause` and `resume` never reach the host, while `done(nil, fn)` is still called
-    (the JavaScript edition calls `stop` with `undefined`).
+13. **A `nil` animation id finishes the handle.** If `abi.anim.tween` or `abi.anim.effect` returns `nil`,
+    the handle finishes at once and `abi.anim.done` is not called. `stop`, `pause` and `resume` then
+    never reach the host, since the handle is already done.
 14. **`stop` does not jump.** `AnimHandle:stop` passes `finish` to the host and does not jump itself,
     although the comment above it says it does. The comment is corrected in the source (see the report).
 15. **Degraded items are not reported.** No `reportDegraded` exists in Lua, so `Joystick`, `Lights`,
@@ -1088,8 +1090,9 @@ is unchanged.
     `window`, `screen`, `focus`, `theme` and `head`. The library reads `kind`, `detail`, `window` and
     `head` only.
 21. **Workspace event types are not defined in the source.** Only `"command"` is handled specially.
-22. **Node ids are not unique across trees.** Every window's root has the id `"root"` (`src/window.lua`),
-    and `abi.anim.*` names a node by id alone.
+22. **Node ids are not unique across trees.** A window's root is `root:<key>`, where `<key>` is the
+    window's `id` or a generated `w<n>` (`src/window.lua`), so two windows' roots differ. Package-chosen
+    ids can still collide across windows, since `abi.anim.*` names a node by id alone.
 23. **`inset` in ThemeSpec is never read.** Its shape and meaning are not defined in `src/`.
 24. **The reference host's `abi.log` and `abi.install` are not guarded.** `log` indexes `host.log[level]`
     and `install` iterates `api` with `pairs`; both raise on a missing host table.

@@ -84,6 +84,18 @@ local function doneNow(kind)
   return h
 end
 
+-- Records the id the host returned for a started animation and registers the done callback. A
+-- host that returns no id (nil) cannot report the animation, so the handle finishes at once, as a
+-- degraded animation does, and abi.anim.done is not called with it.
+local function hostId(id, h)
+  if id == nil then
+    h:_finish()
+    return nil
+  end
+  abi.anim.done(id, function() h:_finish() end)
+  return id
+end
+
 -- Validates an options table's duration and easing.
 local function checkTween(opts)
   local ms = core.nullish(opts.ms, 200)
@@ -116,15 +128,14 @@ function M.tween(target, to, opts)
     return doneNow("tween")
   end
   local h = AnimHandle.new("tween")
-  h._hostId = abi.anim.tween(target.id, to, {
+  if opts.onDone then h:onDone(opts.onDone) end
+  h._hostId = hostId(abi.anim.tween(target.id, to, {
     ms = ms,
     ease = ease,
     delay = core.nullish(opts.delay, 0),
     loop = core.nullish(opts.loop, 0),
     yoyo = opts.yoyo and true or false,
-  })
-  abi.anim.done(h._hostId, function() h:_finish() end)
-  if opts.onDone then h:onDone(opts.onDone) end
+  }), h)
   return h
 end
 
@@ -142,12 +153,11 @@ function M.effect(target, name, opts)
   end
   if not abi.anim.available then return doneNow("effect") end
   local h = AnimHandle.new("effect")
-  h._hostId = abi.anim.effect(target.id, name, {
+  if opts.onDone then h:onDone(opts.onDone) end
+  h._hostId = hostId(abi.anim.effect(target.id, name, {
     period = core.nullish(opts.period, 1000),
     ms = core.nullish(opts.ms, 0),
-  })
-  abi.anim.done(h._hostId, function() h:_finish() end)
-  if opts.onDone then h:onDone(opts.onDone) end
+  }), h)
   return h
 end
 
