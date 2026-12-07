@@ -1,0 +1,189 @@
+{
+ "mudart": {
+  "format": 1,
+  "source": "art/x.svg",
+  "source_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "viewBox": [
+   0,
+   0,
+   200,
+   100
+  ],
+  "layers": [
+   {
+    "id": "needle",
+    "box": [
+     98,
+     10,
+     4,
+     40
+    ],
+    "origin": [
+     100,
+     50
+    ],
+    "svg": "<line x1=\"100\" y1=\"50\" x2=\"100\" y2=\"10\"/>",
+    "slots": {
+     "rotate": 0
+    }
+   },
+   {
+    "id": "centred",
+    "box": [
+     20,
+     20,
+     20,
+     20
+    ],
+    "svg": "<rect x=\"20\" y=\"20\" width=\"20\" height=\"20\"/>"
+   },
+   {
+    "id": "scaled",
+    "box": [
+     110,
+     60,
+     20,
+     20
+    ],
+    "transform": [
+     2,
+     0,
+     0,
+     2,
+     100,
+     50
+    ],
+    "origin": [
+     10,
+     10
+    ],
+    "svg": "<rect x=\"5\" y=\"5\" width=\"10\" height=\"10\"/>"
+   },
+   {
+    "id": "matrixed",
+    "box": [
+     110,
+     10,
+     20,
+     20
+    ],
+    "transform": [
+     2,
+     0,
+     0,
+     2,
+     100,
+     0
+    ],
+    "svg": "<rect x=\"5\" y=\"5\" width=\"10\" height=\"10\"/>"
+   }
+  ]
+ },
+ "state": {
+  "parts": {
+   "needle": {
+    "rotate": 90
+   },
+   "centred": {
+    "scale": 2
+   },
+   "scaled": {
+    "x": 5,
+    "rotate": 180
+   },
+   "matrixed": {
+    "scale": 0.5
+   }
+  },
+  "hits": {
+   "needle": {},
+   "matrixed": {}
+  }
+ },
+ "expect": {
+  "boxes": {
+   "centred": [
+    10,
+    10,
+    40,
+    40
+   ],
+   "matrixed": [
+    115,
+    15,
+    10,
+    10
+   ],
+   "needle": [
+    100,
+    48,
+    40,
+    4
+   ],
+   "scaled": [
+    120,
+    60,
+    20,
+    20
+   ]
+  },
+  "hits": [
+   {
+    "h": 4,
+    "key": "needle",
+    "ref": "needle",
+    "w": 40,
+    "x": 100,
+    "y": 48
+   },
+   {
+    "h": 10,
+    "key": "matrixed",
+    "ref": "matrixed",
+    "w": 10,
+    "x": 115,
+    "y": 15
+   }
+  ],
+  "layers": [
+   {
+    "h": 100,
+    "key": "needle",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 200 100\"><g transform=\"translate(100 50) rotate(90) translate(-100 -50)\"><line x1=\"100\" y1=\"50\" x2=\"100\" y2=\"10\"/></g></svg>",
+    "w": 200,
+    "x": 0,
+    "y": 0
+   },
+   {
+    "h": 100,
+    "key": "centred",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 200 100\"><g transform=\"translate(30 30) scale(2) translate(-30 -30)\"><rect x=\"20\" y=\"20\" width=\"20\" height=\"20\"/></g></svg>",
+    "w": 200,
+    "x": 0,
+    "y": 0
+   },
+   {
+    "h": 100,
+    "key": "scaled",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 200 100\"><g transform=\"matrix(2 0 0 2 100 50) translate(5 0) translate(10 10) rotate(180) translate(-10 -10)\"><rect x=\"5\" y=\"5\" width=\"10\" height=\"10\"/></g></svg>",
+    "w": 200,
+    "x": 0,
+    "y": 0
+   },
+   {
+    "h": 100,
+    "key": "matrixed",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 200 100\"><g transform=\"matrix(2 0 0 2 100 0) translate(10 10) scale(0.5) translate(-10 -10)\"><rect x=\"5\" y=\"5\" width=\"10\" height=\"10\"/></g></svg>",
+    "w": 200,
+    "x": 0,
+    "y": 0
+   }
+  ],
+  "viewBox": [
+   0,
+   0,
+   200,
+   100
+  ]
+ }
+}

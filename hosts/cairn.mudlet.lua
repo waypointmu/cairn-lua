@@ -16,12 +16,24 @@ local expr = require("cairn.expr")
 
 local floor, max, min = math.floor, math.max, math.min
 
+-- The whole host is made by this function, so a contained package gets a copy of its own: its windows,
+-- themes, data, screens, callbacks and animations are separate from everyone else's. `P` is the policy of
+-- such a copy (nil for the ordinary host), from cairn.contained:
+--   name           the package's name, shown on every window
+--   log(level, s)  where messages go
+--   send(s)        sends a command to the game, or refuses
+--   lines          true when it may read game data
+--   file(path)     the absolute path of one of the package's own files, or nil
+--   closed()       told when the player closes a window
+local function make(P)
+
 -- ---------------------------------------------------------------------------------------------
 -- Reports and logging.
 
 local abi = { reports = {} }
 
 local function log(level, text)
+  if P then return P.log(level, tostring(text)) end
   local colour = ({ error = "<red>", warn = "<yellow>", info = "<green>" })[level] or ""
   cecho("\n" .. colour .. "[cairn " .. tostring(level) .. "]<reset> ")
   echo(tostring(text) .. "\n")
@@ -35,8 +47,9 @@ local function supportReport(pkg, items)
       reported[key] = true
       abi.reports[#abi.reports + 1] = it
       log("info", "not fully supported on Mudlet: " .. it.kind .. " " .. it.name .. " (" .. it.reason .. ")")
-      -- Only a game that speaks GMCP+ is told.
-      if type(rawget(_G, "gmcp")) == "table" and gmcp.GNext and sendGMCP and yajl then
+      -- Only a game that speaks GMCP+ is told, and never about a contained package: the names in its
+      -- reports are its own text, and sending them would be sending to the game without permission.
+      if not P and type(rawget(_G, "gmcp")) == "table" and gmcp.GNext and sendGMCP and yajl then
         sendGMCP("GNext.Support.Report " .. yajl.to_string({ package = pkg ~= "" and pkg or nil, items = { it } }))
       end
     end
@@ -71,6 +84,7 @@ local workspaces = {}
 
 local function nextName(prefix)
   nameSeq = nameSeq + 1
+  if P then return "cairnpkg" .. copyNumber .. "_" .. tostring(prefix):sub(1, 80) .. "_" .. nameSeq end
   if copyNumber > 1 then return prefix .. copyNumber .. "_" .. nameSeq end
   return prefix .. nameSeq
 end
@@ -122,14 +136,20 @@ local themes = {
 }
 local currentTheme, themeState = "plain", "normal"
 
+-- A contained package's colours go into Qt style sheets and rich text, so only plain colours pass.
+local function colour(c)
+  c = tostring(c)
+  if #c <= 40 and (c:find("^#%x+$") or c:find("^%a+$") or c:find("^rgba?%([%d%s,%.%%]+%)$")) then return c end
+  return "#808080"
+end
+
 local function role(name)
   if name == nil or name == "" then return nil end
   local t = themes[currentTheme] or themes.plain
   local st = t.states and t.states[themeState]
-  if st and st[name] then return st[name] end
-  if t.roles and t.roles[name] then return t.roles[name] end
-  if themes.plain.roles[name] then return themes.plain.roles[name] end
-  return tostring(name)
+  local c = (st and st[name]) or (t.roles and t.roles[name]) or themes.plain.roles[name] or tostring(name)
+  if P then return colour(c) end
+  return c
 end
 
 local function css(parts)
@@ -145,6 +165,12 @@ end
 
 local function escape(s)
   return (tostring(s == nil and "" or s):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"):gsub("\n", "<br>"))
+end
+
+-- Tooltips are rich text in Qt.
+local function tipText(s)
+  if P then return "<qt>" .. escape(s) .. "</qt>" end
+  return tostring(s)
 end
 
 local function ulen(s)
@@ -201,7 +227,13 @@ end
 local function resolve(source, rec)
   local kind, path = tostring(source):match("^(%a+):(.+)$")
   if kind == "data" then return dataGet(path) end
-  if kind == "gmcp" then return walk(rawget(_G, "gmcp"), path) end
+  if kind == "gmcp" then
+    if P and not P.lines then
+      degraded("feature", "game data bindings without the lines permission", "denied")
+      return nil
+    end
+    return walk(rawget(_G, "gmcp"), path)
+  end
   if kind == "var" then
     local v = vars(rec, path)
     if v ~= nil then return v end
@@ -261,6 +293,14 @@ end
 -- ---------------------------------------------------------------------------------------------
 -- Events and verbs.
 
+-- A value fit to stand inside a command: no line ends, and not the player's command separator.
+local function clean(v)
+  local out = tostring(v):gsub("[%c]", " ")
+  local separator = getCommandSeparator and getCommandSeparator() or ";;"
+  if separator ~= "" then out = out:gsub((separator:gsub("%p", "%%%0")), " ") end
+  return out
+end
+
 -- A verb runs as typed input. Values that fill its {placeholders} are cleaned, so data from a game
 -- cannot add a second command.
 local function runCommand(command, args, value)
@@ -279,15 +319,15 @@ local function runCommand(command, args, value)
       missing = true
       return ""
     end
-    local clean = expr.format(v):gsub("[%c]", " ")
-    local separator = getCommandSeparator and getCommandSeparator() or ";;"
-    if separator ~= "" then clean = clean:gsub((separator:gsub("%p", "%%%0")), " ") end
-    return clean
+    return clean(expr.format(v))
   end)
   if missing then
     log("warn", "command not sent, a value is missing: " .. tostring(command))
     return
   end
+  -- A contained package's command goes to the game only: expandAlias would run the player's aliases,
+  -- among them "lua" and the package manager's own.
+  if P then return P.send((text:gsub("%c", " "))) end
   expandAlias(text)
 end
 
@@ -311,13 +351,27 @@ local LINE = 22
 local function length(v)
   if v == nil then return nil end
   local s = tostring(v)
+  if P then
+    local n = tonumber(s:match("^(%d+%.?%d*)"))
+    if n and n > (s:find("%%$") and 100 or s:find("c$") and 400 or 4000) then return nil end
+  end
   if s:find("^%d+%.?%d*c$") or s:find("^%d+%.?%d*%%$") then return s end
-  local px = s:match("^(%d+)px$")
+  -- A layout's own unit ("u") is a pixel in a graphical client.
+  local px = s:match("^(%d+)px$") or s:match("^(%d+)u$")
   if px then return tonumber(px) end
   return nil
 end
 
 local function fraction(v) return v and tonumber(tostring(v):match("^(%d+%.?%d*)fr$")) end
+
+-- A row of one-line widgets is itself one line high, not whatever height is spare.
+local function oneLine(rec)
+  if rec.widget ~= "stack" or rec.layout.dir ~= "row" or #rec.children == 0 then return false end
+  for _, c in ipairs(rec.children) do
+    if not SINGLE[c.widget] or c.layout.h then return false end
+  end
+  return true
+end
 
 -- Geyser constraints for a node inside a box that runs `dir` ("col" or "row").
 local function constraints(rec, dir, name)
@@ -329,7 +383,7 @@ local function constraints(rec, dir, name)
       cons.height, cons.v_policy = h, Geyser.Fixed
     elseif fraction(l.h) or l.weight then
       cons.v_stretch_factor = fraction(l.h) or l.weight
-    elseif SINGLE[rec.widget] then
+    elseif SINGLE[rec.widget] or oneLine(rec) then
       cons.height, cons.v_policy = LINE, Geyser.Fixed
     end
     if w then cons.width, cons.h_policy = w, Geyser.Fixed end
@@ -343,7 +397,9 @@ local function constraints(rec, dir, name)
   end
   if l.gap or l.pad then degraded("feature", "gap and pad spacing") end
   if l.min_w or l.min_h or l.max_w or l.max_h then degraded("feature", "minimum and maximum sizes") end
-  if l.anchor then degraded("feature", "art anchors", "unsupported_content") end
+  if l.anchor and not (rec.parent and rec.parent.widget == "canvas") then
+    degraded("feature", "art anchors", "unsupported_content")
+  end
   return cons
 end
 
@@ -400,7 +456,7 @@ widgets.label = {
     o:setStyleSheet(css({ "background-color", fill_, "color", colour, "padding-left", "4px" }))
     o:echo(text)
     local tip = prop(rec, "tip")
-    if tip then setLabelToolTip(o.name, tostring(tip)) end
+    if tip then setLabelToolTip(o.name, tipText(tip)) end
   end,
 }
 
@@ -420,7 +476,8 @@ widgets.button = {
   end,
   draw = function(rec)
     local o = rec.obj
-    local down = prop(rec, "state") == "down"
+    local active = prop(rec, "active")
+    local down = prop(rec, "state") == "down" or active == true or active == "true"
     local fill_ = style(rec, "fill") or role("p")
     if down then fill_ = role("a") end
     if rec.fx then fill_ = role("alert") end
@@ -429,7 +486,7 @@ widgets.button = {
       "border", "1px solid " .. role("s") }) .. " qproperty-alignment: AlignCenter;}"
     o:setState("up")
     local tip = prop(rec, "tip")
-    if tip then setLabelToolTip(o.name, tostring(tip)) end
+    if tip then setLabelToolTip(o.name, tipText(tip)) end
   end,
 }
 
@@ -453,7 +510,7 @@ widgets.gauge = {
     o.back:setStyleSheet(css({ "background-color", role("panel"), "border", "1px solid " .. role("s"), "border-radius", "3px" }))
     o:setValue(max(0, min(v - lo, span)), span, "<span style='color:" .. role("fg") .. "'>&nbsp;" .. escape(text and show(text) or expr.format(v) .. " / " .. expr.format(hi)) .. "</span>")
     local tip = prop(rec, "tip")
-    if tip then o:setToolTip(tostring(tip)) end
+    if tip then o:setToolTip(tipText(tip)) end
   end,
 }
 
@@ -482,7 +539,7 @@ widgets.console = {
     lines = type(lines) == "table" and lines or {}
     consoleColours(o)
     o:clear()
-    for _, line in ipairs(lines) do o:echo(show(line) .. "\n") end
+    for i = P and max(1, #lines - 999) or 1, #lines do o:echo(show(lines[i]) .. "\n") end
     rec.shown = #lines
   end,
 }
@@ -577,9 +634,30 @@ local function sizeRows(rec)
   end
 end
 
+-- Each row is a widget of its own, so a package's list is cut short rather than freeze the client.
 local function drawRows(rec, entries)
+  if P and #entries > 200 then
+    for i = #entries, 201, -1 do entries[i] = nil end
+    degraded("feature", "more than 200 rows in a list or tree", "limit")
+  end
   rec.entries = entries
   sizeRows(rec)
+end
+
+-- Rows arrive as a list, or (as game data often is) as an object keyed by id: then in key order.
+local function listOf(v)
+  if type(v) ~= "table" then return {} end
+  if #v > 0 or next(v) == nil then return v end
+  local keys = {}
+  for k in pairs(v) do keys[#keys + 1] = k end
+  table.sort(keys, function(a, b)
+    local x, y = tonumber(a), tonumber(b)
+    if x and y then return x < y end
+    return tostring(a) < tostring(b)
+  end)
+  local out = {}
+  for i, k in ipairs(keys) do out[i] = v[k] end
+  return out
 end
 
 local function rowText(rec, r)
@@ -600,9 +678,8 @@ end
 widgets.list = {
   make = scroller,
   draw = function(rec)
-    local rows = prop(rec, "rows")
     local entries = {}
-    for i, r in ipairs(type(rows) == "table" and rows or {}) do
+    for i, r in ipairs(listOf(prop(rec, "rows"))) do
       local value = rowValue(r)
       entries[i] = { text = rowText(rec, r), selected = rec.selected == i, click = function()
         rec.selected = i
@@ -675,8 +752,7 @@ widgets.table = {
   make = function(rec, cons, parent) return miniConsole(cons, parent) end,
   draw = function(rec)
     local o = rec.obj
-    local rows = prop(rec, "rows")
-    rows = type(rows) == "table" and rows or {}
+    local rows = listOf(prop(rec, "rows"))
     local columns = columnsOf(rec, rows)
     local function cell(r, c, i)
       if type(r) ~= "table" then return show(r) end
@@ -769,6 +845,7 @@ widgets.radar = {
 
 local function imagePath(src)
   if type(src) ~= "string" or src == "" then return nil end
+  if P then return P.file(src) end
   local path = src
   if src:sub(1, 1) ~= "/" and not src:find("^%a:[/\\]") then path = getMudletHomeDir() .. "/" .. src end
   local f = io.open(path, "rb")
@@ -798,7 +875,7 @@ widgets.image = {
       rec.path = nil
       degraded("package", "image not found: " .. tostring(prop(rec, "src")), "unsupported_content")
     end
-    if alt then setLabelToolTip(o.name, tostring(alt)) end
+    if alt then setLabelToolTip(o.name, tipText(alt)) end
   end,
 }
 
@@ -817,6 +894,12 @@ widgets.scene = {
 
 widgets.map = {
   make = function(rec, cons, parent)
+    if P then
+      -- The profile has one mapper: a package showing it would take it from the player.
+      degraded("widget", "map in a contained package", "unsupported_widget")
+      cons.fillBg = 1
+      return label(cons.name, parent, "[the map is not available to packages]", { cons = cons })
+    end
     -- A profile has one mapper widget.
     if mapperRec and mapperRec ~= rec and mapperRec.obj then
       degraded("widget", "second map (Mudlet has one mapper)", "unsupported_widget")
@@ -880,11 +963,13 @@ local function openMenu(rec, index)
   local items = menuItems(menu)
   local anchor = rec.titles[index]
   local host = rec.tree.uw
-  rec.popup = Geyser.VBox:new({ name = nextName(rec.name .. "_popup"), x = anchor.get_x(), y = anchor.get_y() + anchor.get_height(),
-    width = 200, height = max(1, #items) * ROW }, host)
+  rec.popup = Geyser.VBox:new({ name = nextName(rec.name .. "_popup"), x = anchor.get_x(),
+    y = anchor.get_y() + anchor.get_height() - (rec.tree.offset or 0),
+    width = 200, height = max(1, min(#items, P and 40 or #items)) * ROW }, host)
   rec.popupIndex = index
   rec.popupItems = {}
   for i, it in ipairs(items) do
+    if P and i > 40 then break end
     local command = it.command or it.cmd
     local text = it.sep and "──────────" or (tostring(it.label or command or "") .. ((it.key and it.key ~= "") and ("   " .. it.key) or ""))
     local off = it.sep or (rec.disabled and rec.disabled[command])
@@ -945,9 +1030,227 @@ widgets.statusbar = {
 }
 
 -- ---------------------------------------------------------------------------------------------
+-- The canvas: pictures at places, and areas that can be clicked (docs/mudart.md, "The canvas"). Compiled
+-- art and cairn.svg are drawn with it. Each layer is a label whose background is an SVG file or a PNG.
+
+local artDir, artSeq = nil, 0
+
+-- Mudlet takes a picture from a file only, so SVG text is written to one.
+local function artFile(svg)
+  if not artDir then
+    artDir = getMudletHomeDir() .. "/cairn-art"
+    (rawget(_G, "lfs") or require("lfs")).mkdir(artDir)
+  end
+  artSeq = artSeq + 1
+  local path = artDir .. "/" .. copyNumber .. "-" .. artSeq .. ".svg"
+  local f = io.open(path, "wb")
+  if not f then return nil end
+  f:write(svg)
+  f:close()
+  return path
+end
+
+local function dropFile(item)
+  if item.file then os.remove(item.file) end
+  item.file = nil
+end
+
+-- Geyser reads a negative number as a distance from the far edge, so places are given from the near one.
+local function at(n) return string.format("0%%%+dpx", n) end
+
+local function raiseAll(o)
+  if not o then return end
+  raiseWindow(o.name)
+  for _, name in ipairs(o.windows or {}) do raiseAll(o.windowList[name]) end
+end
+
+-- Paint order, bottom to top: the layers, the click areas, then the widgets placed on the drawing.
+local function restack(rec)
+  local c = rec.canvas
+  for _, key in ipairs(c.order) do
+    if c.layers[key] then raiseWindow(c.layers[key].obj.name) end
+  end
+  for _, h in ipairs(c.hits) do raiseWindow(h.obj.name) end
+  for _, s in ipairs(c.slots) do raiseAll(s.box) end
+  for _, name in ipairs(rec.tree.banner or {}) do raiseWindow(name) end
+end
+
+local function four(v)
+  return type(v) == "table" and tonumber(v[1]) and tonumber(v[2]) and tonumber(v[3]) and tonumber(v[4])
+end
+
+-- Qt's SVG renderer takes one installed font name: not a list, and not "monospace" or "serif". So a list is
+-- settled here: the first name the computer has, else what stands for the generic one.
+local GENERIC = { monospace = { "Menlo", "Consolas", "DejaVu Sans Mono", "Courier New" },
+  serif = { "Times New Roman", "DejaVu Serif", "Georgia" } }
+local installed = nil
+
+local function fonts(svg)
+  if not svg:find("font-family", 1, true) then return svg end
+  if not installed then
+    installed = getAvailableFonts and getAvailableFonts() or {}
+  end
+  return (svg:gsub('font%-family="([^"]*)"', function(list)
+    for name in list:gmatch("[^,]+") do
+      name = name:gsub("^%s+", ""):gsub("%s+$", ""):gsub("^&#39;", ""):gsub("&#39;$", ""):gsub("^'", ""):gsub("'$", "")
+      if installed[name] then return 'font-family="' .. name .. '"' end
+      for _, stand in ipairs(GENERIC[name] or {}) do
+        if installed[stand] then return 'font-family="' .. stand .. '"' end
+      end
+    end
+    return 'font-family="' .. list .. '"'
+  end))
+end
+
+-- Qt draws an SVG at the size it states and stretches that, so it is told the size it is shown at (twice
+-- over, for a dense screen).
+local function sized(svg, w, h)
+  local first, last = svg:find("<svg[^>]*>")
+  if not first then return svg end
+  local tag = svg:sub(first, last):gsub("%swidth%s*=%s*\"[^\"]*\"", ""):gsub("%sheight%s*=%s*\"[^\"]*\"", "")
+    :gsub("%swidth%s*=%s*'[^']*'", ""):gsub("%sheight%s*=%s*'[^']*'", "")
+  tag = tag:gsub("^<svg", '<svg width="' .. min(w * 2, 4096) .. '" height="' .. min(h * 2, 4096) .. '"', 1)
+  return svg:sub(1, first - 1) .. tag .. svg:sub(last + 1)
+end
+
+local function paintLayer(item, l, w, h)
+  local what = l.png or (type(l.svg) == "string" and (w .. "x" .. h .. " " .. l.svg))
+  if item.what == what then return end
+  item.what = what
+  local path = nil
+  if type(l.svg) == "string" then
+    if P and not P.svg(l.svg) then
+      degraded("feature", "SVG that refers outside itself", "denied")
+    else
+      path = artFile(sized(fonts(l.svg), w, h))
+      if not path then degraded("feature", "art (its picture files cannot be written)") end
+    end
+  elseif type(l.png) == "string" then
+    path = imagePath(l.png)
+  end
+  local old = item.file
+  item.file = type(l.svg) == "string" and path or nil
+  if path then
+    item.obj:setStyleSheet('border-image: url("' .. path:gsub("\\", "/"):gsub('"', "") .. '");')
+  else
+    item.obj:setStyleSheet("background-color: transparent;")
+  end
+  if old then os.remove(old) end
+end
+
+local function paintCanvas(rec)
+  local c = rec.canvas
+  if not rec.obj or not c then return end
+  local view = prop(rec, "viewBox")
+  if not four(view) or view[3] <= 0 or view[4] <= 0 then return end
+  local width, height = rec.obj.get_width(), rec.obj.get_height()
+  local scale = min(width / view[3], height / view[4])
+  local left, top = (width - view[3] * scale) / 2, (height - view[4] * scale) / 2
+  local function place(x, y, w, h)
+    return floor(left + (x - view[1]) * scale + 0.5), floor(top + (y - view[2]) * scale + 0.5),
+      max(1, floor(w * scale + 0.5)), max(1, floor(h * scale + 0.5))
+  end
+  local function move(item, x, y, w, h)
+    local where = x .. " " .. y .. " " .. w .. " " .. h
+    if item.where == where then return end
+    item.where = where
+    item.obj:move(at(x), at(y))
+    item.obj:resize(w, h)
+  end
+  local changed = false
+
+  local layers = prop(rec, "layers")
+  local seen, order = {}, {}
+  for i, l in ipairs(type(layers) == "table" and layers or {}) do
+    if i > 400 then
+      degraded("feature", "more than 400 art layers", "limit")
+      break
+    end
+    if type(l) == "table" and tonumber(l.x) and tonumber(l.y) and tonumber(l.w) and tonumber(l.h) then
+      local key = tostring(l.key or i)
+      local item = c.layers[key]
+      if not item then
+        item = { obj = Geyser.Label:new({ name = part(rec, "layer"), x = 0, y = 0, width = 1, height = 1 }, rec.obj) }
+        item.obj:setStyleSheet("background-color: transparent;")
+        c.layers[key] = item
+        changed = true
+      end
+      local x, y, w, h = place(l.x, l.y, l.w, l.h)
+      move(item, x, y, w, h)
+      paintLayer(item, l, w, h)
+      seen[key] = true
+      order[#order + 1] = key
+    end
+  end
+  for key, item in pairs(c.layers) do
+    if not seen[key] then
+      dropFile(item)
+      trash(item.obj)
+      c.layers[key] = nil
+    end
+  end
+  local newOrder = table.concat(order, "\1")
+  if newOrder ~= c.orderText then changed = true end
+  c.order, c.orderText = order, newOrder
+
+  local hits = prop(rec, "hits")
+  hits = type(hits) == "table" and hits or {}
+  local count = 0
+  for i, h in ipairs(hits) do
+    if i > 400 then break end
+    if type(h) == "table" and tonumber(h.x) and tonumber(h.y) and tonumber(h.w) and tonumber(h.h) then
+      count = count + 1
+      local item = c.hits[count]
+      if not item then
+        item = { obj = Geyser.Label:new({ name = part(rec, "hit"), x = 0, y = 0, width = 1, height = 1 }, rec.obj) }
+        item.obj:setStyleSheet("background-color: transparent;")
+        item.obj:setClickCallback(function(e)
+          local data = item.data
+          local px = type(e) == "table" and tonumber(e.x) or 0
+          local py = type(e) == "table" and tonumber(e.y) or 0
+          dispatch(rec, "hit", { ref = data.ref, key = data.key, value = data.value, ["repeat"] = data.rows,
+            x = data.x + px / item.scale, y = data.y + py / item.scale })
+        end)
+        c.hits[count] = item
+        changed = true
+      end
+      item.data, item.scale = h, scale
+      move(item, place(h.x, h.y, h.w, h.h))
+      if h.name then setLabelToolTip(item.obj.name, tipText(h.name)) end
+    end
+  end
+  for i = #c.hits, count + 1, -1 do
+    trash(c.hits[i].obj)
+    c.hits[i] = nil
+  end
+
+  local boxes = prop(rec, "boxes")
+  for _, s in ipairs(c.slots) do
+    local b = s.anchor and type(boxes) == "table" and boxes[s.anchor]
+    if four(b) then
+      local x, y, w, h = place(b[1], b[2], b[3], b[4])
+      local where = x .. " " .. y .. " " .. w .. " " .. h
+      if s.where ~= where then
+        s.where = where
+        s.box:move(at(x), at(y))
+        s.box:resize(w, h)
+        if s.box.organize then s.box:organize() end
+        changed = true
+      end
+    end
+  end
+  if changed then restack(rec) end
+end
+
+local function dropCanvas(rec)
+  for _, item in pairs(rec.canvas.layers) do dropFile(item) end
+  rec.canvas = nil
+end
+
+-- ---------------------------------------------------------------------------------------------
 -- Containers. fillBox(rec) creates the children inside rec.obj.
 
-local CONTAINERS = { stack = true, row = true, grid = true, split = true, tabs = true, frame = true, window = true }
+local CONTAINERS = { stack = true, row = true, grid = true, split = true, tabs = true, frame = true, window = true, canvas = true }
 
 local function direction(rec)
   if rec.widget == "row" then return "row" end
@@ -962,10 +1265,20 @@ local function boxOf(dir, cons, parent)
   return Geyser.VBox:new(cons, parent)
 end
 
+-- A node may be hidden by its layout, or by a binding of "visible" (a layout's show-if).
+local function isHidden(rec)
+  if rec.layout.hidden then return true end
+  local source = rec.binds and rec.binds.visible
+  if not source then return false end
+  local v = boundValue(rec, source)
+  return v == nil or v == false or v == 0 or v == "" or v == "false" or v == "0"
+end
+
 local function visible(rec)
   local out = {}
   for _, c in ipairs(rec.children) do
-    if not c.layout.hidden then out[#out + 1] = c end
+    c.wasHidden = isHidden(c)
+    if not c.wasHidden then out[#out + 1] = c end
   end
   return out
 end
@@ -991,7 +1304,27 @@ end
 local function fillBox(rec)
   local obj = rec.obj
   local kids = visible(rec)
-  if rec.widget == "grid" then
+  if rec.widget == "canvas" then
+    if rec.canvas then dropCanvas(rec) end
+    rec.canvas = { layers = {}, hits = {}, slots = {}, order = {} }
+    local over = nil
+    for _, child in ipairs(kids) do
+      local anchor = child.layout.anchor
+      local cons = { name = part(rec, "anchor"), x = 0, y = 0, width = "100%", height = "100%" }
+      if anchor then
+        local box = Geyser.VBox:new(cons, obj)
+        rec.canvas.slots[#rec.canvas.slots + 1] = { box = box, anchor = anchor }
+        build(child, box, "col")
+      else
+        if not over then
+          over = Geyser.VBox:new(cons, obj)
+          rec.canvas.slots[#rec.canvas.slots + 1] = { box = over }
+        end
+        build(child, over, "col")
+      end
+    end
+    paintCanvas(rec)
+  elseif rec.widget == "grid" then
     local cols = max(1, tonumber(rec.layout.cols or rec.props.cols) or 2)
     rec.parts = {}
     local rowBox
@@ -1052,18 +1385,18 @@ local function watchGmcp(path)
   for part in path:gmatch("[^%.]+") do
     at = at .. "." .. part
     if not gmcpEvents[at] then
-      gmcpEvents[at] = true
-      registerAnonymousEventHandler(at, function() refreshBindings() end)
+      gmcpEvents[at] = registerAnonymousEventHandler(at, function() refreshBindings() end) or true
     end
   end
 end
 
 local function watch(source)
   local path = tostring(source):match("^gmcp:(.+)$")
-  if path then watchGmcp(path) end
+  if path and (not P or P.lines) then watchGmcp(path) end
 end
 
 local function draw(rec)
+  if rec.widget == "canvas" then return paintCanvas(rec) end
   if not rec.obj or CONTAINERS[rec.widget] then return end
   local w = widgets[rec.widget]
   if w and w.draw then w.draw(rec) end
@@ -1072,7 +1405,10 @@ end
 build = function(rec, parent, dir, cons)
   rec.name = nextName(rec.base .. "_v")
   if cons then cons.name = rec.name else cons = constraints(rec, dir) end
-  if CONTAINERS[rec.widget] then
+  if rec.widget == "canvas" then
+    rec.obj = Geyser.Container:new(cons, parent)
+    fillBox(rec)
+  elseif CONTAINERS[rec.widget] then
     local boxDir = (rec.widget == "grid" or rec.widget == "tabs" or rec.widget == "frame" or rec.widget == "window") and "col" or direction(rec)
     rec.obj = boxOf(boxDir, cons, parent)
     fillBox(rec)
@@ -1097,6 +1433,7 @@ destroy = function(rec, keepObject)
     local w = widgets[rec.widget]
     if w and w.keep then pcall(w.keep, rec) end
     if w and w.release then w.release(rec) end
+    if rec.canvas then dropCanvas(rec) end
     if not keepObject then trash(rec.obj) end
     rec.obj = nil
   end
@@ -1120,6 +1457,11 @@ end
 -- Records.
 
 local function addRecord(tree, spec, parent, index)
+  if P then
+    local n = 0
+    for _ in pairs(tree.nodes) do n = n + 1 end
+    if n >= 600 then error("a package window holds at most 600 widgets", 0) end
+  end
   local rec = {
     id = spec.id, widget = spec.widget, base = safeName(tree.id) .. "_" .. safeName(spec.id), name = safeName(tree.id) .. "_" .. safeName(spec.id),
     props = {}, layout = {}, children = {}, on = spec.on, binds = {}, parent = parent, tree = tree,
@@ -1166,9 +1508,17 @@ end
 
 refreshBindings = function()
   for _, tree in pairs(trees) do
+    local moved = {}
+    for _, rec in pairs(tree.nodes) do
+      if rec.binds.visible and rec.parent and rec.wasHidden ~= isHidden(rec) then moved[rec.parent] = true end
+    end
+    for rec in pairs(moved) do
+      if tree.nodes[rec.id] == rec then rebuild(rec) end
+    end
+    if next(moved) then settle(tree) end
     for _, rec in pairs(tree.nodes) do
       if next(rec.binds) and rec.obj then
-        if CONTAINERS[rec.widget] then rebuild(rec) else draw(rec) end
+        if CONTAINERS[rec.widget] and rec.widget ~= "canvas" then rebuild(rec) else draw(rec) end
       end
     end
   end
@@ -1177,10 +1527,15 @@ end
 -- Lists and trees size their rows once their box has its final size.
 settle = function(tree)
   for _, rec in pairs(tree.nodes) do
+    if rec.canvas then paintCanvas(rec) end
+  end
+  for _, rec in pairs(tree.nodes) do
     if rec.entries and rec.obj then sizeRows(rec) end
     -- The mapper places its own controls for the size it is given, so give it the final one.
     if rec.mapper and rec.obj then rec.mapper:reposition() end
   end
+  -- Whatever the contents did, the line saying whose window it is stays on top.
+  for _, name in ipairs(tree.banner or {}) do raiseWindow(name) end
 end
 
 -- The main console: cairn can append lines to it, not put widgets in it.
@@ -1188,7 +1543,9 @@ local mainShown = 0
 local function patchMain(patches)
   for _, p in ipairs(patches) do
     if p.op == "set_prop" and p.prop == "lines" and type(p.value) == "table" then
-      for i = mainShown + 1, #p.value do echo(show(p.value[i]) .. "\n") end
+      for i = mainShown + 1, #p.value do
+        if P then P.log("info", show(p.value[i])) else echo(show(p.value[i]) .. "\n") end
+      end
       mainShown = #p.value
     else
       degraded("feature", "widgets in the main window")
@@ -1245,7 +1602,8 @@ local function patch(treeId, patches)
       if p.prop == "scope" and type(p.value) == "table" then
         for _, source in pairs(p.value) do watch(source) end
       end
-      if CONTAINERS[rec.widget] then structural(rec) else touched(rec) end
+      if rec.widget == "canvas" then touched(rec)
+      elseif CONTAINERS[rec.widget] then structural(rec) else touched(rec) end
     elseif rec and p.op == "set_layout" then
       local was = rec.layout.hidden and true or false
       rec.layout = {}
@@ -1261,7 +1619,8 @@ local function patch(treeId, patches)
         watch(source)
       end
       rec.drawn = nil
-      if CONTAINERS[rec.widget] then structural(rec) else touched(rec) end
+      if p.prop == "visible" then structural(rec.parent or rec)
+      elseif CONTAINERS[rec.widget] then structural(rec) else touched(rec) end
     end
   end
   for _, rec in ipairs(order) do
@@ -1274,8 +1633,9 @@ local function patch(treeId, patches)
 end
 
 -- Builds a tree for a node spec inside a Geyser object.
-local function newTree(id, spec, uw, screen)
-  local tree = { id = id, nodes = {}, uw = uw, screen = screen }
+local function newTree(id, spec, uw, screen, frame)
+  local tree = { id = id, nodes = {}, uw = uw, screen = screen,
+    banner = frame and frame.banner, offset = frame and frame.offset }
   trees[id] = tree
   tree.background = Geyser.Label:new({ name = nextName(safeName(id) .. "_background"), x = 0, y = 0, width = "100%", height = "100%", fillBg = 1 }, uw)
   tree.background:setStyleSheet(css({ "background-color", role("bg") }))
@@ -1291,8 +1651,10 @@ end
 local function dropTree(id)
   local tree = trees[id]
   if not tree then return end
-  destroy(tree.root, true)
-  forget(tree, tree.root)
+  if tree.root then
+    destroy(tree.root, true)
+    forget(tree, tree.root)
+  end
   -- A user window is kept by name after it closes, so its contents go now.
   local names = {}
   for _, n in ipairs(tree.uw.windows or {}) do names[#names + 1] = n end
@@ -1321,24 +1683,100 @@ local function closeWindow(id, quiet)
   if not quiet then emitWm({ kind = "window", detail = "close", window = id }) end
 end
 
+-- ---------------------------------------------------------------------------------------------
+-- Windows of a contained package are bounded, carry a line across the top naming the package, and have
+-- a button that closes them. The title bar's own button only hides a window in Mudlet and tells no one,
+-- so a window found hidden that was not hidden from here is left alone: nothing brings it back.
+
+local BAR = 22
+
+local function pixels(v, total, cell, default)
+  local s = v ~= nil and tostring(v) or ""
+  local n = tonumber(s:match("^(%d+%.?%d*)"))
+  if not n then return default end
+  if s:find("%%$") then return floor(total * n / 100) end
+  if s:find("c$") then return floor(n * cell) end
+  return floor(n)
+end
+
+local function bounded(x, y, w, h)
+  local mw, mh = getMainWindowSize()
+  w = max(200, min(pixels(w, mw, 8, floor(mw * 0.4)), floor(mw * 0.8)))
+  h = max(120, min(pixels(h, mh, 18, floor(mh * 0.5)), floor(mh * 0.8)))
+  x = max(0, min(pixels(x, mw, 8, floor(mw * 0.15)), mw - w))
+  y = max(0, min(pixels(y, mh, 18, floor(mh * 0.1)), mh - h))
+  return x, y, w, h
+end
+
+-- Mudlet keeps a user window by its name. A package's names carry its own, so no two share one.
+local function windowName(id)
+  if not P then return safeName(id) end
+  local h = 5381
+  for i, c in ipairs({ (P.name .. "\0" .. id):byte(1, 400) }) do h = (h * 33 + c + i) % 4294967296 end
+  return "cairnpkg_" .. safeName(P.name):sub(1, 40) .. "_" .. safeName(id):sub(1, 40) .. "_" .. string.format("%08x", h)
+end
+
+-- A user window, and the object its contents are built in.
+local function userWindow(cons, close)
+  if not P then
+    local uw = Geyser.UserWindow:new(cons)
+    return uw, uw
+  end
+  cons.x, cons.y, cons.width, cons.height = bounded(cons.x, cons.y, cons.width, cons.height)
+  cons.restoreLayout = false
+  local uw = Geyser.UserWindow:new(cons)
+  local bar = label(nextName("bar"), uw, "package " .. P.name, { fill = "#6b5200", color = "#ffffff",
+    cons = { x = 0, y = 0, width = "100%-28px", height = BAR } })
+  local x = label(nextName("close"), uw, "X", { fill = "#8c2f2f", color = "#ffffff",
+    cons = { x = "-28px", y = 0, width = 28, height = BAR } })
+  x:setClickCallback(function()
+    P.closed()
+    close()
+  end)
+  local content = Geyser.Container:new({ name = nextName("content"), x = 0, y = BAR, width = "100%",
+    height = "100%-" .. BAR .. "px" }, uw)
+  return uw, content, { banner = { bar.name, x.name }, offset = BAR }
+end
+
+-- Whether a package's window may be shown or moved: not when the player has hidden it.
+local function ours(w)
+  if not P or w.minimised or w.away then return true end
+  return windowVisible ~= nil and windowVisible(w.uw.name) ~= false
+end
+
+local plainSeq = 0
+
 local function openWindow(spec, node)
   spec = spec or {}
-  local id = (spec.id ~= nil and tostring(spec.id) ~= "") and tostring(spec.id) or nextName("cairn_window_")
+  local id = (spec.id ~= nil and tostring(spec.id) ~= "") and tostring(spec.id) or nil
+  if not id then
+    if P then
+      plainSeq = plainSeq + 1
+      id = "window" .. plainSeq
+    else
+      id = nextName("cairn_window_")
+    end
+  end
   if windows[id] then closeWindow(id, true) end
   local size, at = spec.size or {}, spec.at or {}
   local docked = spec.surface == "dock"
-  local uw = Geyser.UserWindow:new({
-    name = safeName(id), titleText = spec.title,
+  local uw, host, frame = userWindow({
+    name = windowName(id), titleText = spec.title,
     x = length(at.x) or "15%", y = length(at.y) or "10%",
     width = length(size.w) or "60%", height = length(size.h) or "70%",
     docked = docked, dockPosition = docked and (dockCodes[spec.dock] or "r") or nil,
-  })
+  }, function() closeWindow(id) end)
   uw:show()
-  newTree(id, node, uw, currentScreen)
   windowZ = windowZ + 1
   windows[id] = { id = id, title = spec.title or "", surface = spec.surface or "window", screen = currentScreen, z = windowZ, uw = uw, tree = id }
   windowOrder[#windowOrder + 1] = id
-  if spec.surface == "fullscreen" then
+  -- Recorded first, so a failure half way through the contents leaves nothing behind.
+  local ok, err = pcall(newTree, id, node, host, currentScreen, frame)
+  if not ok then
+    closeWindow(id, true)
+    error(err, 0)
+  end
+  if spec.surface == "fullscreen" and not P then
     uw:move("0%", "0%")
     uw:resize("100%", "100%")
   elseif spec.surface == "tab" then
@@ -1351,6 +1789,11 @@ local function openWindow(spec, node)
 end
 
 local function floatAt(w, x, y, width, height)
+  if not ours(w) then return end
+  if P then
+    if not width and getUserWindowSize then width, height = getUserWindowSize(w.uw.name) end
+    x, y, width, height = bounded(x, y, width, height)
+  end
   w.uw:setDockPosition("floating")
   w.uw:move(x, y)
   if width then w.uw:resize(width, height) end
@@ -1365,6 +1808,8 @@ local function windowOp(id, op, arg)
   if not w then return nil end
   if op == "close" then
     closeWindow(id)
+    return nil
+  elseif op ~= "title" and not ours(w) then
     return nil
   elseif op == "title" then
     w.title = arg
@@ -1390,8 +1835,11 @@ local function windowOp(id, op, arg)
     w.uw:setDockPosition(dockCodes[arg] or "r")
   elseif op == "float" then
     w.surface = "float"
-    w.uw:setDockPosition("floating")
-    if type(arg) == "table" then w.uw:move(length(arg.x) or "10%", length(arg.y) or "10%") end
+    if type(arg) == "table" then
+      floatAt(w, length(arg.x) or "10%", length(arg.y) or "10%")
+    else
+      w.uw:setDockPosition("floating")
+    end
   elseif op == "surface" then
     w.surface = arg
     if arg == "float" or arg == "overlay" or arg == "window" then
@@ -1418,15 +1866,28 @@ end
 -- ---------------------------------------------------------------------------------------------
 -- Screens.
 
+-- Shows or hides a window or frame for a screen change. `away` marks what was hidden from here.
+local function onScreen(w, here)
+  if P then
+    if here and w.away then
+      w.away = nil
+      w.uw:show()
+    elseif not here and not w.away and ours(w) then
+      w.away = true
+      w.uw:hide()
+    end
+  elseif here then
+    w.uw:show()
+  else
+    w.uw:hide()
+  end
+end
+
 local function showScreen(name)
   currentScreen = name
   screens[name] = true
-  for _, w in pairs(windows) do
-    if w.screen == name and not w.minimised then w.uw:show() else w.uw:hide() end
-  end
-  for screen, f in pairs(frames) do
-    if screen == name then f.uw:show() else f.uw:hide() end
-  end
+  for _, w in pairs(windows) do onScreen(w, w.screen == name and not w.minimised) end
+  for screen, f in pairs(frames) do onScreen(f, screen == name) end
   emitWm({ kind = "screen", detail = "show", screen = name })
 end
 
@@ -1440,11 +1901,16 @@ local function setFrame(screen, node)
   if node == nil then return nil end
   screens[screen] = true
   local id = safeName(screen) .. "_frame"
-  local uw = Geyser.UserWindow:new({ name = id, titleText = screen, docked = false, x = "0%", y = "0%", width = "100%", height = "35%" })
+  local uw, host, frame = userWindow({ name = windowName(id), titleText = P and ("package " .. P.name) or screen,
+    docked = false, x = "0%", y = "0%", width = "100%", height = "35%" }, function() setFrame(screen, nil) end)
   uw:show()
-  newTree(id, node, uw, screen)
   frames[screen] = { tree = id, uw = uw }
-  if screen ~= currentScreen then uw:hide() end
+  local ok, err = pcall(newTree, id, node, host, screen, frame)
+  if not ok then
+    setFrame(screen, nil)
+    error(err, 0)
+  end
+  if screen ~= currentScreen then onScreen(frames[screen], false) end
   return id
 end
 
@@ -1461,7 +1927,7 @@ local function tile(screen, dir, ids)
       else
         floatAt(w, "0%", string.format("%.2f%%", at), "100%", string.format("%.2f%%", share))
       end
-      if screen ~= currentScreen then w.uw:hide() end
+      if screen ~= currentScreen then onScreen(w, false) end
     end
   end
   degraded("feature", "tiled windows the player can resize together")
@@ -1481,6 +1947,14 @@ end
 
 local animations = {}
 local ticking = false
+local tickTimer = nil
+
+local function crowded()
+  if not P then return false end
+  local n = 0
+  for _ in pairs(animations) do n = n + 1 end
+  return n >= 32
+end
 local NUMERIC = { value = true, max = true, min = true, range = true }
 
 local function finish(a, jump)
@@ -1543,7 +2017,7 @@ local function tick()
     end
   end
   ticking = next(animations) ~= nil
-  if ticking then tempTimer(0.04, tick) end
+  if ticking then tickTimer = tempTimer(0.04, tick) end
 end
 
 local function start(a)
@@ -1553,7 +2027,7 @@ local function start(a)
   animations[a.id] = a
   if not ticking then
     ticking = true
-    tempTimer(0.04, tick)
+    tickTimer = tempTimer(0.04, tick)
   end
   return a.id
 end
@@ -1582,7 +2056,7 @@ abi.anim = {
   available = true,
   tween = function(target, to, opts)
     local rec = recordById(target)
-    if not rec then return nil end
+    if not rec or crowded() then return nil end
     local from, goal, other = {}, {}, false
     for k, v in pairs(to or {}) do
       if NUMERIC[k] and tonumber(v) then
@@ -1603,7 +2077,7 @@ abi.anim = {
   end,
   effect = function(target, name, opts)
     local rec = recordById(target)
-    if not rec then return nil end
+    if not rec or crowded() then return nil end
     if name ~= "blink" and name ~= "pulse" then degraded("feature", "effect " .. name .. " (drawn as a flash)") end
     return start({ kind = "effect", rec = rec, to = {}, ms = opts.ms or 0, period = max(opts.period or 1000, 100) })
   end,
@@ -1670,7 +2144,8 @@ end
 local function workspaceOpen(spec, onEvent)
   local id = (spec.id and spec.id ~= "") and ("ws_" .. safeName(spec.id)) or nextName("cairn_ws_")
   if workspaces[id] then abi.workspace.call(id, "close") end
-  local uw = Geyser.UserWindow:new({ name = id, titleText = spec.title or "", docked = false, x = "2%", y = "2%", width = "96%", height = "94%" })
+  local uw, host, frame = userWindow({ name = windowName(id), titleText = spec.title or "", docked = false,
+    x = "2%", y = "2%", width = "96%", height = "94%" }, function() abi.workspace.call(id, "close") end)
   uw:show()
   local children = {}
   if spec.menus and #spec.menus > 0 then
@@ -1678,9 +2153,16 @@ local function workspaceOpen(spec, onEvent)
   end
   children[#children + 1] = paneSpec(spec.panes or { children = {} }, id .. "_panes")
   children[#children + 1] = { id = id .. "_status", widget = "statusbar", props = { segments = spec.status or {} } }
-  local tree = newTree(id, { id = "__host_root", children = children }, uw, currentScreen)
-  local ws = { id = id, uw = uw, tree = tree, onEvent = onEvent, keys = {}, disabled = {} }
+  local ws = { id = id, uw = uw, onEvent = onEvent, keys = {}, disabled = {} }
   workspaces[id] = ws
+  local ok, tree = pcall(newTree, id, { id = "__host_root", children = children }, host, currentScreen, frame)
+  if not ok then
+    dropTree(id)
+    uw:delete()
+    workspaces[id] = nil
+    error(tree, 0)
+  end
+  ws.tree = tree
   local function command(cmd)
     if cmd and cmd ~= "" and not ws.disabled[cmd] then onEvent({ name = "workspace.command", value = cmd }) end
   end
@@ -1690,6 +2172,11 @@ local function workspaceOpen(spec, onEvent)
     menubar.disabled = ws.disabled
   end
   for key, cmd in pairs(spec.keymap or {}) do
+    if P then
+      -- A Mudlet key binding takes the key from the whole client.
+      degraded("feature", "key bindings in a contained package", "denied")
+      break
+    end
     local h = bindKey(key, function() command(cmd) end)
     if h then ws.keys[#ws.keys + 1] = h end
   end
@@ -1768,6 +2255,7 @@ end
 -- The ABI.
 
 local wmEventsOn = false
+local handlerIds = {}
 
 abi.wm = {
   op = windowOp,
@@ -1799,10 +2287,13 @@ abi.wm = {
     wmHandlers[#wmHandlers + 1] = handler
     if wmEventsOn then return end
     wmEventsOn = true
-    registerAnonymousEventHandler("sysWindowResizeEvent", function(_, w, h)
+    handlerIds[#handlerIds + 1] = registerAnonymousEventHandler("sysWindowResizeEvent", function(_, w, h)
       emitWm({ kind = "head", head = "main", detail = "resize", value = { w = w, h = h } })
     end)
-    registerAnonymousEventHandler("sysUserWindowResizeEvent", function(_, w, h, name)
+    handlerIds[#handlerIds + 1] = registerAnonymousEventHandler("sysUserWindowResizeEvent", function(_, w, h, name)
+      for _, win in pairs(windows) do
+        if win.uw.name == name and trees[win.tree] then settle(trees[win.tree]) end
+      end
       for _, tree in pairs(trees) do
         if tree.uw.name == name then settle(tree) end
       end
@@ -1872,10 +2363,66 @@ abi.art = { available = false }
 
 abi.expr = { functions = expr.FUNCTIONS }
 
-abi.gmcp = { supportReport = supportReport }
+abi.gmcp = {
+  supportReport = supportReport,
+  -- Game data for a layout, and word of its arrival. A contained copy needs the lines permission.
+  read = function(path)
+    if P and not P.lines then return nil end
+    return walk(rawget(_G, "gmcp"), path)
+  end,
+  watch = function(path, fn)
+    if P and not P.lines then return nil end
+    local id = registerAnonymousEventHandler("gmcp." .. tostring(path), function() fn() end)
+    gmcpEvents[#gmcpEvents + 1] = id
+    return id
+  end,
+  unwatch = function(id)
+    for i, v in ipairs(gmcpEvents) do
+      if v == id then
+        table.remove(gmcpEvents, i)
+        killAnonymousEventHandler(id)
+        return
+      end
+    end
+  end,
+}
+
+local function keys(t)
+  local out = {}
+  for k in pairs(t) do out[#out + 1] = k end
+  return out
+end
+
+abi.clean = clean
+
+-- How many windows, frames and workspaces are open.
+abi.count = function() return #keys(windows) + #keys(frames) + #keys(workspaces) end
+
+-- Takes down everything this copy made, telling no one.
+abi.shutdown = function()
+  wmHandlers = {}
+  for _, a in pairs(animations) do a.done = {} end
+  for _, id in ipairs(keys(workspaces)) do
+    workspaces[id].onEvent = function() end
+    pcall(workspaceCall, id, "close")
+  end
+  for _, id in ipairs(keys(windows)) do pcall(closeWindow, id, true) end
+  for _, screen in ipairs(keys(frames)) do pcall(setFrame, screen, nil) end
+  animations, ticking = {}, false
+  if tickTimer then killTimer(tickTimer) end
+  for _, id in pairs(gmcpEvents) do
+    if id ~= true then killAnonymousEventHandler(id) end
+  end
+  for _, id in pairs(handlerIds) do killAnonymousEventHandler(id) end
+  gmcpEvents, handlerIds, callbacks, packageData = {}, {}, {}, {}
+end
+
+-- Pictures at places with click areas: how compiled art is shown (docs/mudart.md).
+abi.canvas = true
 
 abi.catalogue = function()
   return {
+    canvas = { "hit" },
     label = { "click" }, gauge = { "click" }, button = { "click", "toggle" }, input = { "submit" }, list = { "select" },
     tree = { "select", "toggle" }, table = { "select" }, radar = { "pick" }, image = { "click" }, editor = { "submit" },
     menubar = { "select" }, statusbar = { "click" }, frame = { "select" }, tabs = { "select" }, console = {},
@@ -2102,7 +2649,13 @@ abi.code = {
 }
 
 abi.install = function(api)
-  _G.cairn_api = api
+  if not P then _G.cairn_api = api end
 end
 
+return abi
+end
+
+local abi = make(nil)
+-- A copy for one contained package (cairn.contained).
+abi.realm = make
 return abi

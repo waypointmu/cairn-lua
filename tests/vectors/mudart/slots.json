@@ -1,0 +1,191 @@
+{
+ "mudart": {
+  "format": 1,
+  "source": "art/x.svg",
+  "source_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "viewBox": [
+   0,
+   0,
+   200,
+   100
+  ],
+  "layers": [
+   {
+    "id": null,
+    "box": [
+     0,
+     0,
+     200,
+     100
+    ],
+    "svg": "<rect width=\"200\" height=\"100\"/>"
+   },
+   {
+    "id": "name",
+    "box": [
+     10,
+     10,
+     80,
+     20
+    ],
+    "svg": "<text x=\"10\" y=\"25\" fill=\"{{fill}}\">{{text}}</text>",
+    "slots": {
+     "text": "NOBODY",
+     "fill": "#fff"
+    }
+   },
+   {
+    "id": "bar",
+    "box": [
+     10,
+     40,
+     100,
+     10
+    ],
+    "svg": "<rect x=\"10\" y=\"40\" width=\"{{width}}\" height=\"10\"/>",
+    "slots": {
+     "width": 100
+    }
+   },
+   {
+    "id": "edge",
+    "box": [
+     0,
+     0,
+     200,
+     100
+    ],
+    "visible": false,
+    "svg": "<path d=\"M0,0H200V100H0Z\"/>"
+   },
+   {
+    "id": "dot",
+    "box": [
+     150,
+     40,
+     20,
+     20
+    ],
+    "svg": "<circle cx=\"160\" cy=\"50\" r=\"10\"/>"
+   }
+  ],
+  "defs": "<defs><linearGradient id=\"g\"/></defs>"
+ },
+ "state": {
+  "parts": {
+   "name": {
+    "text": "<Kes & \"Co\">'",
+    "fill": "#f00"
+   },
+   "bar": {
+    "width": 55.5
+   },
+   "edge": {
+    "visible": true,
+    "stroke": "red",
+    "opacity": 0.5
+   },
+   "dot": {
+    "x": 5,
+    "y": -3,
+    "fill": "blue"
+   },
+   "nothing": {
+    "fill": "x"
+   }
+  },
+  "hits": {
+   "dot": {
+    "value": "d",
+    "name": "The dot"
+   }
+  }
+ },
+ "expect": {
+  "boxes": {
+   "bar": [
+    10,
+    40,
+    100,
+    10
+   ],
+   "dot": [
+    155,
+    37,
+    20,
+    20
+   ],
+   "edge": [
+    0,
+    0,
+    200,
+    100
+   ],
+   "name": [
+    10,
+    10,
+    80,
+    20
+   ]
+  },
+  "hits": [
+   {
+    "h": 20,
+    "key": "d",
+    "name": "The dot",
+    "ref": "dot",
+    "w": 20,
+    "x": 155,
+    "y": 37
+   }
+  ],
+  "layers": [
+   {
+    "h": 100,
+    "key": "#1",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 200 100\"><defs><linearGradient id=\"g\"/></defs><rect width=\"200\" height=\"100\"/></svg>",
+    "w": 200,
+    "x": 0,
+    "y": 0
+   },
+   {
+    "h": 100,
+    "key": "name",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 200 100\"><defs><linearGradient id=\"g\"/></defs><text x=\"10\" y=\"25\" fill=\"#f00\">&lt;Kes &amp; &quot;Co&quot;&gt;&#39;</text></svg>",
+    "w": 200,
+    "x": 0,
+    "y": 0
+   },
+   {
+    "h": 100,
+    "key": "bar",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 200 100\"><defs><linearGradient id=\"g\"/></defs><rect x=\"10\" y=\"40\" width=\"55.5\" height=\"10\"/></svg>",
+    "w": 200,
+    "x": 0,
+    "y": 0
+   },
+   {
+    "h": 100,
+    "key": "edge",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 200 100\"><defs><linearGradient id=\"g\"/></defs><g opacity=\"0.5\" stroke=\"red\"><path d=\"M0,0H200V100H0Z\"/></g></svg>",
+    "w": 200,
+    "x": 0,
+    "y": 0
+   },
+   {
+    "h": 100,
+    "key": "dot",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 200 100\"><defs><linearGradient id=\"g\"/></defs><g transform=\"translate(5 -3)\" fill=\"blue\"><circle cx=\"160\" cy=\"50\" r=\"10\"/></g></svg>",
+    "w": 200,
+    "x": 0,
+    "y": 0
+   }
+  ],
+  "viewBox": [
+   0,
+   0,
+   200,
+   100
+  ]
+ }
+}

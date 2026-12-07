@@ -1,0 +1,49 @@
+{
+ "mudart": {
+  "format": 1,
+  "source": "art/x.svg",
+  "source_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "viewBox": [
+   0,
+   0,
+   200,
+   100
+  ],
+  "layers": [
+   {
+    "id": "row",
+    "box": [
+     10,
+     10,
+     100,
+     12
+    ],
+    "repeat": true,
+    "svg": "<rect/>"
+   },
+   {
+    "id": "label",
+    "box": [
+     12,
+     10,
+     60,
+     12
+    ],
+    "parent": "row",
+    "svg": "<text/>"
+   }
+  ]
+ },
+ "state": {},
+ "expect": {
+  "boxes": {},
+  "hits": [],
+  "layers": [],
+  "viewBox": [
+   0,
+   0,
+   200,
+   100
+  ]
+ }
+}

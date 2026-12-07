@@ -1,0 +1,6 @@
+slots
+turn
+parents
+repeat
+repeat-empty
+clip-png

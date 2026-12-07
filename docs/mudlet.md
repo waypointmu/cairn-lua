@@ -51,11 +51,12 @@ approximate or missing is announced once in the main window and, to a game that 
 | | sweep, scan, shimmer, flicker | Approximate | A flash. |
 | Workspaces | menus, panes with sizes, status, keys, prompt, confirm, enable | Full | A large window, not full screen. |
 | | giving a pane the focus | None | |
-| Layouts | SVG art parts and anchors | None | cairn's own fallbacks apply. |
+| Layouts | art parts, rows, clicks and anchors | Full | From `.mudart` files, on a canvas ([mudart.md](mudart.md)). Without one, cairn's own fallbacks apply. |
+| | art effects | None | |
 | Services | files, timers, lines, prompt, connection, commands, panels, send | Full | [services.md](services.md). A panel is a label on the main window. |
 | | `input` | Approximate | Mudlet has no event for typing alone. It reports every command about to be sent to the game, including other scripts' `send()`, after aliases; a command an alias handles is not seen. So a listener may see more than the player typed, possibly a password a script sends. Mudlet 5.1.2's source withholds the event for hidden (password) input. |
 | | dropped files | Full | `sysDropEvent`. Tested by raising the event, not with a real mouse drag. |
-| | contained code | Approximate | A restricted environment, not a Mudlet sandbox. No time or memory limits. |
+| | contained code | Approximate | A restricted environment, not a Mudlet sandbox, with windows of its own ([contained.md](contained.md)). No time or memory limits. |
 
 ## Tests
 

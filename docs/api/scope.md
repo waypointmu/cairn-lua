@@ -107,10 +107,12 @@ function Scope:overlay(spec)
 ### `Scope:library`
 
 A library for the code in this scope. The only one is "cairn": uncontained code gets the whole
-library; contained code gets a part of it, where every call is held to what the scope allows and
-everything made is removed by `release`. That part is `version`, `limited` (true), `log`,
-`client.can/capability/info`, `timer.after/every/cancel`, `game.on/off/send`,
-`command.add/remove` and `overlay`. It has no windows, widgets, themes, layouts, files or JSON.
+library. Contained code gets a copy of its own with the same names: windows, widgets, containers,
+menus, themes, layouts, workspaces, data bindings and animation, plus `log`, `client`, `timer`,
+`game`, `command`, `overlay` and `fs.read` (its own files). Every call is held to what the scope
+allows, and `release` removes everything it made. `contained` and `limited` are true in it. `fs`
+writing, `native`, `scope`, `game.feed` and dropped files raise UNSUPPORTED (docs/contained.md).
+A client that cannot give contained code windows gives it the services alone, and says so.
 
 - `name`: string "cairn".
 - Returns: table|nil The library, or nil for any other name.
@@ -173,8 +175,10 @@ function Scope:release()
 Makes a scope.
 
 - `options`: table `name` (for messages), `contain` (default true), `allow` (what contained code
-may do: lines, input, send, commands), `log(level, text)` (default `cairn.log`) and `onError(what, message)`,
-called for every callback error so the owner can act on repeated failures.
+may do: lines, input, send, commands), `log(level, text)` (default `cairn.log`), `onError(what, message)`,
+called for every callback error so the owner can act on repeated failures, and `files`, how its own files
+are read: `read(path)` gives the bytes and `path(path)` the place on disk of a picture, both nil for
+anything that is not one of them.
 - Returns: table A `Scope`.
 - Raises: UNSUPPORTED when `contain` is wanted and the client cannot contain code.
 ```lua

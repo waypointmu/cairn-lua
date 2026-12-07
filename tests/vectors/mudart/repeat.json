@@ -1,0 +1,184 @@
+{
+ "mudart": {
+  "format": 1,
+  "source": "art/x.svg",
+  "source_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "viewBox": [
+   0,
+   0,
+   200,
+   100
+  ],
+  "layers": [
+   {
+    "id": null,
+    "box": [
+     0,
+     0,
+     200,
+     100
+    ],
+    "svg": "<rect/>"
+   },
+   {
+    "id": "row",
+    "box": [
+     10,
+     10,
+     100,
+     12
+    ],
+    "repeat": true,
+    "svg": "<rect x=\"10\" y=\"10\" width=\"100\" height=\"12\" fill=\"{{fill}}\"/>",
+    "slots": {
+     "fill": "#222"
+    }
+   },
+   {
+    "id": "label",
+    "box": [
+     12,
+     10,
+     60,
+     12
+    ],
+    "parent": "row",
+    "svg": "<text x=\"12\" y=\"20\">{{text}}</text>",
+    "slots": {
+     "text": "-"
+    }
+   },
+   {
+    "id": "last",
+    "box": [
+     0,
+     90,
+     10,
+     10
+    ],
+    "svg": "<rect/>"
+   }
+  ]
+ },
+ "state": {
+  "rows": {
+   "row": [
+    {
+     "key": "a",
+     "value": {
+      "id": 1
+     },
+     "clickable": true,
+     "self": {
+      "y": 0
+     },
+     "parts": [
+      {
+       "ref": "label",
+       "attrs": {
+        "text": "Alpha"
+       }
+      }
+     ]
+    },
+    {
+     "key": "b",
+     "value": "second",
+     "clickable": false,
+     "self": {
+      "y": 14,
+      "fill": "#444"
+     },
+     "parts": [
+      {
+       "ref": "label",
+       "attrs": {
+        "text": "Beta"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "expect": {
+  "boxes": {
+   "last": [
+    0,
+    90,
+    10,
+    10
+   ]
+  },
+  "hits": [
+   {
+    "h": 12,
+    "key": "a",
+    "ref": "row",
+    "rows": "row",
+    "value": {
+     "id": 1
+    },
+    "w": 100,
+    "x": 10,
+    "y": 10
+   }
+  ],
+  "layers": [
+   {
+    "h": 100,
+    "key": "#1",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 200 100\"><rect/></svg>",
+    "w": 200,
+    "x": 0,
+    "y": 0
+   },
+   {
+    "h": 100,
+    "key": "row@a",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 200 100\"><rect x=\"10\" y=\"10\" width=\"100\" height=\"12\" fill=\"#222\"/></svg>",
+    "w": 200,
+    "x": 0,
+    "y": 0
+   },
+   {
+    "h": 100,
+    "key": "label@a",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 200 100\"><text x=\"12\" y=\"20\">Alpha</text></svg>",
+    "w": 200,
+    "x": 0,
+    "y": 0
+   },
+   {
+    "h": 100,
+    "key": "row@b",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 200 100\"><g transform=\"translate(0 14)\"><rect x=\"10\" y=\"10\" width=\"100\" height=\"12\" fill=\"#444\"/></g></svg>",
+    "w": 200,
+    "x": 0,
+    "y": 0
+   },
+   {
+    "h": 100,
+    "key": "label@b",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 200 100\"><g transform=\"translate(0 14)\"><text x=\"12\" y=\"20\">Beta</text></g></svg>",
+    "w": 200,
+    "x": 0,
+    "y": 0
+   },
+   {
+    "h": 100,
+    "key": "last",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 200 100\"><rect/></svg>",
+    "w": 200,
+    "x": 0,
+    "y": 0
+   }
+  ],
+  "viewBox": [
+   0,
+   0,
+   200,
+   100
+  ]
+ }
+}

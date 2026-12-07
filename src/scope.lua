@@ -14,6 +14,7 @@ local abi = require("cairn.host")
 local core = require("cairn.core")
 local errors = require("cairn.errors")
 local client = require("cairn.client")
+local report = require("cairn.report")
 
 local M = {}
 
@@ -67,6 +68,7 @@ function Scope:_init(options)
   for k, v in pairs(options.allow or {}) do self._allow[k] = v and true or nil end
   self._log = options.log or client.log
   self._onError = options.onError
+  self._files = options.files
   self._alive = true
   self._made = {} -- id -> undo
   self._byKind = {} -- "kind:client id" -> id, for things made through the client's own functions
@@ -196,20 +198,32 @@ function Scope:overlay(spec)
 end
 
 --- A library for the code in this scope. The only one is "cairn": uncontained code gets the whole
---- library; contained code gets a part of it, where every call is held to what the scope allows and
---- everything made is removed by `release`. That part is `version`, `limited` (true), `log`,
---- `client.can/capability/info`, `timer.after/every/cancel`, `game.on/off/send`,
---- `command.add/remove` and `overlay`. It has no windows, widgets, themes, layouts, files or JSON.
+--- library. Contained code gets a copy of its own with the same names: windows, widgets, containers,
+--- menus, themes, layouts, workspaces, data bindings and animation, plus `log`, `client`, `timer`,
+--- `game`, `command`, `overlay` and `fs.read` (its own files). Every call is held to what the scope
+--- allows, and `release` removes everything it made. `contained` and `limited` are true in it. `fs`
+--- writing, `native`, `scope`, `game.feed` and dropped files raise UNSUPPORTED (docs/contained.md).
+--- A client that cannot give contained code windows gives it the services alone, and says so.
 --- @param name string "cairn".
 --- @return table|nil The library, or nil for any other name.
 function Scope:library(name)
   if name ~= "cairn" then return nil end
   self:_need(nil)
   if not self.contained then return require("cairn") end
+  if self._library then return self._library end
+  local contained = require("cairn.contained")
+  if contained.available() then
+    local library, shutdown = contained.build(self, M.VERSION, { base = BASE, libraries = LIBRARIES })
+    self:_record(shutdown)
+    self._library = library
+    return library
+  end
+  report.reportDegraded("feature", "windows for contained scripts", "not_implemented")
   local function off(handle) return self:off(handle) end
-  return {
+  self._library = {
     version = M.VERSION,
     limited = true,
+    contained = true,
     log = function(level, text) self._log(level, self.name .. ": " .. client.text(text)) end,
     client = {
       can = function(ability) return client.client.can(ability) end,
@@ -231,7 +245,12 @@ function Scope:library(name)
     },
     command = { add = function(word, fn) return self:command(word, fn) end, remove = off },
     overlay = function(spec) return self:overlay(spec) end,
+    fs = { read = function(path)
+      path = contained.relative(path)
+      return path and self._files and self._files.read and self._files.read(path) or nil
+    end },
   }
+  return self._library
 end
 
 --- Removes one thing this scope made. It cannot remove anything else.
@@ -317,6 +336,7 @@ function Scope:release()
     end
   end
   self._byKind = {}
+  self._library = nil
   for _, env in ipairs(self._envs) do
     setmetatable(env, nil)
     for k in pairs(env) do env[k] = nil end
@@ -327,8 +347,10 @@ end
 
 --- Makes a scope.
 --- @param options table `name` (for messages), `contain` (default true), `allow` (what contained code
---- may do: lines, input, send, commands), `log(level, text)` (default `cairn.log`) and `onError(what, message)`,
---- called for every callback error so the owner can act on repeated failures.
+--- may do: lines, input, send, commands), `log(level, text)` (default `cairn.log`), `onError(what, message)`,
+--- called for every callback error so the owner can act on repeated failures, and `files`, how its own files
+--- are read: `read(path)` gives the bytes and `path(path)` the place on disk of a picture, both nil for
+--- anything that is not one of them.
 --- @return table A `Scope`.
 --- @raise UNSUPPORTED when `contain` is wanted and the client cannot contain code.
 --- @usage

@@ -1,0 +1,373 @@
+{
+ "format": 1,
+ "source": "art/bridge.svg",
+ "source_sha256": "485ff809d747c15a77c935473f8792dffccdc4cbcba4ab84fe235e0c67d83310",
+ "viewBox": [
+  0,
+  0,
+  1600,
+  900
+ ],
+ "layers": [
+  {
+   "id": null,
+   "box": [
+    0,
+    0,
+    1600,
+    900
+   ],
+   "dynamic": false,
+   "svg": "<rect x=\"0\" y=\"0\" width=\"1600\" height=\"900\" fill=\"#000000\"/><path d=\"M112,20 L350,20 L350,68 L238,68 A28,28 0 0 0 210,96 L210,196 L20,196 L20,112 A92,92 0 0 1 112,20 Z\" fill=\"#ff9900\"/><path d=\"M100,880 L350,880 L350,836 L236,836 A26,26 0 0 1 210,810 L210,724 L20,724 L20,800 A80,80 0 0 0 100,880 Z\" fill=\"#cc99cc\"/><path d=\"M354.0,20 H654.0 V68.0 H354.0 V20.0 Z\" fill=\"#ff9900\"/><path d=\"M660.0,20 H830.0 V68.0 H660.0 V20.0 Z\" fill=\"#ffcc99\"/><path d=\"M836.0,20 H1266.0 V68.0 H836.0 V20.0 Z\" fill=\"#cc99cc\"/><path d=\"M1272.0,20 H1384.0 V68.0 H1272.0 V20.0 Z\" fill=\"#9999ff\"/><path d=\"M1390.0,20 H1556.0 A24.0,24.0 0 0 1 1580,44.0 V44.0 A24.0,24.0 0 0 1 1556.0,68 H1390.0 V20.0 Z\" fill=\"#ffcc66\"/><path d=\"M354.0,832 H654.0 V880.0 H354.0 V832.0 Z\" fill=\"#cc99cc\"/><path d=\"M660.0,832 H830.0 V880.0 H660.0 V832.0 Z\" fill=\"#ff9900\"/><path d=\"M836.0,832 H1266.0 V880.0 H836.0 V832.0 Z\" fill=\"#9999ff\"/><path d=\"M1272.0,832 H1384.0 V880.0 H1272.0 V832.0 Z\" fill=\"#ffcc99\"/><path d=\"M1390.0,832 H1556.0 A24.0,24.0 0 0 1 1580,856.0 V856.0 A24.0,24.0 0 0 1 1556.0,880 H1390.0 V832.0 Z\" fill=\"#ffcc66\"/><text x=\"368\" y=\"45\" font-family=\"Antonio, sans-serif\" font-size=\"34\" font-weight=\"700\" fill=\"#000000\" text-anchor=\"start\">U.S.S. ENDEAVOUR</text><text x=\"674\" y=\"45\" font-family=\"Antonio, sans-serif\" font-size=\"34\" font-weight=\"700\" fill=\"#000000\" text-anchor=\"start\">NCC-1701-F</text><text x=\"850\" y=\"45\" font-family=\"Antonio, sans-serif\" font-size=\"34\" font-weight=\"700\" fill=\"#000000\" text-anchor=\"start\">DEEP SPACE FRONTIER</text><text x=\"1404\" y=\"857\" font-family=\"Antonio, sans-serif\" font-size=\"32\" font-weight=\"700\" fill=\"#000000\" text-anchor=\"start\">SQUATCLIENT</text><circle cx=\"1500\" cy=\"750\" r=\"66\" fill=\"#0b0f14\"/><rect x=\"600\" y=\"220\" width=\"400\" height=\"220\" fill=\"none\" stroke=\"#ffcc66\" stroke-width=\"2\"/><line x1=\"1100\" y1=\"470\" x2=\"1100\" y2=\"600\" stroke=\"#666666\" stroke-width=\"2\"/>"
+  },
+  {
+   "id": "alert_edge",
+   "box": [
+    6,
+    6,
+    1588,
+    888
+   ],
+   "dynamic": true,
+   "svg": "<path d=\"M28.0,6 H1572.0 A22.0,22.0 0 0 1 1594,28.0 V872.0 A22.0,22.0 0 0 1 1572.0,894 H28.0 A22.0,22.0 0 0 1 6,872.0 V28.0 A22.0,22.0 0 0 1 28.0,6 Z\" fill=\"none\" stroke=\"{{stroke}}\" stroke-width=\"10\"/>",
+   "slots": {
+    "stroke": "#334466"
+   }
+  },
+  {
+   "id": "h4",
+   "box": [
+    1404,
+    16,
+    170,
+    40
+   ],
+   "dynamic": true,
+   "svg": "<text x=\"1404\" y=\"45\" font-family=\"Antonio, sans-serif\" font-size=\"32\" font-weight=\"700\" fill=\"#000000\" text-anchor=\"start\">{{text}}</text>",
+   "slots": {
+    "text": "SD 0.0"
+   }
+  },
+  {
+   "id": "st1",
+   "box": [
+    30,
+    612,
+    180,
+    30
+   ],
+   "dynamic": true,
+   "svg": "<text x=\"34\" y=\"636\" font-family=\"Antonio, sans-serif\" font-size=\"24\" font-weight=\"700\" fill=\"{{fill}}\" text-anchor=\"start\">{{text}}</text>",
+   "slots": {
+    "text": "ALERT GREEN",
+    "fill": "#ffcc99"
+   }
+  },
+  {
+   "id": "st2",
+   "box": [
+    30,
+    644,
+    180,
+    30
+   ],
+   "dynamic": true,
+   "svg": "<text x=\"34\" y=\"668\" font-family=\"Antonio, sans-serif\" font-size=\"24\" font-weight=\"700\" fill=\"{{fill}}\" text-anchor=\"start\">{{text}}</text>",
+   "slots": {
+    "text": "CORE 100%",
+    "fill": "#ffcc99"
+   }
+  },
+  {
+   "id": "st3",
+   "box": [
+    30,
+    676,
+    180,
+    30
+   ],
+   "dynamic": true,
+   "svg": "<text x=\"34\" y=\"700\" font-family=\"Antonio, sans-serif\" font-size=\"24\" font-weight=\"700\" fill=\"{{fill}}\" text-anchor=\"start\">{{text}}</text>",
+   "slots": {
+    "text": "HULL 100%",
+    "fill": "#ffcc99"
+   }
+  },
+  {
+   "id": "nav1",
+   "box": [
+    20,
+    206,
+    190,
+    60
+   ],
+   "dynamic": true,
+   "svg": "<g><path d=\"M20.0,206 H180.0 A30.0,30.0 0 0 1 210,236.0 V236.0 A30.0,30.0 0 0 1 180.0,266 H20.0 V206.0 Z\" fill=\"{{fill}}\"/><text x=\"115.0\" y=\"246.5\" font-family=\"Antonio, sans-serif\" font-size=\"30\" text-anchor=\"middle\" fill=\"#000000\">SENSORS</text></g>",
+   "slots": {
+    "fill": "#ff9900"
+   }
+  },
+  {
+   "id": "nav2",
+   "box": [
+    20,
+    274,
+    190,
+    60
+   ],
+   "dynamic": true,
+   "svg": "<g><path d=\"M20.0,274 H180.0 A30.0,30.0 0 0 1 210,304.0 V304.0 A30.0,30.0 0 0 1 180.0,334 H20.0 V274.0 Z\" fill=\"{{fill}}\"/><text x=\"115.0\" y=\"314.5\" font-family=\"Antonio, sans-serif\" font-size=\"30\" text-anchor=\"middle\" fill=\"#000000\">ENGINEER</text></g>",
+   "slots": {
+    "fill": "#ffcc66"
+   }
+  },
+  {
+   "id": "nav3",
+   "box": [
+    20,
+    342,
+    190,
+    60
+   ],
+   "dynamic": true,
+   "svg": "<g><path d=\"M20.0,342 H180.0 A30.0,30.0 0 0 1 210,372.0 V372.0 A30.0,30.0 0 0 1 180.0,402 H20.0 V342.0 Z\" fill=\"{{fill}}\"/><text x=\"115.0\" y=\"382.5\" font-family=\"Antonio, sans-serif\" font-size=\"30\" text-anchor=\"middle\" fill=\"#000000\">TACTICAL</text></g>",
+   "slots": {
+    "fill": "#cc99cc"
+   }
+  },
+  {
+   "id": "needle",
+   "box": [
+    1497,
+    690,
+    6,
+    60
+   ],
+   "dynamic": true,
+   "origin": [
+    1500,
+    750
+   ],
+   "svg": "<path d=\"M1497,750 L1500,690 L1503,750 Z\" fill=\"#ff4444\"/>",
+   "slots": {
+    "rotate": 0
+   }
+  },
+  {
+   "id": "knob",
+   "box": [
+    1486,
+    736,
+    28,
+    28
+   ],
+   "dynamic": true,
+   "svg": "<circle cx=\"1500\" cy=\"750\" r=\"14\" fill=\"#99ccff\"/>",
+   "slots": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  {
+   "id": "sky",
+   "box": [
+    600,
+    220,
+    400,
+    220
+   ],
+   "dynamic": true,
+   "clip": [
+    600,
+    220,
+    400,
+    220
+   ],
+   "svg": "<rect x=\"500\" y=\"150\" width=\"620\" height=\"380\" fill=\"#0a1030\"/><circle cx=\"1000\" cy=\"440\" r=\"150\" fill=\"#4466aa\"/><circle cx=\"590\" cy=\"215\" r=\"60\" fill=\"#aa6644\"/><circle cx=\"760\" cy=\"300\" r=\"4\" fill=\"#ffffff\"/><circle cx=\"830\" cy=\"350\" r=\"3\" fill=\"#ffffff\"/>",
+   "slots": {
+    "x": 0
+   }
+  },
+  {
+   "id": "blip",
+   "box": [
+    632,
+    372,
+    16,
+    16
+   ],
+   "dynamic": true,
+   "repeat": true,
+   "svg": "<circle cx=\"640\" cy=\"380\" r=\"8\" fill=\"{{fill}}\"/>",
+   "slots": {
+    "fill": "#99cc66",
+    "x": 0,
+    "y": 0
+   }
+  },
+  {
+   "id": "blip_name",
+   "box": [
+    650,
+    372,
+    80,
+    18
+   ],
+   "dynamic": true,
+   "parent": "blip",
+   "svg": "<text x=\"652\" y=\"386\" font-family=\"sans-serif\" font-size=\"18\" fill=\"#ffffff\">{{text}}</text>",
+   "slots": {
+    "text": "?"
+   }
+  },
+  {
+   "id": null,
+   "box": [
+    1000,
+    468,
+    200,
+    28
+   ],
+   "dynamic": false,
+   "svg": "<text x=\"1100\" y=\"490\" font-family=\"sans-serif\" font-size=\"24\" fill=\"#ffffff\" text-anchor=\"start\">anchor start</text>"
+  },
+  {
+   "id": null,
+   "box": [
+    1000,
+    498,
+    200,
+    28
+   ],
+   "dynamic": false,
+   "svg": "<text x=\"1100\" y=\"520\" font-family=\"sans-serif\" font-size=\"24\" fill=\"#ffffff\" text-anchor=\"middle\">anchor middle</text>"
+  },
+  {
+   "id": null,
+   "box": [
+    1000,
+    528,
+    200,
+    28
+   ],
+   "dynamic": false,
+   "svg": "<text x=\"1100\" y=\"550\" font-family=\"sans-serif\" font-size=\"24\" fill=\"#ffffff\" text-anchor=\"end\">anchor end</text>"
+  },
+  {
+   "id": null,
+   "box": [
+    1180,
+    226,
+    400,
+    30
+   ],
+   "dynamic": false,
+   "svg": "<text x=\"1190\" y=\"250\" font-family=\"Courier New, monospace\" font-size=\"24\" fill=\"#cccccc\">Il1 WMil Courier New</text>"
+  },
+  {
+   "id": null,
+   "box": [
+    1180,
+    261,
+    400,
+    30
+   ],
+   "dynamic": false,
+   "svg": "<text x=\"1190\" y=\"285\" font-family=\"monospace\" font-size=\"24\" fill=\"#cccccc\">Il1 WMil monospace</text>"
+  },
+  {
+   "id": null,
+   "box": [
+    1180,
+    296,
+    400,
+    30
+   ],
+   "dynamic": false,
+   "svg": "<text x=\"1190\" y=\"320\" font-family=\"Antonio, sans-serif\" font-size=\"24\" fill=\"#cccccc\">Il1 WMil Antonio</text>"
+  },
+  {
+   "id": null,
+   "box": [
+    1180,
+    331,
+    400,
+    30
+   ],
+   "dynamic": false,
+   "svg": "<text x=\"1190\" y=\"355\" font-family=\"No Such Font, sans-serif\" font-size=\"24\" fill=\"#cccccc\">Il1 WMil No Such Font</text>"
+  },
+  {
+   "id": null,
+   "box": [
+    1180,
+    366,
+    400,
+    30
+   ],
+   "dynamic": false,
+   "svg": "<text x=\"1190\" y=\"390\" font-family=\"sans-serif\" font-size=\"24\" fill=\"#cccccc\">Il1 WMil sans-serif</text>"
+  },
+  {
+   "id": null,
+   "box": [
+    1180,
+    401,
+    400,
+    30
+   ],
+   "dynamic": false,
+   "svg": "<text x=\"1190\" y=\"425\" font-family=\"Times New Roman, serif\" font-size=\"24\" fill=\"#cccccc\">Il1 WMil Times New Roman</text>"
+  },
+  {
+   "id": "scaled",
+   "box": [
+    1210,
+    500,
+    80,
+    80
+   ],
+   "dynamic": true,
+   "transform": [
+    2,
+    0,
+    0,
+    2,
+    1150,
+    440
+   ],
+   "origin": [
+    50,
+    50
+   ],
+   "svg": "<rect x=\"30\" y=\"30\" width=\"40\" height=\"40\" fill=\"#cc99cc\"/><circle cx=\"36\" cy=\"36\" r=\"4\" fill=\"#000000\"/>",
+   "slots": {
+    "rotate": 0,
+    "scale": 1
+   }
+  },
+  {
+   "id": "hidden_panel",
+   "box": [
+    300,
+    480,
+    240,
+    100
+   ],
+   "visible": false,
+   "dynamic": true,
+   "svg": "<rect x=\"300\" y=\"480\" width=\"240\" height=\"100\" rx=\"14\" fill=\"#552222\"/><text x=\"420\" y=\"540\" text-anchor=\"middle\" font-size=\"30\" fill=\"#ffffff\">PANEL</text>"
+  },
+  {
+   "id": "textport",
+   "box": [
+    240,
+    640,
+    860,
+    182
+   ],
+   "dynamic": true,
+   "svg": "<rect x=\"240\" y=\"640\" width=\"860\" height=\"182\" rx=\"12\" fill=\"#111118\"/>"
+  }
+ ]
+}

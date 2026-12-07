@@ -23,6 +23,8 @@ local report = require("cairn.report")
 local lx = require("cairn.layoutxml")
 local json = require("cairn.json")
 local tpl = require("cairn.template")
+local reader = require("cairn.mudart")
+local client = require("cairn.client")
 
 local M = {}
 local Container = element.Container
@@ -349,24 +351,67 @@ M.PART_ATTRS = { "fill", "stroke", "opacity", "text", "x", "y", "rotate", "scale
 local ArtElement = core.class(Container)
 M.ArtElement = ArtElement
 
+local function nativeArt()
+  return abi.art ~= nil and abi.art.available == true
+end
+
+-- The compiled drawing <src> names, for a host that draws pictures but not parts (abi.canvas); nil when
+-- there is none to be had. Art is shipped compiled only; an older name ending .svg means the one beside it.
+local function compiledArt(src, read)
+  if nativeArt() or not abi.canvas or type(src) ~= "string" then return nil end
+  local path = (src:gsub("%.svg$", ".mudart"))
+  if not path:find("%.mudart$") then return nil end
+  local ok, bytes = pcall(read or client.fs.read, path)
+  if not ok or type(bytes) ~= "string" then return nil end
+  local good, doc = pcall(reader.read, bytes, json.decode)
+  if not good then
+    abi.log("error", "cairn: " .. path .. ": " .. tostring(doc))
+    return nil
+  end
+  return doc
+end
+
 function ArtElement:_init(props)
   props = props or {}
-  local native = abi.art ~= nil and abi.art.available == true
-  local rest = core.omit(props, "src")
-  local p = rest
-  if native and props.src ~= nil then p = core.merge(rest, { src = props.src }) end
+  local native = nativeArt()
+  local doc = nil
+  if not native and abi.canvas then doc = props.doc or compiledArt(props.src, props.read) end
+  local p = core.omit(props, "src", "doc", "read")
+  if native and props.src ~= nil then p.src = props.src end
   self._parts = {}
   self._pendingList = {}
   self._pendingSet = {}
   self._hits = {}
   self._deferred = {}
-  Container._init(self, "art", native and "art" or "stack", p)
+  self._rows = {}
+  self._doc = doc
+  Container._init(self, "art", native and "art" or (doc and "canvas" or "stack"), p)
   self.native = native
-  if not native then self._layout.dir = "col" end
+  self.compiled = doc ~= nil
+  if not native and not doc then self._layout.dir = "col" end
+  if doc then self:_redraw() end
   self:on("hit", function(e)
     local v = e.value or {}
     local h = self._hits[v.ref]
     if h then h.handler(e) end
+  end)
+end
+
+-- A compiled drawing is worked out again, once per turn, and handed to the host as the pictures to show.
+function ArtElement:_redraw()
+  if self._dirty then return end
+  self._dirty = true
+  core.defer(function()
+    self._dirty = false
+    local hits = {}
+    for ref, h in pairs(self._hits) do hits[ref] = { value = h.opts.value, name = h.opts.name } end
+    local frame = reader.frame(self._doc, { parts = self._parts, rows = self._rows, hits = hits })
+    core.batch(function()
+      self:_set("viewBox", frame.viewBox)
+      self:_set("layers", frame.layers)
+      self:_set("hits", frame.hits)
+      self:_set("boxes", frame.boxes)
+    end)
   end)
 end
 
@@ -401,7 +446,9 @@ end
 --- @degrades Kept and reported once; nothing is drawn.
 function ArtElement:part(ref, attrs)
   self._parts[ref] = core.merge(self._parts[ref] or {}, attrs)
-  if not self.native then
+  if self.compiled then
+    self:_redraw()
+  elseif not self.native then
     report.reportDegraded("feature", "art", "not_implemented")
   elseif self._tree then
     local copy = clone(attrs)
@@ -430,7 +477,10 @@ end
 --- @return ArtElement This element.
 --- @degrades Reported once; nothing is drawn.
 function ArtElement:repeatGroup(ref, rows)
-  if not self.native then
+  if self.compiled then
+    self._rows[ref] = clone(rows)
+    self:_redraw()
+  elseif not self.native then
     report.reportDegraded("feature", "art", "not_implemented")
   else
     local copy = clone(rows)
@@ -452,13 +502,18 @@ function ArtElement:hit(ref, opts, handler)
   opts = opts or {}
   handler = handler or core.noop
   self._hits[ref] = { opts = opts, handler = handler }
-  if not self.native then
+  if self.compiled then
+    self:_redraw()
+  elseif not self.native then
     report.reportDegraded("feature", "hit", "not_implemented")
   else
     local o = core.copy(opts)
     self:_art(function() abi.art.hit(self.id, ref, o, core.dispatcher()) end)
   end
-  return function() self._hits[ref] = nil end
+  return function()
+    self._hits[ref] = nil
+    if self.compiled then self:_redraw() end
+  end
 end
 
 --- Runs a hit region's handler as if it was clicked: the way a script (or a keyboard fallback on a host
@@ -482,7 +537,7 @@ end
 --- @degrades Reported once; nothing plays.
 function ArtElement:groupEffect(ref, name, opts)
   if not self.native then
-    report.reportDegraded("feature", "art", "not_implemented")
+    report.reportDegraded("feature", self.compiled and "art effects" or "art", "not_implemented")
     return function() end
   end
   local id = nil
@@ -495,6 +550,24 @@ function ArtElement:groupEffect(ref, name, opts)
     stopped = true
     if id ~= nil then abi.art.stop(id) end
   end
+end
+
+--- Adds the drawing to a container.
+--- @param target Container A window, container or slot.
+--- @return ArtElement This element.
+function ArtElement:show(target)
+  target:add(self)
+  return self
+end
+
+--- With a child, removes that child, as any container does; with none, removes the drawing itself.
+--- @param child Element|nil A child, or nil.
+function ArtElement:remove(child)
+  if child == nil then
+    self:dispose()
+    return self
+  end
+  return Container.remove(self, child)
 end
 
 --- Makes an art element.
@@ -512,6 +585,103 @@ end
 --- @return function A function that removes the region.
 function M.hit(a, ref, opts, handler)
   return a:hit(ref, opts, handler)
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Compiled art on its own (gmcpkg standard document 14), the namespace `cairn.mudart`.
+
+--- Compiled art: `load`, `show`, and on what they return `part`, `repeatGroup` (also `["repeat"]`), `hit`,
+--- `show` and `remove`.
+M.mudart = {}
+
+--- Loads a drawing.
+--- @param source string|table The path of a `.mudart` file, its JSON text, or the decoded table.
+--- @param opts table|nil `read(path)` (default `cairn.fs.read`, which for a contained package reads its own
+--- files), `alt`, `id` and layout hints.
+--- @return ArtElement The drawing, not yet shown.
+--- @raise `BAD_ART` when it cannot be read.
+--- @degrades On a host that draws neither art nor pictures: an empty element, and its changes are reported.
+--- @usage local a = cairn.mudart.load("art/bridge.mudart"):show(window)
+function M.mudart.load(source, opts)
+  opts = opts or {}
+  local props = core.omit(opts, "read")
+  if type(source) == "string" and not find(source, "^%s*{") then
+    if nativeArt() then
+      props.src = source
+      return ArtElement.new(props)
+    end
+    local ok, bytes = pcall(opts.read or client.fs.read, source)
+    if not ok or type(bytes) ~= "string" then
+      error(errors.CairnError("BAD_ART", "cannot read " .. source), 0)
+    end
+    source = bytes
+  end
+  local ok, doc = pcall(reader.read, source, json.decode)
+  if not ok then error(errors.CairnError("BAD_ART", tostring(doc)), 0) end
+  props.doc = doc
+  return ArtElement.new(props)
+end
+
+--- Loads a drawing, if it is not one already, and adds it to a container.
+--- @param source ArtElement|string|table As for `load`, or a loaded drawing.
+--- @param target Container A window, container or slot.
+--- @param opts table|nil As for `load`.
+--- @return ArtElement The drawing.
+function M.mudart.show(source, target, opts)
+  local a = core.isa(source, ArtElement) and source or M.mudart.load(source, opts)
+  return a:show(target)
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- A script's own SVG.
+
+local function viewBoxOf(svg)
+  local head = svg:match("<svg[^>]*>") or ""
+  local box = head:match("viewBox%s*=%s*[\"']([^\"']+)")
+  if box then
+    local v = {}
+    for n in box:gmatch("[%-%d%.eE]+") do v[#v + 1] = tonumber(n) end
+    if #v == 4 and v[3] > 0 and v[4] > 0 then return v end
+  end
+  local w = tonumber((head:match("%swidth%s*=%s*[\"'](%d+)")) or "")
+  local h = tonumber((head:match("%sheight%s*=%s*[\"'](%d+)")) or "")
+  return { 0, 0, w or 100, h or 100 }
+end
+
+--- A script's own SVG on screen, made with `cairn.svg`.
+local SvgElement = core.class(element.Element)
+M.SvgElement = SvgElement
+
+--- Shows other SVG text in place of the old.
+--- @param svg string A whole SVG document.
+--- @return SvgElement This element.
+function SvgElement:update(svg)
+  svg = tostring(svg)
+  if self.widget ~= "canvas" then return self end
+  local box = viewBoxOf(svg)
+  core.batch(function()
+    self:_set("viewBox", box)
+    self:_set("layers", { { key = "svg", svg = svg, x = box[1], y = box[2], w = box[3], h = box[4] } })
+  end)
+  return self
+end
+
+--- A picture made of SVG text the script has, kept in proportion.
+--- @param props string|table The SVG, or `{ svg = ..., alt = ..., ... }` with layout hints.
+--- @return SvgElement The element; `update(svg)` changes it.
+--- @degrades A label with the alternative text, on a host that cannot show SVG text.
+function M.svg(props)
+  if type(props) == "string" then props = { svg = props } end
+  props = props or {}
+  local rest = core.omit(props, "svg")
+  if not abi.canvas then
+    report.reportDegraded("widget", "svg", "unsupported_widget")
+    rest.text = rest.alt or "[picture]"
+    return SvgElement.new("label", "label", rest)
+  end
+  local el = SvgElement.new("svg", "canvas", rest)
+  if props.svg then el:update(props.svg) end
+  return el
 end
 
 -- ---------------------------------------------------------------------------------------------
@@ -753,6 +923,7 @@ function Layout:_init(spec, opts)
   self._instances = {}
   self._animList = {}
   self._animByKey = {}
+  self._art = {}
   self._slots = {}
   self._children = {}
   self._childOrder = {}
@@ -779,7 +950,7 @@ function Layout:_init(spec, opts)
   screen.root = screen.root or {} -- older compiled forms wrote an empty root as null
   local rootId = tostring(spec.id)
   if spec.art then
-    local a = ArtElement.new({ id = rootId, src = spec.art, alt = spec.id })
+    local a = ArtElement.new({ id = rootId, src = spec.art, alt = spec.id, read = self._opts.read })
     self._artEl = a
     self.root = a
     for i, n in ipairs(screen.root) do
@@ -942,12 +1113,17 @@ function Layout:_build(n, path, parentDir, onArt)
   local def = defs[n.w]
   local el = nil
   local kids = {}
-  if def and abi.art and abi.art.available then
+  local doc = nil
+  if def and not nativeArt() and abi.canvas then
+    if self._art[def.art] == nil then self._art[def.art] = compiledArt(def.art, self._opts.read) or false end
+    doc = self._art[def.art] or nil
+  end
+  if def and (nativeArt() or doc) then
     -- A package-drawn widget is an art element; its props are read by the layout (DefInstance), not sent to the host.
     local dp = { id = id }
     if props.layout then dp.layout = props.layout end
     if props.visible == false then dp.visible = false end
-    el = self:_buildDefInstance(def, n, dp, id)
+    el = self:_buildDefInstance(def, n, dp, doc)
     for i = #binds, 1, -1 do
       if binds[i][1] ~= "visible" then table.remove(binds, i) end
     end
@@ -1106,9 +1282,9 @@ end
 
 -- --- widget definitions ---
 
-function Layout:_buildDefInstance(def, n, props, _)
+function Layout:_buildDefInstance(def, n, props, doc)
   local rest = core.omit(props, "src")
-  local el = ArtElement.new(core.merge(rest, { src = def.art, alt = def.id }))
+  local el = ArtElement.new(core.merge(rest, { src = def.art, alt = def.id, doc = doc }))
   local inst = DefInstance.new(self, def, n, el)
   self._instances[#self._instances + 1] = inst
   for _, h in ipairs(def.hits or {}) do
@@ -1314,9 +1490,12 @@ end
 
 --- Subscribes the layout to a script's data events: every package the layout reads, and every local one,
 --- refreshes it. Returns a function that removes the subscriptions.
---- @param g table The script's `gnext` object (`gnext:on("data", pkg, fn)`, `gnext:off(handle)`).
+--- @param g table|nil The script's `gnext` object (`gnext:on("data", pkg, fn)`, `gnext:off(handle)`); omitted,
+--- the one the client provides, and nothing is watched where it provides none.
 --- @return function Stops watching.
 function Layout:watch(g)
+  g = g or rawget(_G, "gnext")
+  if not g then return function() end end
   local handles = {}
   local queued = false
   local function kick()
@@ -1541,7 +1720,7 @@ end
 --- written to a derived `data:` path; actions become element listeners; a palette, art with parts and hit
 --- regions, package-drawn widgets and slots are wired as described in docs/layout.md.
 --- @param compiled table The compiled layout.
---- @param opts table|nil What the layout needs from the script: `data`, `fns`, `send`, `views`, `viewOrder`, `onShow`, `reads`, `themeState`, `recolour`.
+--- @param opts table|nil What the layout needs from the script: `data`, `fns`, `send`, `views`, `viewOrder`, `onShow`, `reads`, `themeState`, `recolour`, and `read(path)`, which reads its art files (default `cairn.fs.read`).
 --- @return Layout The loaded layout.
 --- @raise `BAD_LAYOUT` for something that is not a compiled layout.
 --- @usage

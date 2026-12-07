@@ -113,6 +113,9 @@ cairn.wm = wmmod.wm
 -- The XML reader (layer 1 of the layout loader).
 cairn.xml = xmlmod
 cairn.layout = layoutmod
+-- Compiled art, and a picture from a script's own SVG text.
+cairn.mudart = layoutmod.mudart
+cairn.svg = layoutmod.svg
 
 -- Workspaces and plain table trees.
 cairn.Workspace = workspace.Workspace

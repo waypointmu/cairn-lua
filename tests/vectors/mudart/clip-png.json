@@ -1,0 +1,96 @@
+{
+ "mudart": {
+  "format": 1,
+  "source": "art/x.svg",
+  "source_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "viewBox": [
+   0,
+   0,
+   200,
+   100
+  ],
+  "layers": [
+   {
+    "id": "window",
+    "box": [
+     50,
+     20,
+     60,
+     40
+    ],
+    "clip": [
+     50,
+     20,
+     60,
+     40
+    ],
+    "svg": "<circle cx=\"50\" cy=\"20\" r=\"80\"/>",
+    "slots": {
+     "x": 0
+    }
+   },
+   {
+    "id": "photo",
+    "box": [
+     120,
+     20,
+     40,
+     30
+    ],
+    "png": "art/x.photo.png"
+   }
+  ]
+ },
+ "state": {
+  "parts": {
+   "window": {
+    "x": 3
+   },
+   "photo": {
+    "x": 10,
+    "y": 5
+   }
+  }
+ },
+ "expect": {
+  "boxes": {
+   "photo": [
+    130,
+    25,
+    40,
+    30
+   ],
+   "window": [
+    53,
+    20,
+    60,
+    40
+   ]
+  },
+  "hits": [],
+  "layers": [
+   {
+    "h": 40,
+    "key": "window",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"50 20 60 40\"><g transform=\"translate(3 0)\"><circle cx=\"50\" cy=\"20\" r=\"80\"/></g></svg>",
+    "w": 60,
+    "x": 50,
+    "y": 20
+   },
+   {
+    "h": 30,
+    "key": "photo",
+    "png": "art/x.photo.png",
+    "w": 40,
+    "x": 130,
+    "y": 25
+   }
+  ],
+  "viewBox": [
+   0,
+   0,
+   200,
+   100
+  ]
+ }
+}

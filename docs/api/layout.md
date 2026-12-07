@@ -337,6 +337,27 @@ plays an effect on the element itself.
 function ArtElement:groupEffect(ref, name, opts)
 ```
 
+### `ArtElement:show`
+
+Adds the drawing to a container.
+
+- `target`: Container A window, container or slot.
+- Returns: ArtElement This element.
+
+```lua
+function ArtElement:show(target)
+```
+
+### `ArtElement:remove`
+
+With a child, removes that child, as any container does; with none, removes the drawing itself.
+
+- `child`: Element|nil A child, or nil.
+
+```lua
+function ArtElement:remove(child)
+```
+
 ## `art`
 
 *function*
@@ -364,6 +385,85 @@ Makes a hit region on an art element: sugar for `artElement:hit`.
 
 ```lua
 function M.hit(a, ref, opts, handler)
+```
+
+## `mudart`
+
+*value*
+
+Compiled art: `load`, `show`, and on what they return `part`, `repeatGroup` (also `["repeat"]`), `hit`,
+`show` and `remove`.
+
+
+```lua
+M.mudart = {}
+```
+
+### `mudart.load`
+
+Loads a drawing.
+
+- `source`: string|table The path of a `.mudart` file, its JSON text, or the decoded table.
+- `opts`: table|nil `read(path)` (default `cairn.fs.read`, which for a contained package reads its own
+files), `alt`, `id` and layout hints.
+- Returns: ArtElement The drawing, not yet shown.
+- Raises: `BAD_ART` when it cannot be read.
+- **Degrades:** On a host that draws neither art nor pictures: an empty element, and its changes are reported.
+```lua
+local a = cairn.mudart.load("art/bridge.mudart"):show(window)
+```
+
+```lua
+function M.mudart.load(source, opts)
+```
+
+### `mudart.show`
+
+Loads a drawing, if it is not one already, and adds it to a container.
+
+- `source`: ArtElement|string|table As for `load`, or a loaded drawing.
+- `target`: Container A window, container or slot.
+- `opts`: table|nil As for `load`.
+- Returns: ArtElement The drawing.
+
+```lua
+function M.mudart.show(source, target, opts)
+```
+
+## `SvgElement`
+
+*class*
+
+A script's own SVG on screen, made with `cairn.svg`.
+
+
+```lua
+class SvgElement
+```
+
+### `SvgElement:update`
+
+Shows other SVG text in place of the old.
+
+- `svg`: string A whole SVG document.
+- Returns: SvgElement This element.
+
+```lua
+function SvgElement:update(svg)
+```
+
+## `svg`
+
+*function*
+
+A picture made of SVG text the script has, kept in proportion.
+
+- `props`: string|table The SVG, or `{ svg = ..., alt = ..., ... }` with layout hints.
+- Returns: SvgElement The element; `update(svg)` changes it.
+- **Degrades:** A label with the alternative text, on a host that cannot show SVG text.
+
+```lua
+function M.svg(props)
 ```
 
 ## `Slot`
@@ -541,7 +641,8 @@ function Layout:refresh()
 Subscribes the layout to a script's data events: every package the layout reads, and every local one,
 refreshes it. Returns a function that removes the subscriptions.
 
-- `g`: table The script's `gnext` object (`gnext:on("data", pkg, fn)`, `gnext:off(handle)`).
+- `g`: table|nil The script's `gnext` object (`gnext:on("data", pkg, fn)`, `gnext:off(handle)`); omitted,
+the one the client provides, and nothing is watched where it provides none.
 - Returns: function Stops watching.
 
 ```lua
@@ -633,7 +734,7 @@ written to a derived `data:` path; actions become element listeners; a palette, 
 regions, package-drawn widgets and slots are wired as described in docs/layout.md.
 
 - `compiled`: table The compiled layout.
-- `opts`: table|nil What the layout needs from the script: `data`, `fns`, `send`, `views`, `viewOrder`, `onShow`, `reads`, `themeState`, `recolour`.
+- `opts`: table|nil What the layout needs from the script: `data`, `fns`, `send`, `views`, `viewOrder`, `onShow`, `reads`, `themeState`, `recolour`, and `read(path)`, which reads its art files (default `cairn.fs.read`).
 - Returns: Layout The loaded layout.
 - Raises: `BAD_LAYOUT` for something that is not a compiled layout.
 ```lua

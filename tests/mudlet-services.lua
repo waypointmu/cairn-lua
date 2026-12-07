@@ -85,7 +85,7 @@ return function(cairn, ok, done)
   ok(#labels == 1 and windowType(labels[1]) == "label", "overlay is a label")
   panel.text("two")
 
-  -- A contained scope's panels are bounded and say whose they are; its cairn is the limited one.
+  -- A contained scope's panels are bounded and say whose they are; its cairn is a copy of its own.
   do
     local made, shown = {}, {}
     local create, say = createLabel, echo
@@ -99,7 +99,8 @@ return function(cairn, ok, done)
     end
     local guest = cairn.scope({ name = "guest" })
     local lib = guest:library("cairn")
-    ok(lib.limited and lib.version == cairn.version and lib.fs == nil and lib.wm == nil, "contained code gets a limited cairn")
+    ok(lib.contained and lib.version == cairn.version and lib.wm ~= nil and lib.wm ~= cairn.wm and lib.native.install ~= cairn.native.install,
+      "contained code gets a cairn of its own")
     ok(not pcall(lib.game.send, "x") and guest:library("nothing") == nil, "held to what the scope allows")
     lib.overlay({ x = -9, y = 5, w = 100000, h = 100000, text = "mine" })
     for _ = 1, 3 do lib.overlay({ x = 0, y = 0, w = 10, h = 10 }) end
@@ -109,7 +110,7 @@ return function(cairn, ok, done)
     ok(first.x == 0 and first.w == 480 and first.h == 240, "bounded: " .. first.w .. "x" .. first.h)
     local text = tostring(shown[first.name])
     ok(text:find("[panel of guest]<br>mine", 1, true) ~= nil, "named first: " .. text)
-    ok(guest:release() == 4 and windowType(first.name) == nil, "released")
+    ok(guest:release() == 5 and windowType(first.name) == nil, "released")
     ok(cairn.client.info().core ~= nil and next(cairn.client.info().core) == nil, "Mudlet declares no core library")
   end
 

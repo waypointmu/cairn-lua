@@ -1,0 +1,86 @@
+# Compiled art (`.mudart`)
+
+The format is the gmcpkg standard, document 14. `art/<name>.mudart` is what is shipped and loaded; the SVG it
+was made from stays with the author.
+
+## Using it
+
+    local a = cairn.mudart.load("art/bridge.mudart"):show(window)   -- or cairn.mudart.show(path, window)
+    a:part("alert_edge", { stroke = "#cc2222" })
+    a:repeatGroup("blip", { { key = "a", clickable = true, parts = { { ref = "blip_name", attrs = { text = "Kestrel" } } } } })
+    a:hit("nav2", { value = "engineering" }, function(e) end)       -- e.value: ref, key, value, x, y
+    a:remove()
+
+Layouts and widget definitions name the file in `<art src="art/<name>.mudart"/>`; `anchor` and `ref` are layer
+ids. `load` reads with `cairn.fs.read` unless `opts.read` is given (a contained package reads only its own).
+`cairn.svg(text)` shows a script's own SVG, and `:update(text)` changes it.
+
+## Who draws
+
+1. A host that draws art itself (`abi.art.available`) gets the `.mudart` path as the `src` of an `art` node and
+   the `abi.art.part/repeat/hit` calls. cairn's reader is not used.
+2. Otherwise a host with `abi.canvas = true` gets a `canvas` node, filled by `src/mudart.lua`.
+3. Otherwise the element is a plain stack, a package-drawn widget uses its fallback, and it is reported.
+
+## The reader
+
+`src/mudart.lua` depends on nothing else in cairn and can be split off.
+
+    local doc = reader.read(tableOrJsonText, jsonDecode)
+    local frame = reader.frame(doc, { parts = {}, rows = {}, hits = {} })
+
+`tests/vectors/mudart/*.json` hold `mudart` (a document), `state` and `expect` (the frame). Another
+implementation passes when it gives the same frames (numbers within 1e-6). `bridge.mudart` there is a
+hand-made fixture from the GMCP+ bridge example.
+
+### Rules
+
+- Layers are painted in file order. A layer under a `repeat` layer is painted with it, once per row (at most
+  200): the template first, then what is inside it, in file order. Keys are the id (`#<n>` for fixed art), with
+  `@<row key>` for rows.
+- A layer's values are its `slots`, then what `part` set for its id, then the row's.
+- It is hidden when it or any enclosing part is not visible. Opacity is the product along the chain.
+- Transforms, for each part from the outermost: `matrix(transform)`, `translate(x y)`,
+  `translate(origin) rotate() scale() translate(-origin)`; only those that do something, joined by a space, on
+  one `<g>`. Without `origin`, the centre of `box` taken back through the matrices.
+- **A part's `transform` is relative to its dynamic parent's own coordinates** (document 14 does not say; a
+  compiler must put into it every fixed transform between the two, the parent's own included).
+- `{{name}}` is replaced with the escaped value (`& < > " '`), numbers as `%.14g`. `fill` or `stroke` set on a
+  part with no placeholder for it goes on the `<g>`.
+- An SVG layer is `<svg xmlns xmlns:xlink viewBox="R">` + `defs` + body, where R is `clip` or else the
+  drawing's viewBox, and its rectangle is R. A PNG layer's rectangle is its box as moved.
+- `boxes` and `hits` are the authored box moved by the same transforms (the surrounding rectangle), to 4
+  decimals. Hits exist for the ids given in `state.hits` and for `clickable` rows.
+
+## The canvas (what a host implements)
+
+A node with `widget = "canvas"`, which is also a container. `abi.catalogue().canvas = { "hit" }`.
+
+| Prop | |
+|---|---|
+| `viewBox` | `{ x, y, width, height }`. The drawing is fitted into the node keeping its proportions, centred |
+| `layers` | painted in order; each `{ key, x, y, w, h, svg = <whole SVG document> \| png = <package path> }`, the rectangle in drawing units. The SVG's viewBox is that rectangle |
+| `hits` | transparent click areas above the layers; each `{ ref, key, value, name, rows, x, y, w, h }`. Later is on top. `name` is a tooltip |
+| `boxes` | id to `{ x, y, w, h }`: a child whose layout has `anchor = id` fills that box |
+
+A click raises the node's `hit` event with value `{ ref, key, value, x, y, repeat = rows }`, `x` and `y` in
+drawing units. Children are above layers and click areas; children without an anchor stack over the whole
+node. The props arrive with the node and by `set_prop`; keep what has the same `key` and unchanged content.
+Removing the node removes everything. For a contained package, show SVG only if `policy.svg(text)` and PNG only
+from `policy.file(path)`.
+
+## On Mudlet
+
+Each layer is a label; its SVG is written to a file in `cairn-art` in the profile folder (removed with the
+layer) and shown as a `border-image`. Found with Mudlet 5.1.2 on macOS:
+
+- `text-anchor` start, middle and end are honoured.
+- `font-family` is honoured only as **one installed name**. A list, `monospace` and `serif` fall back to the
+  default font. The host therefore resolves a list to the first installed name (or a stand-in for the generic
+  ones) before writing the file. A missing font such as Antonio is replaced by a wider one: leave room.
+- `clipPath` is ignored; a rectangular `clip` (layer rectangle and viewBox) clips correctly.
+- Rotation and scale about an origin, inside a `transform` matrix, draw where the reader says.
+- Qt rasterises an SVG at the size it states, so the host writes the shown size (twice over) into it.
+- Speed (Apple silicon, the 30-layer fixture): load and show about 130 ms; one changed part 0.6 to 0.9 ms of
+  Lua; five parts in one batch 1.4 ms; about 16 ms a step with Mudlet repainting between.
+- Group effects (`pulse`, `blink` on a part) are not drawn.

@@ -42,6 +42,7 @@ The owner of the scope decides what the code gets, usually by putting functions 
 passing a table to it that call the scope's methods. Those methods check `allow` (`lines`, `input`,
 `send`, `commands`), refuse code given as text, run callbacks one at a time with errors logged (three in
 ten seconds turn a callback off; the owner's `onError` hears of each), and `release()` removes every listener, timer, command and panel.
+`scope:library("cairn")` gives the code a cairn of its own, windows included ([contained.md](contained.md)).
 
 A client that cannot contain code says so (`can("contain")` is false) and `cairn.scope` raises
 `UNSUPPORTED` unless `contain = false`. There is no half-contained mode.
