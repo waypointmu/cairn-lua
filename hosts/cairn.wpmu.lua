@@ -103,7 +103,8 @@ local abi = {
   -- gmcp.supportReport(pkg, items): report what cairn degraded (GMCP+ 3.3.11). pkg "" is the client as a whole.
   gmcp = {
     supportReport = function(...)
-      if type(host.gmcp) == "table" and type(host.gmcp.supportReport) == "function" then return host.gmcp.supportReport(...) end
+      -- Advisory: the engine refuses it without GMCP or the permission, and that must not stop a window.
+      if type(host.gmcp) == "table" and type(host.gmcp.supportReport) == "function" then pcall(host.gmcp.supportReport, ...) end
     end,
   },
   workspace = {
@@ -190,6 +191,50 @@ end
 
 -- strictProps: the engine refuses a whole window for one prop that a widget does not have.
 abi.strictProps = type(raw.canvas) == "function" or nil
+-- The engine reads a value from Lua only 32 tables deep, which a deep screen passes: what is deeper than DEEP
+-- levels is sent after, as inserts.
+if abi.strictProps then
+  local DEEP = 8
+  local window, patch = raw.wm.window, raw.wm.patch
+  local function cut(node, depth, later)
+    if not node.children or #node.children == 0 then return node end
+    local out = {}
+    for k, v in pairs(node) do out[k] = v end
+    out.children = {}
+    for i, c in ipairs(node.children) do
+      if depth >= DEEP then
+        later[#later + 1] = { op = "insert", node = node.id, sub = c, index = -1 }
+      else
+        out.children[i] = cut(c, depth + 1, later)
+      end
+    end
+    return out
+  end
+  local function send(tree, patches)
+    while #patches > 0 do
+      local now, later = {}, {}
+      for i, p in ipairs(patches) do
+        if p.sub then
+          local q = {}
+          for k, v in pairs(p) do q[k] = v end
+          q.sub = cut(p.sub, 1, later)
+          p = q
+        end
+        now[i] = p
+      end
+      patch(tree, now)
+      patches = later
+    end
+  end
+  abi.wm.patch = send
+  abi.wm.window = function(spec, node)
+    local later = {}
+    local info = window(spec, node and cut(node, 1, later) or node)
+    if #later > 0 then send(info.tree, later) end
+    return info
+  end
+end
+
 -- canvas: whether pictures at places can be shown (the graphical client): compiled art is then drawn.
 abi.canvas = type(raw.canvas) == "function" and raw.canvas() == true or nil
 -- mudart: the host's own reader of compiled art, which runs its animations (API version 20). A host that has
@@ -245,10 +290,11 @@ if type(raw.read) == "function" then
     if count >= MAX_WINDOWS then error("a package may have " .. MAX_WINDOWS .. " windows at once", 0) end
   end
 
+  local open = abi.wm.window
   abi.wm.window = function(spec, node)
     spec = windowSpec(spec)
     mayOpen(spec.id)
-    return raw.wm.window(spec, node)
+    return open(spec, node)
   end
   abi.wm.op = function(id, op, arg)
     if op == "title" then arg = title(arg)

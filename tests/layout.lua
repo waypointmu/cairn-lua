@@ -134,6 +134,7 @@ local function runVector(v)
     }
   end
   if v.host and v.host.expr then raw.expr = { functions = v.host.expr } end
+  if v.host and v.host.strict then raw.canvas = function() return false end end
   local ui = { _raw = raw }
   if v.host and v.host.art then
     ui.art = {

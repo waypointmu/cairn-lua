@@ -97,6 +97,11 @@ local function hostId(id, h)
   return id
 end
 
+-- A host may have animation and still refuse a node (WaypointMU animates only its own named elements).
+local function refused(target, what)
+  report.note("EFFECT_DROPPED", tostring(target._as or target.widget or "node") .. "." .. what)
+end
+
 -- Validates an options table's duration and easing.
 local function checkTween(opts)
   local ms = core.nullish(opts.ms, 200)
@@ -131,13 +136,20 @@ function M.tween(target, to, opts)
   end
   local h = AnimHandle.new("tween")
   if opts.onDone then h:onDone(opts.onDone) end
-  h._hostId = hostId(abi.anim.tween(target.id, to, {
+  local ran, id = pcall(abi.anim.tween, target.id, to, {
     ms = ms,
     ease = ease,
     delay = core.nullish(opts.delay, 0),
     loop = core.nullish(opts.loop, 0),
     yoyo = opts.yoyo and true or false,
-  }), h)
+  })
+  if not ran then
+    refused(target, "tween")
+    target:_tweenFallback(to)
+    h:_finish()
+    return h
+  end
+  h._hostId = hostId(id, h)
   return h
 end
 
@@ -159,10 +171,16 @@ function M.effect(target, name, opts)
   end
   local h = AnimHandle.new("effect")
   if opts.onDone then h:onDone(opts.onDone) end
-  h._hostId = hostId(abi.anim.effect(target.id, name, {
+  local ran, id = pcall(abi.anim.effect, target.id, name, {
     period = core.nullish(opts.period, 1000),
     ms = core.nullish(opts.ms, 0),
-  }), h)
+  })
+  if not ran then
+    refused(target, name)
+    h:_finish()
+    return h
+  end
+  h._hostId = hostId(id, h)
   return h
 end
 

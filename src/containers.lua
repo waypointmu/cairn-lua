@@ -39,7 +39,7 @@ function M.Grid(props, ...)
     if n == 0 then n = 2 end
   end
   g._layout.dir = "grid"
-  g._layout.cols = n
+  g._layout.cols = math.floor(n)
   return g:add(...)
 end
 

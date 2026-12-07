@@ -4,6 +4,8 @@
 local core = require("cairn.core")
 local anim = require("cairn.anim")
 local data = require("cairn.data")
+local abi = require("cairn.host")
+local fit = require("cairn.fit")
 
 local M = {}
 
@@ -36,6 +38,10 @@ end
 
 -- Binds `prop` to `source` (a path string or a Computed). Appends the patches to `ps`.
 local function bindInto(self, prop, source, ps)
+  if abi.strictProps then
+    prop = fit.bind(self, prop)
+    if not prop then return end
+  end
   local path
   if core.isa(source, data.Computed) then
     path = "=" .. source.expr
@@ -79,8 +85,18 @@ function Element:_init(kind, widget, props, map)
     self.id = "_" .. kind .. M.nextSeq()
   end
   core.registry[self.id] = self
-  for k, v in pairs(props) do
-    if k ~= "id" then self:_apply(k, v) end
+  if abi.strictProps then
+    -- In one order, so that what is reported is the same every time.
+    local keys = {}
+    for k in pairs(props) do keys[#keys + 1] = k end
+    table.sort(keys)
+    for _, k in ipairs(keys) do
+      if k ~= "id" then self:_apply(k, props[k]) end
+    end
+  else
+    for k, v in pairs(props) do
+      if k ~= "id" then self:_apply(k, v) end
+    end
   end
 end
 
@@ -95,6 +111,10 @@ function Element:_apply(k, v)
       bindInto(self, prop, value, ps)
       return
     end
+    if abi.strictProps then
+      prop, value = fit.prop(self, prop, value)
+      if not prop then return end
+    end
     self._props[prop] = value
     ps[#ps + 1] = { op = "set_prop", node = id, prop = prop, value = value }
   end
@@ -102,7 +122,9 @@ function Element:_apply(k, v)
     ps[#ps + 1] = { op = "set_layout", node = id, layout = core.copy(self._layout) }
   end
 
-  if k == "visible" then
+  if abi.strictProps and (k == "variants" or k == "layout") and v ~= nil and type(v) ~= "table" then
+    fit.note("VALUE_DROPPED", self, k)
+  elseif k == "visible" then
     self._layout.hidden = not v
     setLayout()
   elseif k == "layout" then
@@ -135,6 +157,10 @@ function Element:_apply(k, v)
     self._layout.anchor = tostring(v)
     setLayout()
   elseif k == "overflow" or k == "collapse" or k == "order" then
+    if abi.strictProps then
+      v = fit.hint(self, k, v)
+      if v == nil then return ps end
+    end
     self._layout[k] = v
     setLayout()
   elseif k == "tooltip" then
@@ -353,6 +379,7 @@ function Element:_node()
   local n = { id = self.id, widget = self.widget, props = core.copy(self._props), on = on }
   if next(self._bind) ~= nil then n.bind = core.copy(self._bind) end
   if next(self._layout) ~= nil then n.layout = core.copy(self._layout) end
+  if abi.strictProps then return fit.node(self, n, core.eventsOf(self.widget)) end
   return n
 end
 

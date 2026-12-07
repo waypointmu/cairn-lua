@@ -26,6 +26,8 @@ local tpl = require("cairn.template")
 local reader = require("cairn.mudart")
 local ease = require("cairn.ease")
 local client = require("cairn.client")
+local anim = require("cairn.anim")
+local fit = require("cairn.fit")
 
 local M = {}
 local Container = element.Container
@@ -363,7 +365,9 @@ end
 local function readArt(source)
   if abi.mudart and type(source) == "string" and find(source, "^%s*{") then
     local info = abi.mudart.info(source)
-    local doc = { source = source, states = {}, animations = {} }
+    local doc = { source = source, states = {}, animations = {}, names = {} }
+    for _, id in ipairs(info.ids or {}) do doc.names[id] = true end
+    for _, t in ipairs(info.tags or {}) do doc.names["tag:" .. t] = true end
     for _, name in ipairs(info.states or {}) do doc.states[name] = true end
     for _, a in ipairs(info.animations or {}) do doc.animations[a.id] = a end
     return doc
@@ -371,9 +375,73 @@ local function readArt(source)
   return reader.read(source, json.decode)
 end
 
-local function artFrame(doc, state)
-  if doc.source then return abi.mudart.frame(doc.source, state) end
+-- A standard effect as an animation of a part's opacity: `{ time, opacity }` keys for a period of 1. The last
+-- key is the part as drawn, which is what a player who asked for no motion sees.
+local EFFECT_KEYS = {
+  pulse = { { 0, 1 }, { 0.5, 0.2 }, { 1, 1 } },
+  shimmer = { { 0, 1 }, { 0.5, 0.5 }, { 1, 1 } },
+  sweep = { { 0, 0.2 }, { 1, 1 } },
+  blink = { { 0, 1 }, { 0.5, 1 }, { 0.5, 0.2 }, { 1, 0.2 }, { 1, 1 } },
+}
+local function steps(levels)
+  local keys = {}
+  for i, v in ipairs(levels) do
+    keys[#keys + 1] = { (i - 1) / #levels, v }
+    keys[#keys + 1] = { i / #levels, v }
+  end
+  keys[#keys + 1] = { 1, 1 }
+  return keys
+end
+EFFECT_KEYS.scan = steps({ 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9 })
+EFFECT_KEYS.flicker = steps({ 1, 0.4, 0.9, 0.3, 0.8, 1, 0.5, 0.9, 0.4, 1, 0.6, 0.8, 0.3, 0.9, 0.7, 1 })
+
+local function jsonText(v)
+  return '"' .. (v:gsub('[%z\1-\31"\\]', function(c) return string.format("\\u%04x", string.byte(c)) end)) .. '"'
+end
+
+-- The drawing's text with the effects added to its animations, for the host's reader.
+local function withEffects(source, fx, order)
+  local list = {}
+  for _, id in ipairs(order) do
+    local a, keys = fx[id], {}
+    for i, k in ipairs(a.keys) do keys[i] = string.format("[%.14g,%.14g]", k[1], k[2]) end
+    list[#list + 1] = '{"id":' .. jsonText(id) .. ',"target":' .. jsonText(a.target)
+      .. ',"slot":"opacity","repeat":true,"keys":[' .. table.concat(keys, ",") .. ']}'
+  end
+  local added = table.concat(list, ",")
+  local _, at = source:find('"animations"%s*:%s*%[')
+  if at then
+    local rest = source:sub(at + 1)
+    return source:sub(1, at) .. added .. (rest:find("^%s*%]") and "" or ",") .. rest
+  end
+  -- No list: a later key wins over an earlier one.
+  return (source:gsub("}%s*$", function() return ',"animations":[' .. added .. "]}" end))
+end
+
+local function artFrame(doc, state, fx, order)
+  local some = order and #order > 0
+  if doc.source then
+    return abi.mudart.frame(some and withEffects(doc.source, fx, order) or doc.source, state)
+  end
+  if some then
+    local copy = core.copy(doc)
+    copy.animations = core.copy(doc.animations)
+    for _, id in ipairs(order) do copy.animations[id] = fx[id] end
+    doc = copy
+  end
   return reader.frame(doc, state)
+end
+
+-- Whether the drawing has a part or a tag of this name.
+local function hasName(doc, ref)
+  if doc.names then return doc.names[ref] == true end
+  for _, l in ipairs(doc.layers or {}) do
+    if l.id == ref then return true end
+    for _, t in ipairs(l.tags or {}) do
+      if "tag:" .. t == ref then return true end
+    end
+  end
+  return false
 end
 
 -- Milliseconds between the frames of an animation cairn runs.
@@ -407,6 +475,8 @@ function ArtElement:_init(props)
   local doc = nil
   if not native and abi.canvas then doc = props.doc or compiledArt(props.src, props.read) end
   local p = core.omit(props, "src", "doc", "read")
+  -- The engine refuses an `alt` on the stack that stands where a drawing cannot be shown.
+  if not native and not doc and abi.strictProps then p.alt = nil end
   if native and props.src ~= nil then p.src = props.src end
   self._parts = {}
   self._pendingList = {}
@@ -418,6 +488,8 @@ function ArtElement:_init(props)
   self._playing = {}
   self._stopped = {} -- animations that start with the drawing and were stopped
   self._playOn = {} -- click area to the animations a click on it starts
+  self._fx = {} -- effects playing on the drawing's parts, as animations
+  self._fxOrder = {}
   self._doc = doc
   Container._init(self, "art", native and "art" or (doc and "canvas" or "stack"), p)
   self.native = native
@@ -448,7 +520,7 @@ function ArtElement:_redraw()
     for _, p in ipairs(self._playing) do playing[#playing + 1] = { id = p.id, at = p.at, play = p.play } end
     for id in pairs(self._stopped) do playing[#playing + 1] = { id = id, stop = true } end
     local frame = artFrame(self._doc, { parts = self._parts, rows = self._rows, hits = hits, states = self._states,
-      animations = playing, ease = (not self._doc.source) and easeBy or nil, draws = abi.draws })
+      animations = playing, ease = (not self._doc.source) and easeBy or nil, draws = abi.draws }, self._fx, self._fxOrder)
     for _, what in ipairs(frame.skipped or {}) do report.reportDegraded("feature", "art " .. what, "not_implemented") end
     self._playOn = {}
     for _, h in ipairs(frame.hits or {}) do
@@ -590,16 +662,40 @@ function ArtElement:fire(ref, extra)
   h.handler({ type = "hit", target = self, value = value, stopPropagation = function() end })
 end
 
+-- An effect on a part of a compiled drawing: an animation of its opacity, run as the drawing's own are.
+function ArtElement:_effect(ref, name, opts)
+  local keys = EFFECT_KEYS[name]
+  if not keys then
+    report.note("EFFECT_UNKNOWN", tostring(name))
+    return function() end
+  end
+  if not hasName(self._doc, ref) then
+    report.note("EFFECT_NO_TARGET", tostring(ref))
+    return function() end
+  end
+  local period = tonumber(opts and opts.period) or 1000
+  if period <= 0 then period = 1000 end
+  local id = "cairn-fx:" .. ref .. ":" .. name
+  if not self._fx[id] then self._fxOrder[#self._fxOrder + 1] = id end
+  local timed = {}
+  for i, k in ipairs(keys) do timed[i] = { k[1] * period, k[2] } end
+  self._fx[id] = { target = ref, slot = "opacity", keys = timed, repeats = true }
+  self:play(id)
+  return function() self:stop(id) end
+end
+
 --- Plays a standard effect on the group `ref` (`pulse`, `blink`, ...). Named `groupEffect` because `effect`
 --- plays an effect on the element itself.
 --- @param ref string The group's id.
 --- @param name string One of the six standard effects.
 --- @param opts table|nil `period` in milliseconds.
 --- @return function A function that stops the effect.
---- @degrades Reported once; nothing plays.
+--- On a compiled drawing the effect is an animation of the part's opacity.
+--- @degrades Reported once on a host that draws no art; nothing plays.
 function ArtElement:groupEffect(ref, name, opts)
+  if self.compiled then return self:_effect(ref, name, opts) end
   if not self.native then
-    report.reportDegraded("feature", self.compiled and "art effects" or "art", "not_implemented")
+    report.reportDegraded("feature", "art", "not_implemented")
     return function() end
   end
   local id = nil
@@ -669,7 +765,7 @@ function ArtElement:_tick()
   for _, p in ipairs(self._playing) do
     if not p.done then
       p.at = p.at + TICK
-      local _, done = reader.sample(self._doc.animations[p.id], p.at)
+      local _, done = reader.sample(self._fx[p.id] or self._doc.animations[p.id], p.at)
       p.done = done
       running = running or not done
     end
@@ -690,7 +786,7 @@ function ArtElement:play(id)
     report.reportDegraded("feature", "art animation", "not_implemented")
     return stop
   end
-  if not self._doc.animations[id] then
+  if not (self._fx[id] or self._doc.animations[id]) then
     abi.log("warn", "cairn: the drawing has no animation " .. tostring(id))
     return stop
   end
@@ -721,6 +817,13 @@ function ArtElement:stop(id)
   for name, a in pairs(self._doc and self._doc.animations or {}) do
     if a.start == "load" and (id == nil or id == name) and not self._stopped[name] then
       self._stopped[name], changed = true, true
+    end
+  end
+  for i = #self._fxOrder, 1, -1 do
+    local name = self._fxOrder[i]
+    if id == nil or id == name then
+      table.remove(self._fxOrder, i)
+      self._fx[name] = nil
     end
   end
   for i = #self._playing, 1, -1 do
@@ -1035,7 +1138,7 @@ local function set(names)
   return t
 end
 local LABEL, GAUGE, ROWS = "text image align hover click", "value max text orientation vertical gradient fill", "rows items columns selectable sort"
-local CONSOLE = "lines wrap max font follow scrollback"
+local CONSOLE = "lines wrap max font follow scrollback rows kinds"
 local TAKES = {
   label = set(LABEL), button = set("text enabled hold_ms key state"), gauge = set(GAUGE), bar = set(GAUGE .. " min"),
   list = set(ROWS), table = set(ROWS), tree = set("nodes items expanded"), input = set("value placeholder secret"),
@@ -1045,16 +1148,14 @@ local TAKES = {
   joystick = set(""), lights = set("names"),
 }
 local BINDABLE = {
-  graph = set(LABEL), joystick = set(LABEL), lights = set(LABEL), slider = set(""), toggle = set("text enabled"),
+  graph = set("value"), joystick = set(LABEL), lights = set(LABEL), slider = set("value"), toggle = set("text value enabled"),
 }
 local ANY = set("label tone tip live a11y visible")
 local KEPT = set("id layout role")
 
-local function degradedProp(widget, w, prop, how)
-  if not abi.strictProps then return end
-  report.reportDegraded("feature", widget .. " " .. prop, "not_implemented")
-  abi.log("warn", "cairn.layout: " .. widget .. " is drawn as a " .. w .. ", which has no " .. prop .. ": " .. how)
-end
+-- Widgets cairn makes of other widgets: what they cannot take is reported here, since it never reaches the host.
+local COMPOSITE = set("graph slider joystick lights toggle")
+local CONTAINERS = set("vbox hbox stack grid tabs frame")
 
 -- Fits the props, bindings and followed tokens of node `n` to the widget `w` that stands in for it. `def`
 -- gives the defaults of a package-drawn widget's props. Returns the bindings and tokens to wire.
@@ -1076,10 +1177,7 @@ local function standIn(n, def, w, props, binds, follows)
     elseif not defaults.text then from = (defaults.value and "value") or (defaults.label and "label") or nil end
     if from then
       if props[from] ~= nil then props.text = props[from] end
-      if from == "value" then
-        props.value = nil
-        if raw.value ~= nil then degradedProp(n.w, w, from, "shown as its text") end
-      end
+      if from == "value" then props.value = nil end
       for _, list in ipairs({ binds, follows }) do
         for i = #list, 1, -1 do
           if list[i][1] == from then
@@ -1107,7 +1205,7 @@ local function standIn(n, def, w, props, binds, follows)
     return out
   end
   binds, follows = fit(binds), fit(follows)
-  for _, k in ipairs(sortedKeys(gone)) do degradedProp(n.w, w, k, "left out") end
+  for _, k in ipairs(sortedKeys(gone)) do report.note("PROP_DROPPED", n.w .. "." .. k) end
   return binds, follows
 end
 
@@ -1181,12 +1279,18 @@ M.Layout = Layout
 local DefInstance = core.class(nil)
 
 function Layout:_init(spec, opts)
-  if type(spec) ~= "table" or spec.kind ~= "layout" or type(spec.screens) ~= "table" or #spec.screens == 0 then
+  if type(spec) ~= "table" or spec.kind ~= "layout" or type(spec.screens) ~= "table"
+    or (#spec.screens == 0 and not abi.strictProps) then
     error(errors.CairnError("BAD_LAYOUT", "cairn.layout.load needs a compiled layout with at least one screen"), 0)
   end
   self._spec = spec
   self._opts = opts or {}
   self.id = spec.id
+  if type(self.id) ~= "string" or self.id == "" then
+    self.id = "layout" .. element.nextSeq()
+    report.note("LAYOUT_NO_ID", "layout")
+  end
+  self._ids = {}
   self.source = "compiled"
   self._local = {}
   self._byId = {}
@@ -1194,6 +1298,7 @@ function Layout:_init(spec, opts)
   self._fnSet = {}
   self._fnLast = {}
   self._tplList = {}
+  self._shows = {}
   self._palette = nil
   self._artEl = nil
   self._instances = {}
@@ -1223,10 +1328,15 @@ function Layout:_init(spec, opts)
     if self._opts.recolour then self._palette.recolour = self._opts.recolour end
   end
   local screen = spec.screens[1]
+  if not screen then
+    screen = { root = {} }
+    report.note("LAYOUT_NO_SCREEN", self.id)
+  end
   screen.root = screen.root or {} -- older compiled forms wrote an empty root as null
-  local rootId = tostring(spec.id)
+  local rootId = self.id
+  self._ids[rootId] = true
   if spec.art then
-    local a = ArtElement.new({ id = rootId, src = spec.art, alt = spec.id, read = self._opts.read })
+    local a = ArtElement.new({ id = rootId, src = spec.art, alt = self.id, read = self._opts.read })
     self._artEl = a
     self.root = a
     for i, n in ipairs(screen.root) do
@@ -1255,7 +1365,11 @@ function Layout:_doc(pkg)
   if self._local[pkg] or localDocs[pkg] ~= nil then return localDocs[pkg] end
   if self._opts.data then return self._opts.data(pkg) end
   local g = rawget(_G, "gnext")
-  if type(g) == "table" and type(g.data) == "function" then return g:data(pkg) end
+  -- The engine raises here when the world has no GNext: there is then no data, and the layout still loads.
+  if type(g) == "table" and type(g.data) == "function" then
+    local ok, doc = pcall(g.data, g, pkg)
+    if ok then return doc end
+  end
   return nil
 end
 
@@ -1331,6 +1445,11 @@ end
 
 function Layout:_build(n, path, parentDir, onArt)
   local id = self:_nid(n, path)
+  if abi.strictProps and self._ids[id] then
+    report.note("DUPLICATE_ID", id)
+    id = id .. "~" .. path
+  end
+  self._ids[id] = true
   local props = { id = id }
   local layout = {}
   local binds = {}
@@ -1378,6 +1497,22 @@ function Layout:_build(n, path, parentDir, onArt)
     local v = raw["show-if"]
     if v.bind or v.tpl or v.fn ~= nil then binds[#binds + 1] = { "visible", v } end
   end
+  -- WaypointMU has no property a bound `show-if` could bind: there `refresh` shows and hides the node.
+  local shows = nil
+  if abi.strictProps then
+    if isBound(raw["show-if"]) then
+      shows = raw["show-if"]
+      for i = #binds, 1, -1 do
+        if binds[i][1] == "show-if" or binds[i][1] == "visible" then table.remove(binds, i) end
+      end
+    end
+    for _, b in ipairs(binds) do
+      if b[1] == "style" then b[1] = "role" end
+    end
+    for _, f in ipairs(follows) do
+      if f[1] == "style" then f[1] = "role" end
+    end
+  end
   if n.anchor and n.anchor ~= "" then layout.anchor = n.anchor end
   if next(layout) ~= nil then props.layout = layout end
   if n.columns then
@@ -1421,6 +1556,18 @@ function Layout:_build(n, path, parentDir, onArt)
         break
       end
     end
+    local children = n.children or {}
+    -- An unknown widget that holds others is a column of them, where the host would refuse them in a label.
+    local box = not w and abi.strictProps and #children > 0
+    if box then
+      report.reportDegraded("widget", n.w, "unsupported_widget")
+      w = "vbox"
+      props = { id = id, layout = props.layout, visible = props.visible }
+      binds, follows = {}, {}
+    end
+    if abi.strictProps and #children > 0 and not (w and CONTAINERS[w]) then
+      report.note("CHILDREN_DROPPED", tostring(n.w))
+    end
     if not w then
       report.reportDegraded("widget", n.w, "unsupported_widget")
       local own = { id = id, layout = props.layout }
@@ -1433,25 +1580,56 @@ function Layout:_build(n, path, parentDir, onArt)
       own.layout = nil
       el = mk.label(own, {})
     else
-      if w ~= n.w and not def then report.reportDegraded("widget", n.w, "unsupported_widget") end
-      if w == "vbox" or w == "hbox" or w == "stack" or w == "grid" or w == "tabs" or w == "frame" then
+      if w ~= n.w and not def and not box then report.reportDegraded("widget", n.w, "unsupported_widget") end
+      if CONTAINERS[w] then
         local d = w == "hbox" and "row" or "col"
         for i, c in ipairs(n.children or {}) do
           local k = self:_build(c, path .. "." .. (i - 1), d, onArt)
           if k then kids[#kids + 1] = k end
         end
       end
-      if def or w ~= n.w then binds, follows = standIn(n, def, w, props, binds, follows) end
-      el = mk[w](props, kids)
+      if not box and (def or w ~= n.w or (abi.strictProps and COMPOSITE[w])) then
+        binds, follows = standIn(n, def, w, props, binds, follows)
+      end
+      el = self:_make(n, w, props, kids, binds)
       if w == "slot" then self._slots[#self._slots + 1] = el end
     end
   end
   if not el then return nil end
+  if abi.strictProps then el._as = n.w end
+  if shows then self._shows[#self._shows + 1] = { el = el, when = shows } end
   self._byId[id] = el
   for _, b in ipairs(binds) do self:_bindProp(el, id, b[1], b[2]) end
   for _, f in ipairs(follows) do self:_followToken(el, f[1], f[2]) end
   if n.on and #n.on > 0 then self:_wireActions(el, n.on) end
   return el
+end
+
+-- Makes the widget `w` for node `n`. On a strict host what cairn itself would refuse is left out, and a widget
+-- that still cannot be made is a label.
+function Layout:_make(n, w, props, kids, binds)
+  local mk = makers()
+  if not abi.strictProps then return mk[w](props, kids) end
+  if (w == "gauge" or w == "bar") and props.orientation ~= nil and props.orientation ~= "horizontal" and props.orientation ~= "vertical" then
+    report.note("VALUE_DROPPED", n.w .. ".orientation")
+    props.orientation = nil
+  end
+  -- GMCP+ 3.2.4 gives a log its rows; the host has a widget for that, and its console has none.
+  if w == "log" or w == "console" then
+    local rows = props.rows ~= nil
+    for _, b in ipairs(binds) do rows = rows or b[1] == "rows" end
+    if rows then
+      local el = element.Element.new("log", "log", { id = props.id })
+      el._as = n.w
+      el:set(core.omit(props, "id"))
+      return el
+    end
+  end
+  local ok, el = pcall(mk[w], props, kids)
+  if ok then return el end
+  report.note("NODE_FAILED", tostring(n.w))
+  abi.log("error", "cairn.layout: " .. tostring(n.w) .. ": " .. tostring(type(el) == "table" and el.message or el))
+  return widgets.Label({ id = props.id, layout = props.layout, text = tostring(n.w) })
 end
 
 function Layout:_bindProp(el, _, prop, v)
@@ -1679,7 +1857,9 @@ function Layout:_refresh()
       self._paletteApplied = true
       pal:_apply()
       self:_applyPartTokens()
-      if self._opts.themeState and abi.wm.theme.state then abi.wm.theme.state(pal.key) end
+      if self._opts.themeState and abi.wm.theme.state and not pcall(abi.wm.theme.state, pal.key) then
+        report.note("THEME_STATE_DROPPED", tostring(pal.key))
+      end
       local a = self._artEl
       if a then
         for _, h in ipairs(self._hitTokens) do
@@ -1712,6 +1892,14 @@ function Layout:_refresh()
       data.data.set(fnPath(self.id, t.name), text)
     end
   end
+  -- 2c. bound show-if on a host that cannot bind visibility
+  for _, sh in ipairs(self._shows) do
+    local on = truthy(self:resolve(sh.when))
+    if sh.last ~= on then
+      sh.last = on
+      sh.el:set({ visible = on })
+    end
+  end
   -- 3. package-drawn widgets
   for _, inst in ipairs(self._instances) do inst:update() end
   -- 4. effects
@@ -1737,6 +1925,9 @@ function Layout:_applyPartTokens()
   end
 end
 
+local KNOWN_EFFECTS = {}
+for _, name in ipairs(anim.EFFECTS) do KNOWN_EFFECTS[name] = true end
+
 function Layout:_runAnimations()
   local a = self._artEl
   for _, an in ipairs(self._animList) do
@@ -1755,13 +1946,17 @@ function Layout:_runAnimations()
       on = truthy(self:resolve(an.when))
     end
     if on and an.stop == nil then
-      if an.target ~= "" then
+      if not KNOWN_EFFECTS[an.effect] then
+        report.note("EFFECT_UNKNOWN", tostring(an.effect))
+        an.stop = function() end
+      elseif an.target ~= "" then
         local el = self._byId[an.target]
         local h = el:effect(an.effect, { period = an.period })
         an.stop = function() h:stop() end
       elseif a then
         an.stop = a:groupEffect(an.ref, an.effect, { period = an.period })
       else
+        report.note("EFFECT_NO_TARGET", tostring(an.ref))
         an.stop = function() end
       end
     elseif not on and an.stop ~= nil then
@@ -1798,7 +1993,10 @@ function Layout:watch(g)
     if not seen[p] then seen[p] = true all[#all + 1] = p end
   end
   for _, p in ipairs(all) do
-    if not self._local[p] then handles[#handles + 1] = g:on("data", p, kick) end
+    if not self._local[p] then
+      local ok, handle = pcall(g.on, g, "data", p, kick)
+      if ok then handles[#handles + 1] = handle end
+    end
   end
   return function()
     for _, h in ipairs(handles) do
@@ -1868,10 +2066,17 @@ Layout._getters.palettes = function(self) return self._palette end
 --- Adds the layout's root to a container (a window or a slot).
 --- @param target Container The container.
 --- @return Layout This layout.
---- @raise `TEXTPORT_REQUIRED` for a layout whose screen says `textport="none"` that is not in a slot.
+--- @raise `TEXTPORT_REQUIRED` for a layout whose screen says `textport="none"` that is not in a slot. On
+--- WaypointMU, which always draws the player's text pane, it is mounted and `TEXTPORT_NONE` is reported.
 function Layout:mount(target)
-  if self._spec.screens[1].textport == "none" and not self._opts._inSlot and not core.isa(target, Slot) then
-    error(errors.CairnError("TEXTPORT_REQUIRED", "layout " .. self.id .. ' has textport="none" and must be drawn in a slot'), 0)
+  local screen = self._spec.screens[1]
+  if screen and screen.textport == "none" and not self._opts._inSlot and not core.isa(target, Slot) then
+    -- WaypointMU draws the player's text pane itself, whatever a window holds: the hint is dropped, not the window.
+    if abi.strictProps then
+      report.note("TEXTPORT_NONE", self.id)
+    else
+      error(errors.CairnError("TEXTPORT_REQUIRED", "layout " .. self.id .. ' has textport="none" and must be drawn in a slot'), 0)
+    end
   end
   target:add(self.root)
   self._mounted = true

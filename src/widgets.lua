@@ -238,6 +238,20 @@ function M.Bar(p)
   return M.Gauge(q)
 end
 
+local ToggleElement = core.class(Element)
+
+-- A host that refuses props it does not know has no `value` on a button: a bound value is its state.
+--- @internal
+function ToggleElement:bind(prop, source)
+  if prop == "value" and abi.strictProps then
+    local computed = core.isa(source, data.Computed)
+    source = data.computed((computed and ("(" .. source.expr .. ")") or "v") .. ' ? "down" : "up"',
+      computed and source.vars or { v = source })
+    prop = "state"
+  end
+  return Element.bind(self, prop, source)
+end
+
 --- A two-state toggle: a button with its toggle flag set.
 --- @param p table|nil Props: `text`, `value` and the rest of the button's props.
 --- @return Element The toggle.
@@ -247,7 +261,10 @@ function M.Toggle(p)
   local q = core.merge({ text = core.nullish(p.text, ""), state = on and "down" or "up" }, core.omit(p, "text", "value"))
   -- A host that refuses props it does not know has no toggle flag; the state shows which way it is.
   if not abi.strictProps then q.toggle = true end
-  return M.Button(q)
+  if not abi.strictProps then return M.Button(q) end
+  local t = ToggleElement.new("button", "button", core.omit(q, "role"))
+  if q.role then t:_apply("style", core.merge(q.style or {}, { fill = q.role })) end
+  return t
 end
 
 --- A scrolling log of lines: a console on the host.
@@ -276,7 +293,13 @@ M.GraphElement = GraphElement
 
 function GraphElement:_init(p)
   p = p or {}
-  Element._init(self, "label", "label", {})
+  -- WaypointMU draws a graph itself.
+  if abi.strictProps then
+    Element._init(self, "graph", "graph", { value = {}, samples = tonumber(core.nullish(p.samples, 60)),
+      min = tonumber(p.min), max = tonumber(p.max) })
+  else
+    Element._init(self, "label", "label", {})
+  end
   self._samples = {}
   self._max = tonumber(core.nullish(p.samples, 60))
   self._min = tonumber(core.nullish(p.min, 0))
@@ -316,6 +339,10 @@ function GraphElement:_last(list)
 end
 
 function GraphElement:_render()
+  if self.widget == "graph" then
+    self:_set("value", core.copy(self._samples))
+    return
+  end
   local top = self._maxValue
   if top == nil then
     top = self._min + 1
@@ -364,6 +391,17 @@ function SliderElement:_init(p)
   minus:on("click", function() self:set(self._value - self._step) end)
   plus:on("click", function() self:set(self._value + self._step) end)
   self:add(minus, self._label, plus)
+end
+
+--- @internal A host that refuses props it does not know has no `value` on a row: a bound value is shown by the
+--- middle label.
+function SliderElement:bind(prop, source)
+  if prop ~= "value" or not abi.strictProps then return Container.bind(self, prop, source) end
+  local dp = math.min(3, #(core.numstr(self._step):match("%.(%d*)") or ""))
+  local computed = core.isa(source, data.Computed)
+  self._label:bind("text", data.computed("fmt(" .. (computed and source.expr or "v") .. ", " .. dp .. ")",
+    computed and source.vars or { v = source }))
+  return self
 end
 
 --- The current value. Read-only: change it with `set`.

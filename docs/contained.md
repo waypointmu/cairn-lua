@@ -91,7 +91,7 @@ Mudlet differences:
 | Scene | its description only |
 | Textport | a console of its own, not the game's text |
 | Map | not available to contained code |
-| Art | `.mudart` drawn on a canvas ([mudart.md](mudart.md)); no art effects |
+| Art | `.mudart` drawn on a canvas ([mudart.md](mudart.md)) |
 | Package-drawn widgets | drawn from their `.mudart`; without one, their `fallback`. A fallback gets the definition's prop defaults and the props it knows; a label or button without `text` shows `value`, else `label`. A list fallback of a widget whose rows prop has another name (`contacts`) is empty |
 | Animation | `value`, `min`, `max`, `range` step; other properties jump |
 

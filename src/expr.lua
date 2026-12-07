@@ -121,7 +121,8 @@ local FUNCS = {
     local x = finite(a[1])
     if not x then return format(a[1]) end
     local i = 1
-    while abs(x) >= 1000 and i < #PREFIXES do x, i = x / 1000, i + 1 end
+    -- the prefix is chosen after rounding: 999.96 is "1 k", not "1000"
+    while i < #PREFIXES and abs(tonumber(string.format("%.1f", x))) >= 1000 do x, i = x / 1000, i + 1 end
     local s = string.format("%.1f", x):gsub("%.0$", "")
     local suffix = PREFIXES[i] .. format(a[2])
     if suffix == "" then return s end

@@ -61,6 +61,43 @@ change ASCII letters only (`string.upper`), where cairn-js and the reference cha
 table prints as `""` (as an empty array does), because Lua cannot tell it from an empty object. As in cairn-js, an unknown
 filter leaves the attribute a fixed string (the reference compiler), not a load error as the paper says.
 
+## What a strict host is sent
+
+WaypointMU refuses a whole window for one thing a widget does not have (`abi.strictProps`). There cairn maps each
+such thing to the engine's equivalent where it has one, and otherwise leaves out that one thing: a window is never
+refused. cairn-js and cairn-lua do the same, with the same codes.
+
+Mapped, with no report: a `color` or `fill` the widget lacks goes into its `style`; `value` on a label without text
+becomes `text`; `title` becomes `label`; `items`, `contacts` and `rows` become the widget's own `rows` or `nodes`; a
+`log` or `console` with `rows` is the engine's `log` widget; a bound `style` is the `role`; a toggle's bound value is
+its state and a slider's is its middle label; a graph is the engine's `graph`; a bound `show-if` is applied by
+`refresh`; `follow="true"` is what a console does anyway; a screen deeper than the engine reads at once is sent in
+pieces (Lua).
+
+Each thing left out is reported once, as a support report item `{ kind = "feature", name = "<CODE> <subject>",
+reason = "not_implemented" }` and a log warning `cairn.layout: <CODE> <subject>`.
+
+| Code | Subject | Meaning |
+|---|---|---|
+| `PROP_DROPPED` | widget.prop | the widget has no such property |
+| `VALUE_DROPPED` | widget.prop | the value has the wrong type or is not one of the allowed ones |
+| `BIND_DROPPED` | widget.prop | the widget has no property the data could be bound to |
+| `EVENT_DROPPED` | widget.event | an action on an event the widget does not raise |
+| `REQUIRED_FILLED` | widget.prop | a required property was missing (a button's `text`) and was filled in empty |
+| `CHILDREN_DROPPED` | widget | children of a widget that holds none |
+| `NODE_FAILED` | widget | the widget could not be made; a label stands in |
+| `DUPLICATE_ID` | layout:id | a repeated id; the later node was given another |
+| `LAYOUT_NO_ID` | `layout` | the layout had no id; one was made (on every host) |
+| `LAYOUT_NO_SCREEN` | layout id | no screen: an empty window |
+| `TEXTPORT_NONE` | layout id | a `textport="none"` screen mounted outside a slot; the engine draws the text pane itself |
+| `THEME_STATE_DROPPED` | palette name | the theme has no state of that name |
+| `EFFECT_UNKNOWN` | effect | not one of the six standard effects (on every host) |
+| `EFFECT_NO_TARGET` | ref | neither a node nor a part of the drawing has that name |
+| `EFFECT_DROPPED` | widget.effect | the host would not animate that node |
+
+An unknown widget is reported as before (`kind = "widget"`, `unsupported_widget`); one with children becomes a column
+of them. Art that cannot be shown is `feature art`.
+
 ## Differences from cairn-js
 
 | Topic | cairn-js | cairn-lua |

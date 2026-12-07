@@ -1,0 +1,486 @@
+{
+ "data": {
+  "C": {
+   "on": true,
+   "rows": [],
+   "v": 3
+  }
+ },
+ "expect": [
+  {
+   "items": [
+    {
+     "kind": "feature",
+     "name": "PROP_DROPPED label.note",
+     "reason": "not_implemented"
+    }
+   ],
+   "op": "report",
+   "pkg": ""
+  },
+  {
+   "items": [
+    {
+     "kind": "feature",
+     "name": "VALUE_DROPPED label.order",
+     "reason": "not_implemented"
+    }
+   ],
+   "op": "report",
+   "pkg": ""
+  },
+  {
+   "items": [
+    {
+     "kind": "feature",
+     "name": "VALUE_DROPPED label.tone",
+     "reason": "not_implemented"
+    }
+   ],
+   "op": "report",
+   "pkg": ""
+  },
+  {
+   "items": [
+    {
+     "kind": "feature",
+     "name": "PROP_DROPPED label.value",
+     "reason": "not_implemented"
+    }
+   ],
+   "op": "report",
+   "pkg": ""
+  },
+  {
+   "items": [
+    {
+     "kind": "feature",
+     "name": "BIND_DROPPED label.max",
+     "reason": "not_implemented"
+    }
+   ],
+   "op": "report",
+   "pkg": ""
+  },
+  {
+   "items": [
+    {
+     "kind": "feature",
+     "name": "VALUE_DROPPED gauge.orientation",
+     "reason": "not_implemented"
+    }
+   ],
+   "op": "report",
+   "pkg": ""
+  },
+  {
+   "items": [
+    {
+     "kind": "widget",
+     "name": "hologram",
+     "reason": "unsupported_widget"
+    }
+   ],
+   "op": "report",
+   "pkg": ""
+  },
+  {
+   "items": [
+    {
+     "kind": "feature",
+     "name": "DUPLICATE_ID strict:a",
+     "reason": "not_implemented"
+    }
+   ],
+   "op": "report",
+   "pkg": ""
+  },
+  {
+   "items": [
+    {
+     "kind": "feature",
+     "name": "art",
+     "reason": "not_implemented"
+    }
+   ],
+   "op": "report",
+   "pkg": ""
+  },
+  {
+   "items": [
+    {
+     "kind": "feature",
+     "name": "EFFECT_UNKNOWN wobble",
+     "reason": "not_implemented"
+    }
+   ],
+   "op": "report",
+   "pkg": ""
+  },
+  {
+   "items": [
+    {
+     "kind": "feature",
+     "name": "EFFECT_NO_TARGET nothing",
+     "reason": "not_implemented"
+    }
+   ],
+   "op": "report",
+   "pkg": ""
+  },
+  {
+   "items": [
+    {
+     "kind": "feature",
+     "name": "REQUIRED_FILLED button.text",
+     "reason": "not_implemented"
+    }
+   ],
+   "op": "report",
+   "pkg": ""
+  },
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "id": "strict:a",
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "props": {
+         "style": {
+          "color": "red"
+         },
+         "text": "A"
+        },
+        "widget": "label"
+       },
+       {
+        "id": "strict:b",
+        "on": [
+         "change",
+         "click",
+         "hide",
+         "show"
+        ],
+        "props": {
+         "text": ""
+        },
+        "widget": "button"
+       },
+       {
+        "bind": {
+         "rows": "gmcp:C.rows"
+        },
+        "id": "strict:c",
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "widget": "log"
+       },
+       {
+        "id": "strict:d",
+        "layout": {
+         "hidden": false
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "props": {
+         "text": "D"
+        },
+        "widget": "label"
+       },
+       {
+        "id": "strict:e",
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "props": {
+         "label": "T",
+         "text": "E"
+        },
+        "widget": "label"
+       },
+       {
+        "bind": {
+         "value": "gmcp:C.v"
+        },
+        "id": "strict:f",
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "props": {
+         "value": 0
+        },
+        "widget": "gauge"
+       },
+       {
+        "children": [
+         {
+          "id": "strict:h",
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "text": "H"
+          },
+          "widget": "label"
+         }
+        ],
+        "id": "strict:g",
+        "layout": {
+         "dir": "col"
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "widget": "stack"
+       },
+       {
+        "id": "strict:a~7",
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "props": {
+         "text": "again"
+        },
+        "widget": "label"
+       },
+       {
+        "bind": {
+         "state": "=v ? \"down\" : \"up\""
+        },
+        "id": "strict:t",
+        "on": [
+         "change",
+         "click",
+         "hide",
+         "show"
+        ],
+        "props": {
+         "scope": {
+          "v": "gmcp:C.on"
+         },
+         "state": "up",
+         "text": "T"
+        },
+        "widget": "button"
+       }
+      ],
+      "id": "strict",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:main",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window"
+  },
+  {
+   "n": 1,
+   "op": "step"
+  },
+  {
+   "op": "patch",
+   "patches": [
+    {
+     "layout": {
+      "hidden": true
+     },
+     "node": "strict:d",
+     "op": "set_layout"
+    }
+   ]
+  }
+ ],
+ "host": {
+  "expr": [
+   "fmt",
+   "si"
+  ],
+  "strict": true
+ },
+ "layout": {
+  "animate": [
+   {
+    "effect": "wobble",
+    "ref": "a",
+    "when": {
+     "bind": {
+      "path": "on",
+      "pkg": "C"
+     }
+    }
+   },
+   {
+    "effect": "pulse",
+    "ref": "nothing",
+    "when": {
+     "bind": {
+      "path": "on",
+      "pkg": "C"
+     }
+    }
+   }
+  ],
+  "format": 1,
+  "id": "strict",
+  "kind": "layout",
+  "screens": [
+   {
+    "id": "s",
+    "root": [
+     {
+      "id": "a",
+      "props": {
+       "color": "red",
+       "note": "x",
+       "order": "no",
+       "text": "A",
+       "tone": "bad",
+       "value": "v"
+      },
+      "w": "label"
+     },
+     {
+      "id": "b",
+      "w": "button"
+     },
+     {
+      "id": "c",
+      "props": {
+       "follow": "true",
+       "rows": {
+        "bind": {
+         "path": "rows",
+         "pkg": "C"
+        }
+       }
+      },
+      "w": "log"
+     },
+     {
+      "id": "d",
+      "props": {
+       "show-if": {
+        "bind": {
+         "path": "on",
+         "pkg": "C"
+        }
+       },
+       "text": "D"
+      },
+      "w": "label"
+     },
+     {
+      "id": "e",
+      "props": {
+       "max": {
+        "bind": {
+         "path": "v",
+         "pkg": "C"
+        }
+       },
+       "text": "E",
+       "title": "T"
+      },
+      "w": "label"
+     },
+     {
+      "id": "f",
+      "props": {
+       "orientation": "diagonal",
+       "value": {
+        "bind": {
+         "path": "v",
+         "pkg": "C"
+        }
+       }
+      },
+      "w": "gauge"
+     },
+     {
+      "children": [
+       {
+        "id": "h",
+        "props": {
+         "text": "H"
+        },
+        "w": "label"
+       }
+      ],
+      "id": "g",
+      "w": "hologram"
+     },
+     {
+      "id": "a",
+      "props": {
+       "text": "again"
+      },
+      "w": "label"
+     },
+     {
+      "id": "t",
+      "props": {
+       "text": "T",
+       "value": {
+        "bind": {
+         "path": "on",
+         "pkg": "C"
+        }
+       }
+      },
+      "w": "toggle"
+     }
+    ]
+   }
+  ]
+ },
+ "name": "strict-host",
+ "steps": [
+  {
+   "data": {
+    "C": {
+     "on": false,
+     "rows": [],
+     "v": 3
+    }
+   }
+  }
+ ]
+}

@@ -86,7 +86,7 @@ local e, v, g = l:element("e"), l:element("v"), l:element("g")
 ok(e.widget == "label" and e._props.text == "Emblem", "a stand-in gets the definition's defaults")
 ok(v._bind.text == "gmcp:D.v" and v._bind.value == nil and v._props.max == nil, "value is shown as text, max left out")
 ok(g._props.value == 2 and g._props.range == nil, "a prop the gauge lacks is left out")
-ok(table.concat(seen.reports, ","):find("d.val max", 1, true) ~= nil, "and reported")
+ok(table.concat(seen.reports, ","):find("PROP_DROPPED d.val.max", 1, true) ~= nil, "and reported under a code")
 -- Compiled art 0.2 on a host with its own reader: states and animations are handed to it, no timer runs, the
 -- fonts go to the canvas once.
 local NEW = '{"format":1,"viewBox":[0,0,10,10],"fonts":[{"family":"F","file":"f.woff2"}],"layers":['
@@ -177,6 +177,63 @@ ok(layer(a, 2):find("w='9'", 1, true) ~= nil, "a click plays it")
 a:stop()
 cairn.flush()
 ok(layer(a, 1):find("#000000", 1, true) and layer(a, 2):find("w='1'", 1, true), "stop puts both back")
+-- A standard effect on a part of a compiled drawing is an animation of its opacity: the host's reader is given
+-- it in the drawing's text and runs it; cairn's own runs it on the client's timer.
+cairn, seen = engine(true, TIMERS)
+local host, frame = require("cairn.host").mudart, nil
+local info = host.info
+host.info = function(src) local i = info(src) i.ids = { "a" } return i end
+a = cairn.mudart.load(NEW)
+a:show(cairn.wm:window({ id = "f" }))
+host.frame = function(src, state)
+  frame = { src = src, state = state }
+  return { viewBox = { 0, 0, 1, 1 }, layers = {}, hits = {}, boxes = {} }
+end
+local stopPulse = a:groupEffect("a", "pulse", { period = 800 })
+cairn.flush()
+ok(frame.src:find('"animations":[{"id":"cairn-fx:a:pulse","target":"a","slot":"opacity","repeat":true,"keys":[[0,1],[400,0.2],[800,1]]},{"id":"go"', 1, true) ~= nil,
+  "the effect is added to the drawing the host reads")
+ok(frame.state.animations[1].id == "cairn-fx:a:pulse" and frame.state.animations[1].play ~= nil, "and the host plays it")
+ok(require("cairn.json").decode(frame.src).animations[1].keys[2][2] == 0.2, "the text is still JSON")
+stopPulse()
+cairn.flush()
+ok(not frame.src:find("cairn-fx", 1, true) and #frame.state.animations == 0, "stopping takes it off")
+a:groupEffect("nothing", "pulse")
+ok(table.concat(seen.reports, ","):find("EFFECT_NO_TARGET nothing", 1, true) ~= nil, "a part the drawing lacks is reported")
+
+cairn, seen = engine("old", TIMERS)
+a = cairn.mudart.load(NEW)
+a:show(cairn.wm:window({ id = "g" }))
+stopPulse = a:groupEffect("a", "blink", { period = 100 })
+cairn.flush()
+ticks()
+cairn.flush()
+ok(layer(a, 1):find('opacity="0.2"', 1, true) ~= nil, "cairn's reader runs it on the timer")
+stopPulse()
+cairn.flush()
+ok(not layer(a, 1):find("opacity=", 1, true), "and puts it back")
+
+-- What the engine would refuse a window for is mapped or left out.
+cairn, seen = engine(false)
+l = cairn.layout.loadSource({ xml = '<layout format="1"><screen id="s" textport="none"><label id="c" text="t" color="red" tone="nope" note="n"/>'
+  .. '<button id="b"/><log id="lg" rows="{@C:rows}"/><toggle id="t" value="{@C:on}"/><slider id="sl" value="{@C:v}"/>'
+  .. '<label id="c" text="again" order="x"/></screen></layout>' })
+l:mount(cairn.wm:window({ id = "x" }))
+cairn.flush()
+local c = l:element("c")
+local said = table.concat(seen.reports, ",")
+ok(c._props.style.color == "red" and c._props.color == nil, "a colour goes into the style")
+ok(c._props.tone == nil and c._props.note == nil, "a bad value and an unknown prop are left out")
+ok(l:element("b"):_node().props.text == "", "a button without text gets an empty one")
+ok(l:element("lg").widget == "log" and l:element("lg")._bind.rows == "gmcp:C.rows", "a log with rows is the host's log")
+ok(l:element("t")._bind.state ~= nil, "a toggle's value is its state")
+for _, code in ipairs({ "LAYOUT_NO_ID", "TEXTPORT_NONE", "VALUE_DROPPED label.tone", "PROP_DROPPED label.note",
+  "REQUIRED_FILLED button.text", "DUPLICATE_ID", "VALUE_DROPPED label.order" }) do
+  ok(said:find(code, 1, true) ~= nil, code .. " is reported")
+end
+wpmu.gmcp.supportReport = function() error("no GMCP") end
+ok(pcall(cairn.layout.load, { format = 1, kind = "layout", id = "q", screens = { { id = "s", root = { { w = "hologram" } } } } }),
+  "a report the client refuses does not stop a load")
 _G.gnext = nil
 
 print(string.format("cairn wpmu host: %d passed, %d failed", passed, failed))

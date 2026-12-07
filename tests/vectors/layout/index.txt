@@ -16,10 +16,12 @@ show-if-published-view.json
 simple-bound.json
 slot-nav-action.json
 slot-show.json
+strict-host.json
 table-select-placeholders.json
 template-actions.json
 template-base-host.json
 template-degraded.json
 template-native.json
+template-si-edge.json
 widgetdef-degraded.json
 widgetdef-native.json

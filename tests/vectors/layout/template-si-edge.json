@@ -1,0 +1,146 @@
+{
+ "data": {
+  "S": {
+   "p": 999.96
+  }
+ },
+ "expect": [
+  {
+   "items": [
+    {
+     "kind": "feature",
+     "name": "template",
+     "reason": "not_implemented"
+    }
+   ],
+   "op": "report",
+   "pkg": ""
+  },
+  {
+   "op": "data.set",
+   "path": "_fn.si._t0",
+   "value": "1 kW"
+  },
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "bind": {
+         "text": "data:_fn.si._t0"
+        },
+        "id": "si:a",
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "widget": "label"
+       }
+      ],
+      "id": "si",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:main",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window"
+  },
+  {
+   "n": 1,
+   "op": "step"
+  },
+  {
+   "op": "data.set",
+   "path": "_fn.si._t0",
+   "value": "1 MW"
+  },
+  {
+   "n": 2,
+   "op": "step"
+  },
+  {
+   "op": "data.set",
+   "path": "_fn.si._t0",
+   "value": "999.9 W"
+  },
+  {
+   "n": 3,
+   "op": "step"
+  },
+  {
+   "op": "data.set",
+   "path": "_fn.si._t0",
+   "value": "-1 kW"
+  }
+ ],
+ "layout": {
+  "format": 1,
+  "id": "si",
+  "kind": "layout",
+  "screens": [
+   {
+    "id": "s",
+    "root": [
+     {
+      "id": "a",
+      "props": {
+       "text": {
+        "bind": {
+         "path": "p",
+         "pkg": "S"
+        },
+        "filters": [
+         "si:W"
+        ]
+       }
+      },
+      "w": "label"
+     }
+    ]
+   }
+  ]
+ },
+ "name": "template-si-edge",
+ "steps": [
+  {
+   "data": {
+    "S": {
+     "p": 999999.96
+    }
+   }
+  },
+  {
+   "data": {
+    "S": {
+     "p": 999.94
+    }
+   }
+  },
+  {
+   "data": {
+    "S": {
+     "p": -999.96
+    }
+   }
+  }
+ ]
+}

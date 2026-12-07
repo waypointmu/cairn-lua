@@ -127,4 +127,5 @@ layer) and shown as a `border-image`. Found with Mudlet 5.1.2 on macOS:
 - Qt rasterises an SVG at the size it states, so the host writes the shown size (twice over) into it.
 - Speed (Apple silicon, the 30-layer fixture): load and show about 130 ms; one changed part 0.6 to 0.9 ms of
   Lua; five parts in one batch 1.4 ms; about 16 ms a step with Mudlet repainting between.
-- Group effects (`pulse`, `blink` on a part) are not drawn.
+- A standard effect on a part (`groupEffect`, a layout's `<animate>`) is an animation of the part's opacity. With a
+  host's own reader it is added to the drawing's text and the host runs it; otherwise cairn does, on its timers.

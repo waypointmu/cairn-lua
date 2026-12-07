@@ -151,7 +151,8 @@ function M.siFormat(x, unit)
   local i = 1
   local neg = x < 0
   x = math.abs(x)
-  while x >= 1000 and i < #prefixes do
+  -- the prefix is chosen after rounding: 999.96 is "1 k", not "1000"
+  while i < #prefixes and tonumber(fixed(x, 1)) >= 1000 do
     x = x / 1000
     i = i + 1
   end

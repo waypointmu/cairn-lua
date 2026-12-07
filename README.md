@@ -1,6 +1,6 @@
 # cairn-lua
 
-Version 0.9.5 (`cairn.version`).
+Version 0.9.6 (`cairn.version`).
 
 The cairn UI library for Lua: windows, screens, themes, widgets, containers and workspaces, for a
 host that provides the cairn ABI. It is the Lua twin of cairn-js, with the same public names, plus

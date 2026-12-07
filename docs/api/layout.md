@@ -331,7 +331,8 @@ plays an effect on the element itself.
 - `name`: string One of the six standard effects.
 - `opts`: table|nil `period` in milliseconds.
 - Returns: function A function that stops the effect.
-- **Degrades:** Reported once; nothing plays.
+On a compiled drawing the effect is an animation of the part's opacity.
+- **Degrades:** Reported once on a host that draws no art; nothing plays.
 
 ```lua
 function ArtElement:groupEffect(ref, name, opts)
@@ -748,7 +749,8 @@ Adds the layout's root to a container (a window or a slot).
 
 - `target`: Container The container.
 - Returns: Layout This layout.
-- Raises: `TEXTPORT_REQUIRED` for a layout whose screen says `textport="none"` that is not in a slot.
+- Raises: `TEXTPORT_REQUIRED` for a layout whose screen says `textport="none"` that is not in a slot. On
+WaypointMU, which always draws the player's text pane, it is mounted and `TEXTPORT_NONE` is reported.
 
 ```lua
 function Layout:mount(target)
