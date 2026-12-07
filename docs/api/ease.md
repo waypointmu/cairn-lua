@@ -30,7 +30,7 @@ M.DEFAULT_EASE = "outCubic"
 *function*
 
 Returns the curve for a name, or raises. Accepts the names of `EASINGS` plus `steps(n)`
-(n from 1 to 100) and `cubic(x1,y1,x2,y2)`.
+(n from 1 to 100), `cubic(x1,y1,x2,y2)` and the CSS names `ease`, `ease-in`, `ease-out`, `ease-in-out`.
 
 - `name`: string|nil An easing name. Nil or "" gives the default.
 - Returns: function The curve: takes t from 0 to 1, returns the eased value.

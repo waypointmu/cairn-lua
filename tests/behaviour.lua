@@ -207,6 +207,14 @@ test("every named easing starts at 0 and ends at 1", function()
   end
 end)
 
+test("the CSS easing names of compiled art are curves, not linear", function()
+  for _, name in ipairs({ "ease", "ease-in", "ease-out", "ease-in-out" }) do
+    assert(cairn.ease(name, 0) == 0 and cairn.ease(name, 1) == 1, name)
+  end
+  assert(cairn.ease("ease-in", 0.5) < 0.4 and cairn.ease("ease-out", 0.5) > 0.6)
+  assert(math.abs(cairn.ease("ease-in-out", 0.5) - 0.5) < 0.001)
+end)
+
 test("unknown easings raise UNKNOWN_EASING", function()
   raisesCode(function() cairn.ease("bogus", 0.5) end, "UNKNOWN_EASING")
   raisesCode(function() cairn.ease("steps(0)", 0.5) end, "UNKNOWN_EASING")

@@ -147,8 +147,17 @@ local function bezier(x1, y1, x2, y2)
   end
 end
 
+-- The CSS names, which compiled art may use beside the vocabulary (kept out of EASINGS, which is
+-- the version-1 vocabulary itself).
+local CSS = {
+  ease = bezier(0.25, 0.1, 0.25, 1),
+  ["ease-in"] = bezier(0.42, 0, 1, 1),
+  ["ease-out"] = bezier(0, 0, 0.58, 1),
+  ["ease-in-out"] = bezier(0.42, 0, 0.58, 1),
+}
+
 --- Returns the curve for a name, or raises. Accepts the names of `EASINGS` plus `steps(n)`
---- (n from 1 to 100) and `cubic(x1,y1,x2,y2)`.
+--- (n from 1 to 100), `cubic(x1,y1,x2,y2)` and the CSS names `ease`, `ease-in`, `ease-out`, `ease-in-out`.
 --- @param name string|nil An easing name. Nil or "" gives the default.
 --- @return function The curve: takes t from 0 to 1, returns the eased value.
 --- @raise `UNKNOWN_EASING` for a name outside the vocabulary.
@@ -157,7 +166,7 @@ end
 --- local v = curve(0.5)
 function M.easeFn(name)
   if name == nil or name == "" then return M.EASINGS[M.DEFAULT_EASE] end
-  local known = M.EASINGS[name]
+  local known = M.EASINGS[name] or CSS[name]
   if known then return known end
   local n = string.match(name, "^steps%((%d+)%)$")
   if n then
