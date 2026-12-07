@@ -23,6 +23,16 @@
         "event": "click",
         "cmd": "target.lock",
         "args": {
+         "cid": {
+          "bind": {
+           "pkg": "UI",
+           "path": "cid"
+          }
+         },
+         "n": 3,
+         "f": 1.5,
+         "b": true,
+         "z": null,
          "arr": [
           {
            "event": "key"
@@ -34,20 +44,10 @@
            }
           }
          ],
-         "b": true,
-         "cid": {
-          "bind": {
-           "pkg": "UI",
-           "path": "cid"
-          }
-         },
-         "f": 1.5,
-         "lit": "plain",
-         "n": 3,
          "tok": {
           "token": "color.accent"
          },
-         "z": null
+         "lit": "plain"
         }
        },
        {

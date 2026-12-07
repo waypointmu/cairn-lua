@@ -72,7 +72,7 @@
   {
    "id": "fspace.scope",
    "fallback": "list",
-   "art": "art/widgets/scope.svg",
+   "art": "art/widgets/scope.mudart",
    "props": [
     {
      "name": "contacts"

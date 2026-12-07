@@ -5,8 +5,8 @@
   "kind": "layout",
   "id": "wia",
   "version": "1.0.0",
-  "sourceFnv": "74adbbeb",
-  "art": "art/frame.svg",
+  "sourceFnv": "f4c9962a",
+  "art": "art/frame.mudart",
   "animate": [
    {
     "ref": "alert_edge",
@@ -99,7 +99,7 @@
       ],
       "props": {
        "alt": "wia",
-       "src": "art/frame.svg"
+       "src": "art/frame.mudart"
       },
       "widget": "art"
      }

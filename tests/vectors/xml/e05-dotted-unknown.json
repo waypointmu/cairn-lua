@@ -16,14 +16,14 @@
       "w": "fspace.bar-list",
       "id": "shields",
       "props": {
-       "fallback": "list",
-       "label": "Shield facings",
        "rows": {
         "bind": {
          "pkg": "Space.Shields",
          "path": "facings"
         }
        },
+       "label": "Shield facings",
+       "fallback": "list",
        "unknown-attr": "zz"
       },
       "columns": [

@@ -4,6 +4,8 @@
 -- comparisons, && || !, ?: and the functions listed in FUNCTIONS. Nothing here runs Lua code from the
 -- expression.
 
+local casing = require("cairn.text")
+
 local M = {}
 
 local floor, ceil, abs = math.floor, math.ceil, math.abs
@@ -95,8 +97,8 @@ local FUNCS = {
     return round(x / y * 100)
   end,
   str = function(a) return format(a[1]) end,
-  upper = function(a) return (format(a[1]):upper()) end,
-  lower = function(a) return (format(a[1]):lower()) end,
+  upper = function(a) return casing.upper(format(a[1])) end,
+  lower = function(a) return casing.lower(format(a[1])) end,
   len = function(a)
     local v = a[1]
     if type(v) == "string" then return utf8len(v) end

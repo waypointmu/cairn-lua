@@ -5,8 +5,8 @@
   "kind": "layout",
   "id": "anima",
   "version": "1.0.0",
-  "sourceFnv": "f585aa76",
-  "art": "art/frame.svg",
+  "sourceFnv": "d102439b",
+  "art": "art/frame.mudart",
   "animate": [
    {
     "ref": "alert_edge",
@@ -102,7 +102,7 @@
       ],
       "props": {
        "alt": "anima",
-       "src": "art/frame.svg"
+       "src": "art/frame.mudart"
       },
       "widget": "art"
      }

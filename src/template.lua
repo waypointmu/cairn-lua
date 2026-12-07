@@ -12,6 +12,7 @@
 -- replaces a missing or empty value. Pure Lua 5.1 (no bit operators, no utf8 library).
 
 local json = require("cairn.json")
+local casing = require("cairn.text")
 
 local M = {}
 
@@ -169,8 +170,16 @@ local siFormat = M.siFormat
 --- @param present boolean False when the bound value was missing.
 --- @return string The new text.
 function M.applyFilter(f, v, present)
-  if f == "upper" then return string.upper(v) end
-  if f == "lower" then return string.lower(v) end
+  if f == "upper" then return casing.upper(v) end
+  if f == "lower" then return casing.lower(v) end
+  if sub(f, 1, 4) == "map:" then
+    local other = ""
+    for key, value in string.gmatch(sub(f, 5) .. ",", "([^,=]*)=([^,]*),") do
+      if key == v then return value end
+      if key == "*" then other = value end
+    end
+    return other
+  end
   if f == "%d" then
     local x = parseFloat64(v)
     if x == nil then return v end
@@ -195,6 +204,17 @@ function M.applyFilter(f, v, present)
   return v
 end
 local applyFilter = M.applyFilter
+
+--- @internal Applies filters to a value that was read: its text, then each filter in order.
+--- @param raw any The value, or nil.
+--- @param filters table The filters.
+--- @return string The text.
+function M.filtered(raw, filters)
+  local present = raw ~= nil and raw ~= json.null
+  local s = present and valueText(raw) or ""
+  for _, f in ipairs(filters or {}) do s = applyFilter(f, s, present) end
+  return s
+end
 
 --- @internal Evaluates a filtered binding or a template in script.
 --- @param v table The compiled value: `{ bind, filters }` or `{ tpl }`.

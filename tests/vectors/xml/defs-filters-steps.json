@@ -1,0 +1,91 @@
+{
+ "kind": "defs",
+ "xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<widget-defs format=\"1\"><widget-def id=\"ex.lamps\" fallback=\"list\">\n  <art src=\"art/lamps.mudart\"/><prop name=\"rows\"/><prop name=\"label\"/>\n  <part ref=\"caption\" text=\"{@prop:label|upper|default:-}\"/>\n  <repeat ref=\"lamp\" rows=\"{@prop:rows}\" step-x=\"12.5\" step-y=\"24\">\n    <part fill=\"{@row:state|map:ok=@color.ok,*=@color.warn}\"/>\n    <part ref=\"lamp-name\" text=\"{@row:name}\" opacity=\"{@row:name|bogus}\"/>\n    <on event=\"click\" emit=\"select\"/>\n  </repeat>\n  <hit ref=\"frame\" key=\"f\" hover-fill=\"@color.accent\" down-scale=\"0.97\"><on event=\"click\" emit=\"click\"/></hit>\n</widget-def></widget-defs>\n",
+ "name": "defs-filters-steps",
+ "expect": {
+  "format": 1,
+  "kind": "widget-defs",
+  "defs": [
+   {
+    "id": "ex.lamps",
+    "fallback": "list",
+    "art": "art/lamps.mudart",
+    "props": [
+     {
+      "name": "rows"
+     },
+     {
+      "name": "label"
+     }
+    ],
+    "parts": [
+     {
+      "attrs": {
+       "text": {
+        "prop": "label",
+        "filters": [
+         "upper",
+         "default:-"
+        ]
+       }
+      },
+      "ref": "caption"
+     }
+    ],
+    "repeats": [
+     {
+      "ref": "lamp",
+      "rows": {
+       "prop": "rows"
+      },
+      "stepX": 12.5,
+      "stepY": 24,
+      "parts": [
+       {
+        "attrs": {
+         "fill": {
+          "row": "state",
+          "filters": [
+           "map:ok=@color.ok,*=@color.warn"
+          ]
+         }
+        }
+       },
+       {
+        "attrs": {
+         "text": {
+          "row": "name"
+         },
+         "opacity": "{@row:name|bogus}"
+        },
+        "ref": "lamp-name"
+       }
+      ],
+      "on": [
+       {
+        "event": "click",
+        "emit": "select"
+       }
+      ]
+     }
+    ],
+    "hits": [
+     {
+      "ref": "frame",
+      "key": "f",
+      "hoverFill": {
+       "token": "color.accent"
+      },
+      "downScale": "0.97",
+      "on": [
+       {
+        "event": "click",
+        "emit": "click"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

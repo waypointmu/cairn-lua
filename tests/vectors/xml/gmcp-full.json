@@ -1,0 +1,97 @@
+{
+ "kind": "gmcp",
+ "xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<gmcp xmlns=\"http://waypointmu.net/gmcp-plus/1\" format=\"1\">\n  <subscribe pkg=\"Char.Vitals\"/>\n  <widgets file=\"widgets/catalogue.xml\"/>\n  <widget-defs file=\"widgets/defs.xml\"/>\n  <routes><route kind=\"ship\" view=\"frame\" region=\"chrome\"/><route kind=\"console\" id=\"ops\" view=\"console\" priority=\"2\"/></routes>\n  <views>\n    <view name=\"console\" reads=\"Char.Vitals Room.Contacts\">\n      <layout file=\"layouts/console-gui.layout.xml\" requires=\"graphical layout widgets\"/>\n      <layout file=\"layouts/console-panels.xml\" kind=\"widgets\" requires=\"widgets\"/>\n      <layout file=\"layouts/console-alt.xml\" audience=\"client\" for=\"ExampleClient\"/>\n      <layout file=\"layouts/console-floor.xml\" requires=\"\"/>\n    </view>\n    <view name=\"frame\"><layout id=\"frame\" version=\"1.0.0\"><screen id=\"f\"><slot region=\"main\"/></screen></layout></view>\n  </views>\n  <panels><panel id=\"vitals\" title=\"Vitals\" bind=\"Char.Vitals\"/></panels>\n</gmcp>\n",
+ "name": "gmcp-full",
+ "expect": {
+  "format": 1,
+  "kind": "gmcp",
+  "widgets": "widgets/catalogue.json",
+  "widgetDefs": "widgets/defs.json",
+  "subscribe": [
+   "Char.Vitals"
+  ],
+  "views": [
+   {
+    "name": "console",
+    "layouts": [
+     {
+      "requires": [
+       "graphical",
+       "layout",
+       "widgets"
+      ],
+      "file": "layouts/console-gui.layout.json"
+     },
+     {
+      "requires": [
+       "widgets"
+      ],
+      "file": "layouts/console-panels.json",
+      "kind": "widgets"
+     },
+     {
+      "requires": [],
+      "file": "layouts/console-alt.json",
+      "audience": "client",
+      "for": "ExampleClient"
+     },
+     {
+      "requires": [],
+      "file": "layouts/console-floor.json"
+     }
+    ],
+    "reads": [
+     "Char.Vitals",
+     "Room.Contacts"
+    ]
+   },
+   {
+    "name": "frame",
+    "layouts": [
+     {
+      "requires": [],
+      "layout": {
+       "format": 1,
+       "kind": "layout",
+       "id": "frame",
+       "version": "1.0.0",
+       "screens": [
+        {
+         "id": "f",
+         "root": [
+          {
+           "w": "slot",
+           "props": {
+            "region": "main"
+           }
+          }
+         ]
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ],
+  "panels": [
+   {
+    "id": "vitals",
+    "title": "Vitals",
+    "bind": "Char.Vitals"
+   }
+  ],
+  "routes": [
+   {
+    "kind": "ship",
+    "view": "frame",
+    "region": "chrome"
+   },
+   {
+    "kind": "console",
+    "view": "console",
+    "id": "ops",
+    "priority": 2
+   }
+  ]
+ }
+}

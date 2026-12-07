@@ -1,0 +1,44 @@
+{
+ "xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<layout format=\"1\" id=\"as\" version=\"1.0.0\">\n  <art src=\"art/frame.mudart\"/>\n  <screen id=\"s\">\n    <art-state name=\"damaged\" when=\"{@Char.Status:condition}\" when-in=\"hurt critical\"/>\n    <play animation=\"beacon\" when=\"{@Char.Status:calling}\"/>\n  </screen>\n</layout>\n",
+ "name": "e26-art-state-play",
+ "expect": {
+  "format": 1,
+  "kind": "layout",
+  "id": "as",
+  "version": "1.0.0",
+  "sourceFnv": "adf14854",
+  "art": "art/frame.mudart",
+  "artStates": [
+   {
+    "name": "damaged",
+    "when": {
+     "bind": {
+      "pkg": "Char.Status",
+      "path": "condition"
+     }
+    },
+    "whenIn": [
+     "hurt",
+     "critical"
+    ]
+   }
+  ],
+  "plays": [
+   {
+    "animation": "beacon",
+    "when": {
+     "bind": {
+      "pkg": "Char.Status",
+      "path": "calling"
+     }
+    }
+   }
+  ],
+  "screens": [
+   {
+    "id": "s",
+    "root": []
+   }
+  ]
+ }
+}

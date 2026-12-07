@@ -1,0 +1,201 @@
+{
+ "name": "widgetdef-steps",
+ "layout": {
+  "format": 1,
+  "kind": "layout",
+  "id": "steps",
+  "version": "1.0.0",
+  "sourceFnv": "398bea24",
+  "screens": [
+   {
+    "id": "s",
+    "root": [
+     {
+      "w": "ex.lamps",
+      "id": "l",
+      "props": {
+       "rows": {
+        "bind": {
+         "pkg": "Room.Lamps",
+         "path": "rows"
+        }
+       }
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "host": {
+  "art": true
+ },
+ "defs": [
+  {
+   "id": "ex.lamps",
+   "fallback": "list",
+   "art": "art/lamps.mudart",
+   "props": [
+    {
+     "name": "rows"
+    }
+   ],
+   "repeats": [
+    {
+     "ref": "lamp",
+     "rows": {
+      "prop": "rows"
+     },
+     "stepY": 24,
+     "parts": [
+      {
+       "attrs": {
+        "fill": {
+         "row": "state",
+         "filters": [
+          "map:ok=#0f0,*=#f80"
+         ]
+        }
+       }
+      },
+      {
+       "ref": "lamp-name",
+       "attrs": {
+        "text": {
+         "row": "name",
+         "filters": [
+          "upper"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   ],
+   "hits": [
+    {
+     "ref": "frame",
+     "hoverFill": "#fff",
+     "downScale": "0.97"
+    }
+   ]
+  }
+ ],
+ "data": {
+  "Room.Lamps": {
+   "rows": [
+    {
+     "name": "a",
+     "state": "ok"
+    },
+    {
+     "name": "b",
+     "state": "bad"
+    }
+   ]
+  }
+ },
+ "steps": [],
+ "expect": [
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "id": "steps:l",
+        "on": [
+         "change",
+         "hide",
+         "hit",
+         "show"
+        ],
+        "props": {
+         "alt": "ex.lamps",
+         "src": "art/lamps.mudart"
+        },
+        "widget": "art"
+       }
+      ],
+      "id": "steps",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:main",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window"
+  },
+  {
+   "id": "steps:l",
+   "op": "art.hit",
+   "opts": {
+    "downScale": "0.97",
+    "hoverFill": "#fff"
+   },
+   "ref": "frame"
+  },
+  {
+   "id": "steps:l",
+   "op": "art.repeat",
+   "ref": "lamp",
+   "rows": [
+    {
+     "clickable": false,
+     "key": "a",
+     "parts": [
+      {
+       "attrs": {
+        "text": "A"
+       },
+       "ref": "lamp-name"
+      }
+     ],
+     "self": {
+      "fill": "#0f0",
+      "y": 0
+     },
+     "value": {
+      "name": "a",
+      "state": "ok"
+     }
+    },
+    {
+     "clickable": false,
+     "key": "b",
+     "parts": [
+      {
+       "attrs": {
+        "text": "B"
+       },
+       "ref": "lamp-name"
+      }
+     ],
+     "self": {
+      "fill": "#f80",
+      "y": 24
+     },
+     "value": {
+      "name": "b",
+      "state": "bad"
+     }
+    }
+   ]
+  }
+ ]
+}

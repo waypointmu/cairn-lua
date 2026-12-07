@@ -5,8 +5,8 @@
   "kind": "layout",
   "id": "hits",
   "version": "1.0.0",
-  "sourceFnv": "c993d067",
-  "art": "art/frame.svg",
+  "sourceFnv": "6dbcc9e0",
+  "art": "art/frame.mudart",
   "parts": [
    {
     "ref": "plain",
@@ -119,7 +119,7 @@
       ],
       "props": {
        "alt": "hits",
-       "src": "art/frame.svg"
+       "src": "art/frame.mudart"
       },
       "widget": "art"
      }

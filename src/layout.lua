@@ -27,6 +27,7 @@ local reader = require("cairn.mudart")
 local ease = require("cairn.ease")
 local client = require("cairn.client")
 local anim = require("cairn.anim")
+local casing = require("cairn.text")
 local fit = require("cairn.fit")
 
 local M = {}
@@ -37,6 +38,8 @@ M.parseXML = lx.parseXML
 M.parseXMLChunked = lx.parseXMLChunked
 M.fromDOM = lx.fromDOM
 M.parseWidgetDefsXML = lx.parseWidgetDefsXML
+M.parseCatalogueXML = lx.parseCatalogueXML
+M.parseGmcpXML = lx.parseGmcpXML
 M.fnv1a = lx.fnv1a
 M.parseValue = lx.parseValue
 M.parseDefValue = lx.parseDefValue
@@ -160,6 +163,23 @@ end
 
 local function truthy(v)
   return v == true or (type(v) == "number" and v ~= 0) or (type(v) == "string" and v ~= "" and v ~= "false" and v ~= "0")
+end
+
+-- A condition of <animate>, <art-state> and <play> (3.2.17): true, or a number other than zero. With
+-- `whenIn`, the value's text is one of the words, ignoring case. Filtered values are text, so "true" and a
+-- non-zero number written as text hold too.
+local function holds(value, whenIn)
+  if whenIn and #whenIn > 0 then
+    if value == nil then return false end
+    local text = casing.lower(tpl.valueText(value))
+    for _, w in ipairs(whenIn) do
+      if casing.lower(w) == text then return true end
+    end
+    return false
+  end
+  if value == true or value == "true" then return true end
+  local n = tonumber(value)
+  return n ~= nil and n ~= 0
 end
 
 local NUMERIC = "^-?%d+$"
@@ -1633,9 +1653,8 @@ M.Layout = Layout
 local DefInstance = core.class(nil)
 
 function Layout:_init(spec, opts)
-  if type(spec) ~= "table" or spec.kind ~= "layout" or type(spec.screens) ~= "table"
-    or (#spec.screens == 0 and not abi.strictProps) then
-    error(errors.CairnError("BAD_LAYOUT", "cairn.layout.load needs a compiled layout with at least one screen"), 0)
+  if type(spec) ~= "table" or spec.kind ~= "layout" or type(spec.screens) ~= "table" then
+    error(errors.CairnError("BAD_LAYOUT", "cairn.layout.load needs a compiled layout"), 0)
   end
   self._spec = spec
   self._opts = opts or {}
@@ -1774,12 +1793,14 @@ function Layout:resolve(v, ctx)
   end
   if v.token ~= nil then return self._palette and self._palette:token(v.token) or nil end
   if v.event ~= nil then return lookup(ctx.event, v.event) end
-  if v.prop ~= nil then return lookup(ctx.prop, v.prop) end
-  if v.row ~= nil then
-    if v.row == "$key" then return ctx.key end
-    return lookup(ctx.row, v.row)
+  local raw = nil
+  if v.prop ~= nil then
+    raw = lookup(ctx.prop, v.prop)
+  elseif v.row ~= nil then
+    if v.row == "$key" then raw = ctx.key else raw = lookup(ctx.row, v.row) end
   end
-  return nil
+  if v.filters and (v.prop ~= nil or v.row ~= nil) then return tpl.filtered(raw, v.filters) end
+  return raw
 end
 
 function Layout:_resolveArgs(args, event)
@@ -1809,7 +1830,7 @@ end
 
 function Layout:_build(n, path, parentDir, onArt)
   local id = self:_nid(n, path)
-  if abi.strictProps and self._ids[id] then
+  if self._ids[id] then
     report.note("DUPLICATE_ID", id)
     id = id .. "~" .. path
   end
@@ -1997,7 +2018,13 @@ end
 -- that still cannot be made is a label.
 function Layout:_make(n, w, props, kids, binds)
   local mk = makers()
-  if not abi.strictProps then return mk[w](props, kids) end
+  if not abi.strictProps then
+    local ok, el = pcall(mk[w], props, kids)
+    if ok then return el end
+    report.note("NODE_FAILED", tostring(n.w))
+    abi.log("error", "cairn.layout: " .. tostring(n.w) .. ": " .. tostring(type(el) == "table" and el.message or el))
+    return widgets.Label({ id = props.id, layout = props.layout, text = tostring(n.w) })
+  end
   if (w == "gauge" or w == "bar") and props.orientation ~= nil and props.orientation ~= "horizontal" and props.orientation ~= "vertical" then
     report.note("VALUE_DROPPED", n.w .. ".orientation")
     props.orientation = nil
@@ -2045,7 +2072,14 @@ function Layout:_bindTemplate(el, prop, v)
     el:bind(prop, data.computed(native.expr, native.vars))
     return
   end
-  report.reportDegraded("feature", "template", "not_implemented")
+  -- `map` is not part of any host's expression language: computing it here is not a degradation.
+  local mapped = false
+  for _, p in ipairs(v.tpl or { v }) do
+    for _, f in ipairs(type(p) == "table" and p.filters or {}) do
+      if sub(f, 1, 4) == "map:" then mapped = true end
+    end
+  end
+  if not mapped then report.reportDegraded("feature", "template", "not_implemented") end
   local name = "_t" .. #self._tplList
   self._tplList[#self._tplList + 1] = { name = name, value = v }
   el:bind(prop, "data:" .. fnPath(self.id, name))
@@ -2138,7 +2172,8 @@ function Layout:_buildDefInstance(def, n, props, doc)
   self._instances[#self._instances + 1] = inst
   for _, h in ipairs(def.hits or {}) do
     local hv = h.hoverFill
-    el:hit(h.ref, { hoverFill = (not isBound(hv)) and hv or nil, name = h.name, value = h.value }, function(e)
+    if isBound(hv) then hv = self:resolve(hv) end
+    el:hit(h.ref, { hoverFill = hv, downScale = h.downScale, key = h.key, name = h.name, value = h.value }, function(e)
       local v = e.value or {}
       local ev = { key = core.nullish(v.key, core.nullish(h.value, h.ref)), id = h.ref, value = v.value, x = v.x, y = v.y }
       for _, a in ipairs(h.on or {}) do
@@ -2182,6 +2217,12 @@ function Layout:_runActions(list, ev, use)
   for _, a in ipairs(list) do
     if a.emit ~= nil then
       if use then self:_emitOn(use, a.emit, ev) end
+    elseif a.sound ~= nil then
+      if self._opts.sound then
+        self._opts.sound(a.sound)
+      else
+        report.reportDegraded("feature", "sound", "not_implemented")
+      end
     elseif a.show ~= nil then
       self:show(tostring(self:resolve(a.show, { event = ev })))
     elseif a.set ~= nil then
@@ -2275,6 +2316,7 @@ function Layout:_refresh()
   -- 2b. templates the host cannot evaluate natively (A11 degrade path)
   for _, t in ipairs(self._tplList) do
     local text = tpl.render(t.value, function(pkg, path) return lookup(self:_doc(pkg), path) end)
+    if sub(text, 1, 7) == "@color." and self._palette then text = self._palette:token(sub(text, 2)) or text end
     if self._fnLast[t.name] ~= text then
       self._fnLast[t.name] = text
       data.data.set(fnPath(self.id, t.name), text)
@@ -2290,8 +2332,9 @@ function Layout:_refresh()
   end
   -- 3. package-drawn widgets
   for _, inst in ipairs(self._instances) do inst:update() end
-  -- 4. effects
+  -- 4. effects, and the drawing's states and animations
   self:_runAnimations()
+  self:_runArt()
   -- 5. slots keep their content current
   for _, view in ipairs(self._childOrder) do self._children[view]:refresh() end
 end
@@ -2319,20 +2362,8 @@ for _, name in ipairs(anim.EFFECTS) do KNOWN_EFFECTS[name] = true end
 function Layout:_runAnimations()
   local a = self._artEl
   for _, an in ipairs(self._animList) do
-    local on
-    if an.whenIn and #an.whenIn > 0 then
-      -- when-in: plays while the bound value, as text and ignoring case, is one of the listed strings
-      local raw = self:resolve(an.when)
-      on = false
-      if raw ~= nil then
-        local text = string.lower(tpl.valueText(raw))
-        for _, w in ipairs(an.whenIn) do
-          if string.lower(w) == text then on = true break end
-        end
-      end
-    else
-      on = truthy(self:resolve(an.when))
-    end
+    local on = holds(self:resolve(an.when), an.whenIn)
+    if an.when == nil then on = an.on == nil end -- one with a trigger and no condition is a one-shot
     -- An element not yet on screen is not there for the host to animate: `mount` runs this again.
     local waits = an.target ~= "" and abi.anim.available and not self._byId[an.target]._tree
     if on and an.stop == nil and not waits then
@@ -2395,17 +2426,85 @@ function Layout:watch(g)
   end
 end
 
+-- <art-state> and <play> (A13): the drawing's own state is set, and its animation runs, while the condition holds.
+function Layout:_runArt()
+  local spec, a = self._spec, self._artEl
+  if not (spec.artStates or spec.plays) then return end
+  if not a or not a.compiled then
+    report.reportDegraded("feature", "art states", "not_implemented")
+    return
+  end
+  self._artOn = self._artOn or {}
+  for _, st in ipairs(spec.artStates or {}) do
+    local on = holds(self:resolve(st.when), st.whenIn)
+    if on ~= (self._artOn["s" .. st.name] or false) then
+      self._artOn["s" .. st.name] = on
+      a:setState(st.name, on)
+    end
+  end
+  for _, p in ipairs(spec.plays or {}) do
+    local on = holds(self:resolve(p.when), p.whenIn)
+    if on ~= (self._artOn["p" .. p.animation] or false) then
+      self._artOn["p" .. p.animation] = on
+      if on then a:play(p.animation) else a:stop(p.animation) end
+    end
+  end
+end
+
+-- Transitions on `show` run when the layout is mounted. Other triggers and <state> are not run: the node keeps
+-- the look it has, and each is reported once (3.2.17, a client that does not claim `animation`).
+local TWEEN_SLOT = { rotation = "rotate", w = "width", h = "height" }
+function Layout:_runTransitions()
+  local spec, a = self._spec, self._artEl
+  if spec.states then report.reportDegraded("feature", "state", "not_implemented") end
+  for _, t in ipairs(spec.transitions or {}) do
+    local shows = false
+    for trigger in string.gmatch(t.on or "show", "[^|]+") do shows = shows or trigger == "show" end
+    local el = self._byId[self.id .. ":" .. t.ref]
+    local ok = shows and (el or (a and a.compiled))
+    if ok then
+      local to, from = {}, {}
+      for k, v in pairs(t.to or {}) do to[el and k or (TWEEN_SLOT[k] or k)] = v end
+      for k, v in pairs(t.from or {}) do
+        local slot = el and k or (TWEEN_SLOT[k] or k)
+        from[slot] = v
+        -- with no `to`, it ends where the drawing has it
+        if to[slot] == nil and not el then to[slot] = a:_resting(t.ref, slot) end
+      end
+      local opts = { ms = t.ms or 200, ease = t.ease or "outCubic", delay = t.delay or 0, loop = t.loop or 0, yoyo = t.yoyo }
+      ok = pcall(function()
+        if next(from) ~= nil then
+          if el then el:set(from) else a:part(t.ref, from) end
+        end
+        if next(to) == nil then return end
+        if el then el:animate(to, opts) else a:target(t.ref):animate(to, opts) end
+      end)
+    end
+    if not ok then report.reportDegraded("feature", "transition " .. tostring(t.on or "show"), "not_implemented") end
+  end
+end
+
 -- --- views and slots (A6) ---
 
---- Draws another view in this layout's slot (the slot whose region is `main`) and calls `onShow`. The view
---- is a layout of `opts.views`; it is loaded once and kept. `Nav:views` is republished with the view marked
---- active, in the order of `opts.viewOrder` (a list of names; a Lua table has no order, so the default is alphabetical).
+--- Shows another view (3.2.6): in the region of this layout's slot when it has one (`main` if one of its
+--- slots is for `main`, else its first slot's region); else, for a layout drawn in a slot, in that slot's
+--- region; else `onShow` alone is told, and the host of the layout replaces what it shows. The view is a layout
+--- of `opts.views`; it is loaded once and kept. `Nav:views` is republished with the view marked active, in the
+--- order of `opts.viewOrder` (a list of names; a Lua table has no order, so the default is alphabetical).
 --- @param view string The view's name.
 --- @return Layout This layout.
 function Layout:show(view)
+  if #self._slots == 0 and self._parent then
+    self._parent:show(view)
+    return self
+  end
   local entry = self._opts.views and self._opts.views[view]
   self._shown = view
-  if entry then
+  if entry and #self._slots > 0 then
+    local region = self._slots[1].region
+    for _, s in ipairs(self._slots) do
+      if s.region == "main" then region = "main" end
+    end
     local child = self._children[view]
     if not child then
       local spec, fns = entry, nil
@@ -2417,22 +2516,31 @@ function Layout:show(view)
       o.fns = fns or self._opts.fns
       o._inSlot = true
       child = Layout.new(spec, o)
+      child._parent = self
       self._children[view] = child
       self._childOrder[#self._childOrder + 1] = view
     end
     for _, s in ipairs(self._slots) do
-      if s.region == "main" then s:fill(child) end
+      if s.region == region then s:fill(child) end
     end
     child:refresh()
+    child:_runTransitions()
   end
   if self._opts.views then
+    -- A view's title is the title of its screen, or its name.
+    local function title(name)
+      local entry = self._opts.views[name]
+      local spec = entry and (entry.layout or entry)
+      local screen = spec and spec.screens and spec.screens[1]
+      return screen and screen.title or (casing.upper(sub(name, 1, 1)) .. sub(name, 2))
+    end
     local list = {}
     for _, name in ipairs(self._opts.viewOrder or sortedKeys(self._opts.views)) do
-      list[#list + 1] = { name = name, title = string.upper(sub(name, 1, 1)) .. sub(name, 2), active = name == view }
+      list[#list + 1] = { name = name, title = title(name), active = name == view }
     end
     local nav = { views = list }
     if self._opts.views[view] ~= nil then
-      nav.active = { name = view, title = string.upper(sub(view, 1, 1)) .. sub(view, 2) }
+      nav.active = { name = view, title = title(view) }
     end
     publish("Nav", nav)
   end
@@ -2456,23 +2564,21 @@ Layout._getters.palettes = function(self) return self._palette end
 --- Adds the layout's root to a container (a window or a slot).
 --- @param target Container The container.
 --- @return Layout This layout.
---- @raise `TEXTPORT_REQUIRED` for a layout whose screen says `textport="none"` that is not in a slot. On
---- WaypointMU, which always draws the player's text pane, it is mounted and `TEXTPORT_NONE` is reported.
+--- A layout whose screen says `textport="none"` that is not in a slot is mounted all the same and
+--- `TEXTPORT_NONE` is reported: a screen is never refused, and the client supplies the player's text pane.
 function Layout:mount(target)
   local screen = self._spec.screens[1]
   if screen and screen.textport == "none" and not self._opts._inSlot and not core.isa(target, Slot) then
-    -- WaypointMU draws the player's text pane itself, whatever a window holds: the hint is dropped, not the window.
-    if abi.strictProps then
-      report.note("TEXTPORT_NONE", self.id)
-    else
-      error(errors.CairnError("TEXTPORT_REQUIRED", "layout " .. self.id .. ' has textport="none" and must be drawn in a slot'), 0)
-    end
+    report.note("TEXTPORT_NONE", self.id)
   end
   target:add(self.root)
   self._mounted = true
   core.flush()
   core.defer(function()
-    if not self._dead then self:_runAnimations() end
+    if not self._dead then
+      self:_runAnimations()
+      self:_runTransitions()
+    end
   end)
   return self
 end
@@ -2565,6 +2671,13 @@ function DefInstance:update()
         end
       end
       if #parts > 0 then row.parts = parts end
+      -- step-x and step-y: the offset between copies, in art units (3.2.21).
+      if rep.stepX or rep.stepY then
+        local at = row.self or {}
+        if rep.stepX then at.x = (tonumber(at.x) or 0) + (i - 1) * rep.stepX end
+        if rep.stepY then at.y = (tonumber(at.y) or 0) + (i - 1) * rep.stepY end
+        row.self = at
+      end
       out[i] = row
     end
     local k = "rep|" .. rep.ref
@@ -2612,13 +2725,11 @@ function M.load(compiled, opts)
   return Layout.new(compiled, opts or {})
 end
 
---- Loads a layout from whichever form the package has, choosing the cheapest correct one:
+--- Loads a layout from whichever form the package has:
 ---
---- 1. the host's own parser (`abi.layout.parse`, a proposed ABI entry) if there is XML and the host has one;
---- 2. the compiled form, if both are given and the compiled form's `sourceFnv` equals the FNV-1a of the XML
----    (the compiled form is current), or if only the compiled form is given;
---- 3. otherwise the XML is parsed in script (`parseXML`). A compiled form whose hash differs is ignored: the XML
----    was edited by hand since it was compiled.
+--- 1. the compiled form, when there is one: the XML beside it is ignored (GMCP+ 3.3.3);
+--- 2. else the XML, read by the host's own parser (`abi.layout.parse`) if it has one;
+--- 3. else the XML parsed in script (`parseXML`).
 ---
 --- `Layout.source` says which path was taken.
 --- @param src table `{ xml, compiled }`; `compiled` may be the table or its JSON text.
@@ -2634,12 +2745,12 @@ function M.loadSource(src, opts)
   end
   local spec, how
   local native = abi.layout and abi.layout.parse
-  if xml ~= nil and native then
+  if compiled ~= nil then
+    spec, how = compiled, "compiled"
+  elseif native then
     local r = native(xml)
     if type(r) == "string" then r = json.decode(r) end
     spec, how = r, "native"
-  elseif compiled ~= nil and (xml == nil or compiled.sourceFnv == lx.fnv1a(xml)) then
-    spec, how = compiled, "compiled"
   else
     spec, how = lx.parseXML(xml), "parsed"
   end

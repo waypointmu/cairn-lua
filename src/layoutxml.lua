@@ -104,11 +104,17 @@ end
 -- --- amendment A11: filters and text templates (the reference is authoring/template.go) ---
 
 --- True when a filter is in the closed list of version 1: `upper`, `lower`, `%d`, `%.Nf` (N 0 to 6),
---- `si:UNIT`, `default:TEXT`.
+--- `si:UNIT`, `default:TEXT`, `map:KEY=VALUE,...,*=VALUE`.
 --- @param f string The filter text.
 --- @return boolean Whether it is a known filter.
 function M.validFilter(f)
   if f == "upper" or f == "lower" or f == "%d" then return true end
+  if sub(f, 1, 4) == "map:" then
+    for pair in string.gmatch(sub(f, 5) .. ",", "([^,]*),") do
+      if not find(pair, "^[^=|{}]*=[^=|{}]*$") then return false end
+    end
+    return true
+  end
   if find(f, "^%%%.[0-6]f$") then return true end
   if find(f, "^si:[A-Za-z/]+$") and #f <= 11 then return true end
   return sub(f, 1, 8) == "default:"
@@ -230,10 +236,29 @@ function M.parseDefValue(s)
   local n = #t
   if n > 7 and byte(t, 1) == 123 and byte(t, n) == 125 then
     local inner = sub(t, 2, n - 1)
-    if sub(inner, 1, 6) == "@prop:" and #inner > 6 and not find(inner, "}", 1, true) then return { prop = sub(inner, 7) } end
-    if sub(inner, 1, 5) == "@row:" and #inner > 5 and not find(inner, "}", 1, true) then return { row = sub(inner, 6) } end
+    local kind = (sub(inner, 1, 6) == "@prop:" and "prop") or (sub(inner, 1, 5) == "@row:" and "row")
+    if kind and not find(inner, "}", 1, true) and not find(inner, "{", 1, true) then
+      local parts = {}
+      for p in string.gmatch(sub(inner, #kind + 3) .. "|", "([^|]*)|") do parts[#parts + 1] = p end
+      local out, filters = { [kind] = parts[1] }, {}
+      for i = 2, #parts do
+        if not validFilter(parts[i]) then return s end -- an unknown filter: literal text
+        filters[#filters + 1] = parts[i]
+      end
+      if #filters > 0 then out.filters = filters end
+      if parts[1] ~= "" then return out end
+    end
   end
-  return M.parseValue(s)
+  local v = M.parseValue(s)
+  -- `row` and `prop` are not data packages: inside a longer text they stay literal.
+  if type(v) == "table" then
+    local function own(x) return type(x) == "table" and x.bind and (x.bind.pkg == "row" or x.bind.pkg == "prop") end
+    if own(v) then return s end
+    for _, x in ipairs(v.tpl or {}) do
+      if own(x) then return s end
+    end
+  end
+  return v
 end
 
 local parseValue = M.parseValue
@@ -243,9 +268,22 @@ local function isArray(t)
   return #t > 0 and next(t, #t) == nil
 end
 
+-- A value of an action. `{@row:}` is not defined there (the row arrives as `$event.value`): it stays text.
+local function actionValue(s)
+  local p = parseValue(s)
+  if type(p) == "table" then
+    local function row(x) return type(x) == "table" and x.bind and x.bind.pkg == "row" end
+    if row(p) then return s end
+    for _, x in ipairs(p.tpl or {}) do
+      if row(x) then return s end
+    end
+  end
+  return p
+end
+
 local function walkArgs(v)
   if type(v) == "string" then
-    local p = parseValue(v)
+    local p = actionValue(v)
     if type(p) == "string" then return v end
     return p
   end
@@ -265,7 +303,7 @@ end
 local function compileArgs(raw)
   local t = trim(raw)
   if t == "" then return nil end
-  local whole = parseValue(t)
+  local whole = actionValue(t)
   -- only a lone {fn:x} or plain {@p:x} makes the whole argument object computed (a filtered one is not JSON either)
   if type(whole) ~= "string" and (whole.fn ~= nil or (whole.bind and not whole.filters)) then return whole end
   local ok, j = pcall(json.decode, t)
@@ -299,15 +337,15 @@ local function action(e)
   local set = attr(e, "set")
   if set ~= "" then a.set = set end
   local to = attr(e, "to")
-  if to ~= "" then a.to = parseValue(to) end
+  if to ~= "" then a.to = actionValue(to) end
   local show = attr(e, "show")
-  if show ~= "" then a.show = parseValue(show) end
+  if show ~= "" then a.show = actionValue(show) end
   local emit = attr(e, "emit")
   if emit ~= "" then a.emit = emit end
+  local sound = attr(e, "sound")
+  if sound ~= "" then a.sound = sound end
   return a
 end
-
-local SKIP = { on = true, transition = true, state = true, animate = true, tokens = true, token = true, panels = true, panel = true, ["svg-part"] = true, art = true, column = true }
 
 local function sortedKeys(t)
   local ks = {}
@@ -316,8 +354,145 @@ local function sortedKeys(t)
   return ks
 end
 
-local function node(e)
-  if SKIP[e.name] then return nil end
+local function words(s)
+  local out = {}
+  for w in string.gmatch(s, "%S+") do out[#out + 1] = w end
+  return out
+end
+
+local function has(e, name)
+  for _, a in ipairs(e.attrs) do
+    if a[1] == name then return true end
+  end
+  return false
+end
+
+local function plainNumber(s)
+  if find(s, "^-?%d+$") or find(s, "^-?%d*%.%d+$") then return tonumber(s) end
+  return s
+end
+
+-- "opacity:0,y:14" as an object, property to value.
+local function propList(s)
+  local out, n = {}, 0
+  for item in string.gmatch(s .. ",", "([^,]*),") do
+    local k, v = string.match(item, "^%s*([^:%s]+)%s*:%s*(.-)%s*$")
+    if k then
+      out[k] = plainNumber(v)
+      n = n + 1
+    end
+  end
+  if n > 0 then return out end
+  return nil
+end
+
+local function condition(a, into)
+  local when = val(attr(a, "when"))
+  if when ~= nil then into.when = when end
+  local whenIn = words(attr(a, "when-in"))
+  if #whenIn > 0 then into.whenIn = whenIn end
+  return into
+end
+
+local function hit(e)
+  local h = { ref = attr(e, "ref") }
+  local value = attr(e, "value")
+  if value ~= "" then h.value = value end
+  local key = attr(e, "key")
+  if key ~= "" then h.key = key end
+  local hover = val(attr(e, "hover-fill"))
+  if hover ~= nil then h.hoverFill = hover end
+  local down = attr(e, "down-scale")
+  if down ~= "" then h.downScale = down end
+  local name = attr(e, "accessible-name")
+  if name ~= "" then h.name = name end
+  local on = {}
+  for _, ch in ipairs(e.children) do
+    if ch.name == "on" then on[#on + 1] = action(ch) end
+  end
+  if #on > 0 then h.on = on end
+  return h
+end
+
+local STATE_OWN = { ref = true, on = true, ms = true, ease = true, delay = true }
+
+-- The elements a layout collects wherever the XML puts them (GMCP+ 3.2.22), by element name:
+-- { list member, converter }.
+local COLLECT = {
+  hit = { "hits", hit },
+  ["svg-part"] = { "parts", function(n)
+    local p = { ref = attr(n, "ref") }
+    local fill = val(attr(n, "fill"))
+    if fill ~= nil then p.fill = fill end
+    local stroke = val(attr(n, "stroke"))
+    if stroke ~= nil then p.stroke = stroke end
+    return p
+  end },
+  animate = { "animate", function(a)
+    local an = condition(a, { ref = attr(a, "ref"), effect = attr(a, "effect") })
+    local period = intAttr(a, "period")
+    if period ~= 0 then an.period = period end
+    local on = attr(a, "on")
+    if on ~= "" then an.on = on end
+    local dur = intAttr(a, "for")
+    if dur ~= 0 then an["for"] = dur end
+    return an
+  end },
+  transition = { "transitions", function(e)
+    local t = { ref = attr(e, "ref") }
+    for _, k in ipairs({ "id", "after", "on", "ease" }) do
+      if attr(e, k) ~= "" then t[k] = attr(e, k) end
+    end
+    t.to = propList(attr(e, "to"))
+    t.from = propList(attr(e, "from"))
+    for _, k in ipairs({ "ms", "delay", "loop" }) do
+      if has(e, k) then t[k] = intAttr(e, k) end
+    end
+    if has(e, "yoyo") then t.yoyo = attr(e, "yoyo") == "true" or attr(e, "yoyo") == "1" end
+    if attr(e, "on-finish") ~= "" then t.onFinish = attr(e, "on-finish") end
+    return t
+  end },
+  state = { "states", function(e)
+    local t = { ref = attr(e, "ref"), on = attr(e, "on"), set = {} }
+    for _, a in ipairs(e.attrs) do
+      if not STATE_OWN[a[1]] and a[1] ~= "xmlns" then t.set[a[1]] = plainNumber(a[2]) end
+    end
+    if attr(e, "ease") ~= "" then t.ease = attr(e, "ease") end
+    for _, k in ipairs({ "ms", "delay" }) do
+      if has(e, k) then t[k] = intAttr(e, k) end
+    end
+    return t
+  end },
+  ["art-state"] = { "artStates", function(e) return condition(e, { name = attr(e, "name") }) end },
+  play = { "plays", function(e) return condition(e, { animation = attr(e, "animation") }) end },
+}
+local COLLECTED = { "parts", "hits", "animate", "transitions", "states", "artStates", "plays" }
+
+local SKIP = { on = true, tokens = true, token = true, panels = true, panel = true, art = true, column = true }
+
+local function collect(e, lists)
+  local c = COLLECT[e.name]
+  if not c then return false end
+  local l = lists[c[1]]
+  if l then l[#l + 1] = c[2](e) end
+  return true
+end
+
+local function newLists()
+  local lists = {}
+  for _, k in ipairs(COLLECTED) do lists[k] = {} end
+  return lists
+end
+
+local function node(e, lists)
+  if collect(e, lists) then return nil end
+  if SKIP[e.name] then
+    -- An <art> inside a node still carries its parts and animations.
+    if e.name == "art" then
+      for _, ch in ipairs(e.children) do collect(ch, lists) end
+    end
+    return nil
+  end
   local c = { w = e.name }
   local id = attr(e, "id")
   if id ~= "" then c.id = id end
@@ -326,7 +501,7 @@ local function node(e)
   local raw = {}
   local nraw = 0
   for _, a in ipairs(e.attrs) do
-    if a[1] ~= "id" and a[1] ~= "anchor" then
+    if a[1] ~= "id" and a[1] ~= "anchor" and a[1] ~= "xmlns" then
       if raw[a[1]] == nil then nraw = nraw + 1 end
       raw[a[1]] = a[2]
     end
@@ -343,7 +518,7 @@ local function node(e)
     elseif ch.name == "on" then
       on[#on + 1] = action(ch)
     else
-      local k = node(ch)
+      local k = node(ch, lists)
       if k then kids[#kids + 1] = k end
     end
   end
@@ -351,28 +526,6 @@ local function node(e)
   if #on > 0 then c.on = on end
   if #kids > 0 then c.children = kids end
   return c
-end
-
-local function hit(e, forDefs)
-  local h = { ref = attr(e, "ref") }
-  local value = attr(e, "value")
-  if value ~= "" then h.value = value end
-  local key = attr(e, "key")
-  if key ~= "" then h.key = key end
-  if not forDefs then
-    local hover = val(attr(e, "hover-fill"))
-    if hover ~= nil then h.hoverFill = hover end
-    local down = attr(e, "down-scale")
-    if down ~= "" then h.downScale = down end
-  end
-  local name = attr(e, "accessible-name")
-  if name ~= "" then h.name = name end
-  local on = {}
-  for _, ch in ipairs(e.children) do
-    if ch.name == "on" then on[#on + 1] = action(ch) end
-  end
-  if #on > 0 then h.on = on end
-  return h
 end
 
 local function compileLayoutXML(root, source, fnv)
@@ -384,21 +537,11 @@ local function compileLayoutXML(root, source, fnv)
   local art = ""
   local tokens = nil
   local palettes = nil
-  local parts, hits, animates, screens = {}, {}, {}, {}
-  local function anim(a)
-    local an = { ref = attr(a, "ref"), effect = attr(a, "effect") }
-    local when = val(attr(a, "when"))
-    if when ~= nil then an.when = when end
-    local whenIn = {}
-    for w in string.gmatch(attr(a, "when-in"), "%S+") do whenIn[#whenIn + 1] = w end
-    if #whenIn > 0 then an.whenIn = whenIn end
-    local period = intAttr(a, "period")
-    if period ~= 0 then an.period = period end
-    animates[#animates + 1] = an
-  end
+  local lists, screens = newLists(), {}
   for _, c in ipairs(root.children) do
     if c.name == "art" then
       art = attr(c, "src")
+      for _, ch in ipairs(c.children) do collect(ch, lists) end
     elseif c.name == "palettes" then
       local sets, edge = {}, {}
       local nedge = 0
@@ -426,41 +569,28 @@ local function compileLayoutXML(root, source, fnv)
       for _, t in ipairs(c.children) do
         if t.name == "token" then tokens[attr(t, "name")] = attr(t, "value") end
       end
-    elseif c.name == "animate" then
-      anim(c)
     elseif c.name == "screen" then
-      local s = { id = attr(c, "id") }
+      local sc = { id = attr(c, "id") }
       local title = attr(c, "title")
-      if title ~= "" then s.title = title end
-      if attr(c, "textport") == "none" then s.textport = "none" end
+      if title ~= "" then sc.title = title end
+      if attr(c, "textport") == "none" then sc.textport = "none" end
       local rootNodes = {}
       for _, n in ipairs(c.children) do
-        if n.name == "hit" then
-          hits[#hits + 1] = hit(n, false)
-        elseif n.name == "svg-part" then
-          local p = { ref = attr(n, "ref") }
-          local fill = val(attr(n, "fill"))
-          if fill ~= nil then p.fill = fill end
-          local stroke = val(attr(n, "stroke"))
-          if stroke ~= nil then p.stroke = stroke end
-          parts[#parts + 1] = p
-        elseif n.name == "animate" then
-          anim(n)
-        else
-          local k = node(n)
-          if k then rootNodes[#rootNodes + 1] = k end
-        end
+        local k = node(n, lists)
+        if k then rootNodes[#rootNodes + 1] = k end
       end
-      s.root = rootNodes
-      screens[#screens + 1] = s
+      sc.root = rootNodes
+      screens[#screens + 1] = sc
+    else
+      collect(c, lists)
     end
   end
   if art ~= "" then out.art = art end
   if tokens and next(tokens) ~= nil then out.tokens = tokens end
   if palettes then out.palettes = palettes end
-  if #parts > 0 then out.parts = parts end
-  if #hits > 0 then out.hits = hits end
-  if #animates > 0 then out.animate = animates end
+  for _, k in ipairs(COLLECTED) do
+    if #lists[k] > 0 then out[k] = lists[k] end
+  end
   out.screens = screens
   return out
 end
@@ -595,9 +725,12 @@ function M.parseWidgetDefsXML(text, opts)
         elseif c.name == "part" then
           parts[#parts + 1] = defPart(c)
         elseif c.name == "hit" then
-          hits[#hits + 1] = hit(c, true)
+          hits[#hits + 1] = hit(c)
         elseif c.name == "repeat" then
           local r = { ref = attr(c, "ref"), rows = parseDefValue(attr(c, "rows")) }
+          local sx, sy = tonumber(attr(c, "step-x")), tonumber(attr(c, "step-y"))
+          if sx then r.stepX = sx end
+          if sy then r.stepY = sy end
           local rp, on = {}, {}
           for _, rc in ipairs(c.children) do
             if rc.name == "part" then rp[#rp + 1] = defPart(rc) elseif rc.name == "on" then on[#on + 1] = action(rc) end
@@ -618,6 +751,130 @@ function M.parseWidgetDefsXML(text, opts)
   local defs = {}
   for i, id in ipairs(ids) do defs[i] = byId[id] end
   return { format = 1, kind = "widget-defs", source = opts.source or "", defs = defs }
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- The widget catalogue (GMCP+ 3.2.15) and gmcp.xml (3.3.3).
+
+--- Parses a widget catalogue into the compiled form: `{ format, kind = "widget-catalogue", widgets }`. A widget
+--- written without `<style>` has one style with the id `default`.
+--- @param text string The `<widgets>` XML.
+--- @param opts table|nil `source`: the file path to record.
+--- @return table The compiled catalogue.
+--- @raise `BAD_XML` for malformed XML; `BAD_LAYOUT` for a root that is not `<widgets>`.
+function M.parseCatalogueXML(text, opts)
+  opts = opts or {}
+  local root = view(xml.parse(text))
+  if root.name ~= "widgets" then error(errors.CairnError("BAD_LAYOUT", "root is not <widgets>"), 0) end
+  local widgets = json.array()
+  local function only(e)
+    for _, c in ipairs(e.children) do
+      local n = node(c, newLists())
+      if n then return n end
+    end
+    return nil
+  end
+  for _, w in ipairs(root.children) do
+    if w.name == "widget" then
+      local out = { id = attr(w, "id"), name = attr(w, "name") }
+      if attr(w, "group") ~= "" then out.group = attr(w, "group") end
+      if has(w, "default") then out.default = attr(w, "default") == "true" or attr(w, "default") == "1" end
+      local places = words(attr(w, "places"))
+      if #places > 0 then out.places = places end
+      if attr(w, "zone") ~= "" then out.zone = attr(w, "zone") end
+      local styles = {}
+      for _, st in ipairs(w.children) do
+        if st.name == "style" then
+          local one = { id = attr(st, "id"), root = { only(st) } }
+          if attr(st, "name") ~= "" then one.name = attr(st, "name") end
+          local requires = words(attr(st, "requires"))
+          if #requires > 0 then one.requires = requires end
+          if one.root[1] then styles[#styles + 1] = one end
+        end
+      end
+      if #styles == 0 then
+        local n = only(w)
+        if n then styles[1] = { id = "default", root = { n } } end
+      end
+      out.styles = styles
+      if #styles > 0 then widgets[#widgets + 1] = out end
+    end
+  end
+  return { format = 1, kind = "widget-catalogue", source = opts.source or "", widgets = widgets }
+end
+
+--- Parses a package's `gmcp.xml` into the compiled form of `gmcp.json`.
+--- @param text string The `<gmcp>` XML.
+--- @param opts table|nil `compiledNames`: write file names ending `.json`, as a packing tool does. Without it
+--- the names are kept, for a client reading a package that has only the XML (3.3.3, the transition).
+--- @return table The compiled form.
+--- @raise `BAD_XML` for malformed XML; `BAD_LAYOUT` for a root that is not `<gmcp>`.
+function M.parseGmcpXML(text, opts)
+  opts = opts or {}
+  local root = view(xml.parse(text))
+  if root.name ~= "gmcp" then error(errors.CairnError("BAD_LAYOUT", "root is not <gmcp>"), 0) end
+  local function file(path)
+    if opts.compiledNames then return (string.gsub(path, "%.xml$", ".json")) end
+    return path
+  end
+  local out = { format = 1, kind = "gmcp" }
+  local subscribe, views, panels, routes = {}, {}, {}, {}
+  for _, c in ipairs(root.children) do
+    if c.name == "subscribe" then
+      subscribe[#subscribe + 1] = attr(c, "pkg")
+    elseif c.name == "look" then
+      out.look = { id = attr(c, "id") }
+      if attr(c, "title") ~= "" then out.look.title = attr(c, "title") end
+    elseif c.name == "widgets" then
+      out.widgets = file(attr(c, "file"))
+    elseif c.name == "widget-defs" then
+      out.widgetDefs = file(attr(c, "file"))
+    elseif c.name == "panels" then
+      for _, p in ipairs(c.children) do
+        if p.name == "panel" then panels[#panels + 1] = { id = attr(p, "id"), title = attr(p, "title"), bind = attr(p, "bind") } end
+      end
+    elseif c.name == "routes" then
+      for _, r in ipairs(c.children) do
+        if r.name == "route" then
+          local one = { kind = attr(r, "kind"), view = attr(r, "view") }
+          if attr(r, "id") ~= "" then one.id = attr(r, "id") end
+          if attr(r, "region") ~= "" then one.region = attr(r, "region") end
+          if has(r, "priority") then one.priority = intAttr(r, "priority") end
+          routes[#routes + 1] = one
+        end
+      end
+    elseif c.name == "views" then
+      for _, v in ipairs(c.children) do
+        if v.name == "view" then
+          local one = { name = attr(v, "name"), layouts = {} }
+          local reads = words(attr(v, "reads"))
+          if #reads > 0 then one.reads = reads end
+          for _, l in ipairs(v.children) do
+            if l.name == "layout" then
+              local alt = { requires = json.array(words(attr(l, "requires"))) }
+              if attr(l, "file") ~= "" then
+                alt.file = file(attr(l, "file"))
+              else
+                local inline = { name = "layout", attrs = l.attrs, children = l.children }
+                alt.layout = compileLayoutXML(inline, "", "")
+                alt.layout.source = nil
+              end
+              for _, k in ipairs({ "kind", "audience", "for" }) do
+                if attr(l, k) ~= "" then alt[k] = attr(l, k) end
+              end
+              one.layouts[#one.layouts + 1] = alt
+            end
+          end
+          views[#views + 1] = one
+        end
+      end
+    end
+  end
+  if #subscribe > 0 then out.subscribe = subscribe end
+  if #views > 0 then out.views = views end
+  if #panels > 0 then out.panels = panels end
+  if #routes > 0 then out.routes = routes end
+  return out
 end
 
 return M

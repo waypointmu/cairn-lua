@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- cairn.expr against the rules of the WaypointMU engine's ui/expr.go.
 local ROOT = rawget(_G, "CAIRN_ROOT") or "."
-local expr = assert(loadfile(ROOT .. "/src/expr.lua"))()
+dofile(ROOT .. "/tests/harness.lua").installSearcher()
+local expr = require("cairn.expr")
 local names = { hp = 25, max = 200, ship = { hull = "73", name = "Nova" }, empty = "", on = true }
 local passed, failed = 0, 0
 local function check(src, want)

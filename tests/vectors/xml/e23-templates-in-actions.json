@@ -36,12 +36,10 @@
         "event": "click",
         "cmd": "goto",
         "args": {
-         "deep": {
-          "k": {
-           "bind": {
-            "pkg": "A",
-            "path": "x"
-           }
+         "where": {
+          "bind": {
+           "pkg": "Nav",
+           "path": "active.name"
           }
          },
          "label": {
@@ -59,6 +57,15 @@
            "!"
           ]
          },
+         "n": {
+          "bind": {
+           "pkg": "Space.Ship.Status",
+           "path": "hull.cur"
+          },
+          "filters": [
+           "%d"
+          ]
+         },
          "list": [
           {
            "bind": {
@@ -71,19 +78,12 @@
           },
           "plain"
          ],
-         "n": {
-          "bind": {
-           "pkg": "Space.Ship.Status",
-           "path": "hull.cur"
-          },
-          "filters": [
-           "%d"
-          ]
-         },
-         "where": {
-          "bind": {
-           "pkg": "Nav",
-           "path": "active.name"
+         "deep": {
+          "k": {
+           "bind": {
+            "pkg": "A",
+            "path": "x"
+           }
           }
          }
         }

@@ -21,7 +21,7 @@
    }
   ]
  },
- "expectSource": "parsed",
- "expectId": "from-xml",
+ "expectSource": "compiled",
+ "expectId": "from-compiled",
  "name": "ls05-compiled-without-hash"
 }

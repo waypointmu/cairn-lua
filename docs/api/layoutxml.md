@@ -25,7 +25,7 @@ function M.fnv1a(text)
 *function*
 
 True when a filter is in the closed list of version 1: `upper`, `lower`, `%d`, `%.Nf` (N 0 to 6),
-`si:UNIT`, `default:TEXT`.
+`si:UNIT`, `default:TEXT`, `map:KEY=VALUE,...,*=VALUE`.
 
 - `f`: string The filter text.
 - Returns: boolean Whether it is a known filter.
@@ -139,4 +139,36 @@ by id, art paths and fallbacks kept as written.
 
 ```lua
 function M.parseWidgetDefsXML(text, opts)
+```
+
+## `parseCatalogueXML`
+
+*function*
+
+Parses a widget catalogue into the compiled form: `{ format, kind = "widget-catalogue", widgets }`. A widget
+written without `<style>` has one style with the id `default`.
+
+- `text`: string The `<widgets>` XML.
+- `opts`: table|nil `source`: the file path to record.
+- Returns: table The compiled catalogue.
+- Raises: `BAD_XML` for malformed XML; `BAD_LAYOUT` for a root that is not `<widgets>`.
+
+```lua
+function M.parseCatalogueXML(text, opts)
+```
+
+## `parseGmcpXML`
+
+*function*
+
+Parses a package's `gmcp.xml` into the compiled form of `gmcp.json`.
+
+- `text`: string The `<gmcp>` XML.
+- `opts`: table|nil `compiledNames`: write file names ending `.json`, as a packing tool does. Without it
+the names are kept, for a client reading a package that has only the XML (3.3.3, the transition).
+- Returns: table The compiled form.
+- Raises: `BAD_XML` for malformed XML; `BAD_LAYOUT` for a root that is not `<gmcp>`.
+
+```lua
+function M.parseGmcpXML(text, opts)
 ```

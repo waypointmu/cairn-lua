@@ -1,0 +1,218 @@
+{
+ "name": "template-map",
+ "layout": {
+  "format": 1,
+  "kind": "layout",
+  "id": "mapt",
+  "version": "1.0.0",
+  "sourceFnv": "be440b9c",
+  "tokens": {
+   "color.ok": "#00ff00",
+   "color.alert": "#ff0000"
+  },
+  "palettes": {
+   "by": {
+    "pkg": "Space.Ship.Status",
+    "path": "none"
+   },
+   "default": "d",
+   "sets": {
+    "d": {}
+   }
+  },
+  "screens": [
+   {
+    "id": "s",
+    "root": [
+     {
+      "w": "vbox",
+      "id": "root",
+      "children": [
+       {
+        "w": "label",
+        "id": "word",
+        "props": {
+         "text": {
+          "bind": {
+           "pkg": "Space.Ship.Status",
+           "path": "alert"
+          },
+          "filters": [
+           "map:green=ALL CLEAR,red=STATIONS,*=?"
+          ]
+         }
+        }
+       },
+       {
+        "w": "label",
+        "id": "colour",
+        "props": {
+         "text": {
+          "bind": {
+           "pkg": "Space.Ship.Status",
+           "path": "alert"
+          },
+          "filters": [
+           "map:green=@color.ok,*=@color.alert"
+          ]
+         }
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "host": {
+  "expr": [
+   "min",
+   "max",
+   "round",
+   "floor",
+   "ceil",
+   "abs",
+   "pct",
+   "str",
+   "upper",
+   "lower",
+   "len",
+   "fmt",
+   "si",
+   "has",
+   "coalesce",
+   "get",
+   "clamp"
+  ]
+ },
+ "data": {
+  "Space.Ship.Status": {
+   "name": "SS Booty King",
+   "alert": "green",
+   "hull": {
+    "cur": 80,
+    "max": 100
+   }
+  }
+ },
+ "steps": [
+  {
+   "data": {
+    "Space.Ship.Status": {
+     "alert": "red"
+    }
+   }
+  },
+  {
+   "data": {
+    "Space.Ship.Status": {
+     "alert": "odd"
+    }
+   }
+  }
+ ],
+ "expect": [
+  {
+   "op": "data.set",
+   "path": "_fn.mapt._t0",
+   "value": "ALL CLEAR"
+  },
+  {
+   "op": "data.set",
+   "path": "_fn.mapt._t1",
+   "value": "#00ff00"
+  },
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "bind": {
+           "text": "data:_fn.mapt._t0"
+          },
+          "id": "mapt:word",
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "widget": "label"
+         },
+         {
+          "bind": {
+           "text": "data:_fn.mapt._t1"
+          },
+          "id": "mapt:colour",
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "widget": "label"
+         }
+        ],
+        "id": "mapt:root",
+        "layout": {
+         "dir": "col"
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "widget": "stack"
+       }
+      ],
+      "id": "mapt",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:main",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window"
+  },
+  {
+   "n": 1,
+   "op": "step"
+  },
+  {
+   "op": "data.set",
+   "path": "_fn.mapt._t0",
+   "value": "STATIONS"
+  },
+  {
+   "op": "data.set",
+   "path": "_fn.mapt._t1",
+   "value": "#ff0000"
+  },
+  {
+   "n": 2,
+   "op": "step"
+  },
+  {
+   "op": "data.set",
+   "path": "_fn.mapt._t0",
+   "value": "?"
+  }
+ ]
+}

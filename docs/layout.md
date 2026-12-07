@@ -24,7 +24,7 @@ XML text --cairn.xml.parse--> neutral DOM --cairn.layout.fromDOM--> compiled lay
 | `cairn.layout.parseXMLChunked(text, budgetMs, opts)` | A handle: `h:step(ms)` until `h:done()`, then `h:result()`. Each step stays near the budget: scan, then hash, then the conversion. |
 | `cairn.layout.fnv1a(text)` | FNV-1a, 32 bits, 8 hex digits, over the bytes. |
 | `cairn.layout.load(compiled, opts)` | The compiled form to elements. Returns a `Layout`. |
-| `cairn.layout.loadSource({xml=, compiled=}, opts)` | Native reader if the host has `abi.layout.parse`; else the compiled form if its `sourceFnv` matches the XML (or there is no XML); else parse. `layout.source` is `"native"`, `"compiled"` or `"parsed"`. |
+| `cairn.layout.loadSource({xml=, compiled=}, opts)` | The compiled form when there is one (the XML beside it is ignored, GMCP+ 3.3.3); else the host's reader (`abi.layout.parse`); else parse. `layout.source` is `"native"`, `"compiled"` or `"parsed"`. |
 | `cairn.layout.defineWidget(def)`, `defineWidgets(src)`, `widgetDefs()` | Package-drawn widgets. `defineWidgets` takes the compiled table, JSON text, or XML text. |
 | `cairn.layout.publish(pkg, doc)`, `ui.set/get/reset`, `lookup`, `rowList` | Local data. |
 | `cairn.layout.palette(spec, tokens)`, `art(props)`, `hit(art, ref, opts, fn)`, `slot(props)` | Builder calls. |
@@ -57,9 +57,27 @@ moment of use. `Nav` gains `active = { name, title }` when the view is one of `o
 
 Lua-specific points: `%d`, `%.Nf` and `si:` read the value's text, so a Lua number prints as JavaScript prints it (the
 shortest text that reads back; `0.1 + 0.2` is `0.30000000000000004`, `1e21` has no exponent). `upper` and `lower`
-change ASCII letters only (`string.upper`), where cairn-js and the reference change every Unicode letter. An empty Lua
+change Latin, Greek, Cyrillic, Armenian and full-width letters (`src/text.lua`); cairn-js changes every Unicode letter. An empty Lua
 table prints as `""` (as an empty array does), because Lua cannot tell it from an empty object. As in cairn-js, an unknown
 filter leaves the attribute a fixed string (the reference compiler), not a load error as the paper says.
+
+## The compiled form and the rules of GMCP+ ADR 0001
+
+Both libraries do the same; the shared vectors check it.
+
+| Rule | Behaviour |
+|---|---|
+| Carried members | `transitions`, `states`, `artStates`, `plays`, an animate's `on` and `for`, an action's `sound`, a repeat's `stepX` and `stepY`, a definition hit's `hoverFill` and `downScale`. `hit`, `svg-part`, `animate` and the others are collected wherever the XML puts them, a node or `<art>` included. |
+| Filters | `map:KEY=VALUE,...,*=VALUE` joins the closed set. `{@row:}` and `{@prop:}` take filters. `{@row:}` in an action stays text: the row arrives as `$event.value`. |
+| `repeat` | `step-x` and `step-y` offset each copy, in art units. |
+| `art-state`, `play` | Set a state of a compiled drawing, or run one of its animations, while the condition holds. |
+| Conditions | `true`, or a number other than zero (as text too); with `when-in`, one of the words, ignoring case. |
+| Transitions, states | A transition on `show` runs at mount. Other triggers and `<state>` are not run, and are reported. |
+| `sound` | `opts.sound(cue)`; without it, reported. |
+| `show` | Fills the slot's region; from a view drawn in a slot, that slot. A layout with neither only calls `onShow`. |
+| `textport="none"` | Never refused: mounted outside a slot it reports `TEXTPORT_NONE`. A layout with no screen is drawn empty. |
+| Other files | `parseCatalogueXML` and `parseGmcpXML` give the compiled catalogue and `gmcp.json`. |
+| Engine support | A filtered value is bound to the host's own expression functions where it lists them (`fmt`, `si`, `upper`, `lower`); `map` is computed by the library. Packages' routes, places, widget catalogue and the player's choices are the client's: cairn does not do them. |
 
 ## What a strict host is sent
 
@@ -89,7 +107,7 @@ reason = "not_implemented" }` and a log warning `cairn.layout: <CODE> <subject>`
 | `DUPLICATE_ID` | layout:id | a repeated id; the later node was given another |
 | `LAYOUT_NO_ID` | `layout` | the layout had no id; one was made (on every host) |
 | `LAYOUT_NO_SCREEN` | layout id | no screen: an empty window |
-| `TEXTPORT_NONE` | layout id | a `textport="none"` screen mounted outside a slot; the engine draws the text pane itself |
+| `TEXTPORT_NONE` | layout id | a `textport="none"` screen mounted outside a slot; the client supplies the text pane |
 | `THEME_STATE_DROPPED` | palette name | the theme has no state of that name |
 | `EFFECT_UNKNOWN` | effect | not one of the six standard effects (on every host) |
 | `EFFECT_NO_TARGET` | ref | neither a node nor a part of the drawing has that name |
@@ -139,7 +157,7 @@ From `tools/luarun` (WaypointMU's gopher-lua): `GOWORK=off go run . ../.. tests/
 |---|---|
 | `tests/behaviour.lua` | The existing behaviour tests (75). |
 | `tests/xmldom.lua` | The 48 DOM vectors and the host-parser adapter. |
-| `tests/xml.lua` | The 45 XML-to-compiled vectors: DOM path, `fromDOM`, chunked, widget definitions, `loadSource`, errors. |
-| `tests/layout.lua` | The 25 layout vectors (the Lua port of `layout_harness.mjs`, with `host.expr`) and the builder calls, including the A11 filter and native-expression checks. |
+| `tests/xml.lua` | The XML-to-compiled vectors: DOM path, `fromDOM`, chunked, widget definitions, `loadSource`, errors. |
+| `tests/layout.lua` | The layout vectors (the Lua port of `layout_harness.mjs`, with `host.expr`) and the builder calls, including the A11 filter and native-expression checks. |
 
 `tools/sync_vectors.sh` copies `tests/vectors` from cairn-js (the source of truth).

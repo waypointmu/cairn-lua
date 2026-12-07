@@ -305,16 +305,17 @@ assert(#slot.children == 0)
 
 -- errors
 throwsCode(function() L.load({}) end, "BAD_LAYOUT", "load {}")
-throwsCode(function() L.load({ format = 1, kind = "layout", id = "x" }) end, "BAD_LAYOUT", "no screens")
+throwsCode(function() L.load({ format = 1, kind = "layout", id = "x" }) end, "BAD_LAYOUT", "no screens member")
+assert(pcall(function() L.load({ format = 1, kind = "layout", id = "x", screens = {} }) end), "a screen is never refused")
 throwsCode(function() L.defineWidget({}) end, "BAD_WIDGET_DEF", "defineWidget {}")
 assert(json.equal(L.defineWidgets({ defs = { { id = "a.b", art = "x.svg" } } }), { "a.b" }))
 assert(json.equal(L.widgetDefs(), { "a.b" }))
 assert(json.equal(L.defineWidgets('<widget-defs format="1"><widget-def id="z.y" fallback="list"><art src="y.svg"/></widget-def></widget-defs>'), { "z.y" }))
 
--- textport="none": a screen without a textport may only be drawn in a slot
+-- textport="none" outside a slot is mounted all the same (a screen is never refused)
 local none = { format = 1, kind = "layout", id = "none", screens = { { id = "s", textport = "none", root = { { w = "label", props = { text = "x" } } } } } }
 local win = c.wm:window({ id = "w2" })
-throwsCode(function() L.load(none):mount(win) end, "TEXTPORT_REQUIRED", "mount textport=none")
+assert(pcall(function() L.load(none):mount(win) end), "mount textport=none")
 assert(pcall(function() L.slot():fill(L.load(none)) end))
 local parsed = L.parseXML('<layout id="n"><screen id="s" textport="none"><label text="x"/></screen></layout>')
 assert(parsed.screens[1].textport == "none")
@@ -327,18 +328,18 @@ assert(pcall(function() L.load({ format = 1, kind = "layout", id = "empty", scre
 -- the gauge's orientation is checked, and `label` is shown as the gauge's text
 throwsCode(function() c.Gauge({ orientation = "diagonal" }) end, "UNKNOWN_ORIENTATION", "gauge orientation")
 
--- loadSource: the compiled form is used only when its hash matches the XML; a host reader wins over both
+-- loadSource: the compiled form wins over the XML beside it; a host reader reads XML that has none
 local xml = '<layout id="ls"><screen id="s"><label text="x"/></screen></layout>'
 local good = L.parseXML(xml)
 assert(L.loadSource({ xml = xml, compiled = good }).source == "compiled")
 local stale = L.parseXML(xml)
 stale.sourceFnv = "00000000"
-assert(L.loadSource({ xml = xml, compiled = stale }).source == "parsed", "a stale compiled form is ignored")
-assert(L.loadSource({ compiled = json.encode(good) and good }).source == "compiled")
+assert(L.loadSource({ xml = xml, compiled = stale }).source == "compiled", "the XML beside a compiled form is ignored")
+assert(L.loadSource({ xml = xml }).source == "parsed")
 throwsCode(function() L.loadSource({}) end, "BAD_LAYOUT", "loadSource {}")
 local called = 0
 local c2 = H.load(native({ layout = { parse = function(text) called = called + 1 return good end } }))
-assert(c2.layout.loadSource({ xml = xml, compiled = good }).source == "native" and called == 1, "the host's reader is used when it has one")
+assert(c2.layout.loadSource({ xml = xml }).source == "native" and called == 1, "the host's reader is used when it has one")
 
 -- fnv1a: known values (the same as cairn-js and the Go compiler)
 assert(L.fnv1a("") == "811c9dc5", L.fnv1a(""))
@@ -357,6 +358,10 @@ end
 local cases = {
   { "{@Space.Ship.Status:name|upper}", "SS BOOTY KING" },
   { "{@Space.Ship.Status:name|lower}", "ss booty king" },
+  { "{@Space.Ship.Status:none|default:été Ωμέγα ß|upper}", "ÉTÉ ΩΜΈΓΑ SS" },
+  { "{@Space.Ship.Status:none|default:ÀÇÑ МИР|lower}", "àçñ мир" },
+  { "{@Space.Ship.Status:name|map:SS Booty King=flagship}", "flagship" },
+  { "{@Space.Ship.Status:name|map:other=x}", "" },
   { "SHLD {@Space.Ship.Status:shields_pct|%d}%", "SHLD 0%" },
   { "PWR {@Space.Ship.Status:power_pct|%d}%", "PWR 100%" },
   { "HULL {@Space.Ship.Status:hull.cur|%d}/{@Space.Ship.Status:hull.max|%d}", "HULL 806/875" },

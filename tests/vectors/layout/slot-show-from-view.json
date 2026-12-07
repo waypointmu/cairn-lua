@@ -1,0 +1,316 @@
+{
+ "name": "slot-show-from-view",
+ "layout": {
+  "format": 1,
+  "kind": "layout",
+  "id": "reg",
+  "version": "1.0.0",
+  "sourceFnv": "4c8ac3b2",
+  "screens": [
+   {
+    "id": "s",
+    "root": [
+     {
+      "w": "slot",
+      "props": {
+       "region": "side"
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "views": {
+  "one": {
+   "layout": {
+    "format": 1,
+    "kind": "layout",
+    "id": "one",
+    "version": "1.0.0",
+    "sourceFnv": "f0e35aef",
+    "screens": [
+     {
+      "id": "s",
+      "root": [
+       {
+        "w": "button",
+        "id": "next",
+        "props": {
+         "text": "NEXT"
+        },
+        "on": [
+         {
+          "event": "click",
+          "show": "two"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "two": {
+   "layout": {
+    "format": 1,
+    "kind": "layout",
+    "id": "two",
+    "version": "1.0.0",
+    "sourceFnv": "66a53587",
+    "screens": [
+     {
+      "id": "s",
+      "root": [
+       {
+        "w": "vbox",
+        "id": "root",
+        "children": [
+         {
+          "w": "label",
+          "id": "t",
+          "props": {
+           "text": "TWO"
+          }
+         },
+         {
+          "w": "button",
+          "id": "act",
+          "props": {
+           "text": "DO"
+          },
+          "on": [
+           {
+            "event": "click",
+            "cmd": "two.act"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ "steps": [
+  {
+   "show": "one"
+  },
+  {
+   "event": {
+    "node": "one:next",
+    "name": "click"
+   }
+  }
+ ],
+ "expect": [
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "id": "reg:0",
+        "layout": {
+         "dir": "col"
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "widget": "stack"
+       }
+      ],
+      "id": "reg",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:main",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window"
+  },
+  {
+   "n": 1,
+   "op": "step"
+  },
+  {
+   "op": "patch",
+   "patches": [
+    {
+     "index": -1,
+     "node": "reg:0",
+     "op": "insert",
+     "sub": {
+      "children": [
+       {
+        "id": "one:next",
+        "on": [
+         "change",
+         "click",
+         "hide",
+         "show"
+        ],
+        "props": {
+         "text": "NEXT"
+        },
+        "widget": "button"
+       }
+      ],
+      "id": "one",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    }
+   ]
+  },
+  {
+   "op": "data.set",
+   "path": "Nav",
+   "value": {
+    "active": {
+     "name": "one",
+     "title": "One"
+    },
+    "views": [
+     {
+      "active": true,
+      "name": "one",
+      "title": "One"
+     },
+     {
+      "active": false,
+      "name": "two",
+      "title": "Two"
+     }
+    ]
+   }
+  },
+  {
+   "op": "show",
+   "view": "one"
+  },
+  {
+   "n": 2,
+   "op": "step"
+  },
+  {
+   "op": "patch",
+   "patches": [
+    {
+     "node": "one",
+     "op": "remove"
+    },
+    {
+     "index": -1,
+     "node": "reg:0",
+     "op": "insert",
+     "sub": {
+      "children": [
+       {
+        "children": [
+         {
+          "id": "two:t",
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "text": "TWO"
+          },
+          "widget": "label"
+         },
+         {
+          "id": "two:act",
+          "on": [
+           "change",
+           "click",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "text": "DO"
+          },
+          "widget": "button"
+         }
+        ],
+        "id": "two:root",
+        "layout": {
+         "dir": "col"
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "widget": "stack"
+       }
+      ],
+      "id": "two",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    }
+   ]
+  },
+  {
+   "op": "data.set",
+   "path": "Nav",
+   "value": {
+    "active": {
+     "name": "two",
+     "title": "Two"
+    },
+    "views": [
+     {
+      "active": false,
+      "name": "one",
+      "title": "One"
+     },
+     {
+      "active": true,
+      "name": "two",
+      "title": "Two"
+     }
+    ]
+   }
+  },
+  {
+   "op": "show",
+   "view": "two"
+  }
+ ]
+}

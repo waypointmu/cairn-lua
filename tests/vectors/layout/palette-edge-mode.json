@@ -5,8 +5,8 @@
   "kind": "layout",
   "id": "pal",
   "version": "1.0.0",
-  "sourceFnv": "cf72872e",
-  "art": "art/frame.svg",
+  "sourceFnv": "ba6336f5",
+  "art": "art/frame.mudart",
   "tokens": {
    "radius": "22"
   },
@@ -117,7 +117,7 @@
       ],
       "props": {
        "alt": "pal",
-       "src": "art/frame.svg"
+       "src": "art/frame.mudart"
       },
       "widget": "art"
      }

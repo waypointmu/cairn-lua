@@ -16,16 +16,16 @@
      {
       "w": "label",
       "props": {
-       "note": "x > y",
        "text": "a \"b\" 'c' AB",
-       "tip": "say \"hi\""
+       "tip": "say \"hi\"",
+       "note": "x > y"
       }
      },
      {
       "w": "label",
       "props": {
-       "alt": "😀 emoji",
-       "text": "it's"
+       "text": "it's",
+       "alt": "😀 emoji"
       }
      }
     ]

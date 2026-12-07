@@ -9,10 +9,10 @@
   "source": "layouts/e08-palettes-tokens.layout.xml",
   "sourceFnv": "3af3b6a5",
   "tokens": {
-   "": "noname",
-   "font.body": "Antonio",
    "radius": "22",
-   "stroke": "2"
+   "font.body": "Antonio",
+   "stroke": "2",
+   "": "noname"
   },
   "palettes": {
    "by": {
@@ -21,16 +21,16 @@
    },
    "default": "green",
    "sets": {
-    "": {
-     "x": "y"
-    },
     "green": {
      "color.accent": "#00ff00"
     },
     "red": {
      "color.accent": "#ff2a1f",
-     "color.alert": "#f00",
-     "color.warn": "#f00"
+     "color.warn": "#f00",
+     "color.alert": "#f00"
+    },
+    "": {
+     "x": "y"
     }
    },
    "edge": [

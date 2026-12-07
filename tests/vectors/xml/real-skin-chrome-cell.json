@@ -64,8 +64,8 @@
        {
         "w": "hbox",
         "props": {
-         "gap": "1",
-         "weight": "1"
+         "weight": "1",
+         "gap": "1"
         },
         "children": [
          {
@@ -99,8 +99,8 @@
          {
           "w": "vbox",
           "props": {
-           "gap": "1",
-           "weight": "1"
+           "weight": "1",
+           "gap": "1"
           },
           "children": [
            {

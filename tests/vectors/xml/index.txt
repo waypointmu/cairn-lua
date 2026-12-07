@@ -1,4 +1,6 @@
+catalogue-styles.json
 defs-edge.json
+defs-filters-steps.json
 defs-real-bridge.json
 defs-real-skin.json
 defs-short-names.json
@@ -27,10 +29,14 @@ e21-templates-mixed.json
 e22-templates-stay-literal.json
 e23-templates-in-actions.json
 e24-when-in.json
+e25-transitions-states.json
+e26-art-state-play.json
+e27-map-filter.json
 err01-root-not-layout.json
 err02-malformed.json
 err03-doctype.json
 err04-empty.json
+gmcp-full.json
 ls01-compiled-current.json
 ls02-compiled-stale.json
 ls03-compiled-only.json

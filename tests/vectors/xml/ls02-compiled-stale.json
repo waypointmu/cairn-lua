@@ -22,7 +22,7 @@
   ],
   "sourceFnv": "6a5c68c1"
  },
- "expectSource": "parsed",
- "expectId": "from-xml",
+ "expectSource": "compiled",
+ "expectId": "from-compiled",
  "name": "ls02-compiled-stale"
 }

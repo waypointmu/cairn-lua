@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- XML layer 2 tests: layout XML -> compiled form, against the vectors the Go reference compiler produced
+-- XML layer 2 tests: layout XML -> compiled form, against the vectors shared with cairn-js
 -- (tests/vectors/xml/*.json). Run: cd tools/luarun && go run . ../.. tests/xml.lua   (the twin of tests/xml.mjs)
 -- Vectors: (default) {name, xml, expect: CLayout}; "defs" {name, xml, expect}; "loadSource" {name, xml?, compiled?,
 -- expectSource}; "error" {name, xml, expectError: {code, line?, col?}}.
@@ -49,6 +49,10 @@ for _, f in ipairs(json.vectorFiles(dir)) do
     local got = cairn.layout.parseWidgetDefsXML(v.xml)
     local ok, why = json.equal(without(got, "source"), without(v.expect, "source"))
     assert(ok, v.name .. ": widget definitions differ from the reference compiler at " .. tostring(why))
+  elseif kind == "catalogue" or kind == "gmcp" then
+    local got = kind == "gmcp" and cairn.layout.parseGmcpXML(v.xml, { compiledNames = true }) or cairn.layout.parseCatalogueXML(v.xml)
+    local ok, why = json.equal(without(got, "source"), without(v.expect, "source"))
+    assert(ok, v.name .. ": compiled form differs at " .. tostring(why))
   elseif kind == "loadSource" then
     local l = cairn.layout.loadSource({ xml = v.xml, compiled = v.compiled }, {})
     assert(l.source == v.expectSource, v.name .. ": source " .. tostring(l.source))

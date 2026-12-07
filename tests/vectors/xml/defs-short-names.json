@@ -18,12 +18,12 @@
     ],
     "parts": [
      {
-      "ref": "mark",
       "attrs": {
        "x": {
         "prop": "x"
        }
-      }
+      },
+      "ref": "mark"
      }
     ],
     "repeats": [
@@ -47,12 +47,12 @@
         }
        },
        {
-        "ref": "name",
         "attrs": {
          "text": {
           "row": "n"
          }
-        }
+        },
+        "ref": "name"
        }
       ]
      }

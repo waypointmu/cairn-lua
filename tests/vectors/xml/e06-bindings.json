@@ -28,16 +28,16 @@
       "w": "label",
       "id": "b",
       "props": {
-       "max": {
-        "bind": {
-         "pkg": "UI",
-         "path": ""
-        }
-       },
        "text": {
         "bind": {
          "pkg": "Space.Nav",
          "path": "warp.factor"
+        }
+       },
+       "max": {
+        "bind": {
+         "pkg": "UI",
+         "path": ""
         }
        },
        "x": {
@@ -70,17 +70,20 @@
       "w": "label",
       "id": "d",
       "props": {
-       "e": "{$event.}",
-       "f": "{$event.a-b}",
        "text": {
         "event": "value.yaw"
-       }
+       },
+       "e": "{$event.}",
+       "f": "{$event.a-b}"
       }
      },
      {
       "w": "label",
       "id": "e",
       "props": {
+       "text": {
+        "token": "color.accent"
+       },
        "g": {
         "token": "x"
        },
@@ -92,9 +95,6 @@
        },
        "l": {
         "token": "color.has space"
-       },
-       "text": {
-        "token": "color.accent"
        }
       }
      },
@@ -102,6 +102,12 @@
       "w": "label",
       "id": "f",
       "props": {
+       "text": {
+        "bind": {
+         "pkg": "UI",
+         "path": "cid"
+        }
+       },
        "m": " literal ",
        "n": {
         "tpl": [
@@ -120,22 +126,16 @@
         }
        },
        "q": "{}",
-       "r": "{ }",
-       "text": {
-        "bind": {
-         "pkg": "UI",
-         "path": "cid"
-        }
-       }
+       "r": "{ }"
       }
      },
      {
       "w": "label",
       "id": "g",
       "props": {
+       "text": "",
        "s": "1.5",
-       "t": "true",
-       "text": ""
+       "t": "true"
       }
      }
     ]

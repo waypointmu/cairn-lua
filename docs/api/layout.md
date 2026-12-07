@@ -781,9 +781,11 @@ function Layout:watch(g)
 
 ### `Layout:show`
 
-Draws another view in this layout's slot (the slot whose region is `main`) and calls `onShow`. The view
-is a layout of `opts.views`; it is loaded once and kept. `Nav:views` is republished with the view marked
-active, in the order of `opts.viewOrder` (a list of names; a Lua table has no order, so the default is alphabetical).
+Shows another view (3.2.6): in the region of this layout's slot when it has one (`main` if one of its
+slots is for `main`, else its first slot's region); else, for a layout drawn in a slot, in that slot's
+region; else `onShow` alone is told, and the host of the layout replaces what it shows. The view is a layout
+of `opts.views`; it is loaded once and kept. `Nav:views` is republished with the view marked active, in the
+order of `opts.viewOrder` (a list of names; a Lua table has no order, so the default is alphabetical).
 
 - `view`: string The view's name.
 - Returns: Layout This layout.
@@ -808,8 +810,8 @@ Adds the layout's root to a container (a window or a slot).
 
 - `target`: Container The container.
 - Returns: Layout This layout.
-- Raises: `TEXTPORT_REQUIRED` for a layout whose screen says `textport="none"` that is not in a slot. On
-WaypointMU, which always draws the player's text pane, it is mounted and `TEXTPORT_NONE` is reported.
+A layout whose screen says `textport="none"` that is not in a slot is mounted all the same and
+`TEXTPORT_NONE` is reported: a screen is never refused, and the client supplies the player's text pane.
 
 ```lua
 function Layout:mount(target)
@@ -882,13 +884,11 @@ function M.load(compiled, opts)
 
 *function*
 
-Loads a layout from whichever form the package has, choosing the cheapest correct one:
+Loads a layout from whichever form the package has:
 
-1. the host's own parser (`abi.layout.parse`, a proposed ABI entry) if there is XML and the host has one;
-2. the compiled form, if both are given and the compiled form's `sourceFnv` equals the FNV-1a of the XML
-   (the compiled form is current), or if only the compiled form is given;
-3. otherwise the XML is parsed in script (`parseXML`). A compiled form whose hash differs is ignored: the XML
-   was edited by hand since it was compiled.
+1. the compiled form, when there is one: the XML beside it is ignored (GMCP+ 3.3.3);
+2. else the XML, read by the host's own parser (`abi.layout.parse`) if it has one;
+3. else the XML parsed in script (`parseXML`).
 
 `Layout.source` says which path was taken.
 

@@ -25,8 +25,8 @@
         "w": "vbox",
         "id": "panel_communications",
         "props": {
-         "gap": "6",
-         "weight": "1"
+         "weight": "1",
+         "gap": "6"
         },
         "children": [
          {
@@ -43,15 +43,15 @@
          {
           "w": "hbox",
           "props": {
-           "gap": "6",
-           "weight": "1"
+           "weight": "1",
+           "gap": "6"
           },
           "children": [
            {
             "w": "vbox",
             "props": {
-             "gap": "6",
-             "weight": "2"
+             "weight": "2",
+             "gap": "6"
             },
             "children": [
              {
@@ -64,13 +64,13 @@
               "w": "table",
               "id": "hails",
               "props": {
+               "selectable": "true",
                "rows": {
                 "bind": {
                  "pkg": "Comms.Hails",
                  "path": "hails"
                 }
                },
-               "selectable": "true",
                "weight": "1"
               },
               "columns": [
@@ -175,10 +175,10 @@
               "w": "slider",
               "id": "tune",
               "props": {
-               "label": "Frequency",
-               "max": "1000",
                "min": "0",
+               "max": "1000",
                "step": "1",
+               "label": "Frequency",
                "value": {
                 "bind": {
                  "pkg": "View",
@@ -203,15 +203,20 @@
            {
             "w": "vbox",
             "props": {
-             "gap": "6",
-             "weight": "4"
+             "weight": "4",
+             "gap": "6"
             },
             "children": [
              {
               "w": "fspace.portrait",
               "id": "face",
               "props": {
-               "fallback": "label",
+               "name": {
+                "bind": {
+                 "pkg": "View",
+                 "path": "communications.face_name"
+                }
+               },
                "model": {
                 "bind": {
                  "pkg": "View",
@@ -224,13 +229,8 @@
                  "path": "communications.face_mood"
                 }
                },
-               "name": {
-                "bind": {
-                 "pkg": "View",
-                 "path": "communications.face_name"
-                }
-               },
-               "weight": "2"
+               "weight": "2",
+               "fallback": "label"
               }
              },
              {
@@ -250,13 +250,13 @@
               "w": "list",
               "id": "options",
               "props": {
+               "selectable": "true",
                "rows": {
                 "bind": {
                  "pkg": "View",
                  "path": "communications.options_rows"
                 }
                },
-               "selectable": "true",
                "weight": "2"
               },
               "columns": [
@@ -288,8 +288,8 @@
            {
             "w": "vbox",
             "props": {
-             "gap": "6",
-             "weight": "2"
+             "weight": "2",
+             "gap": "6"
             },
             "children": [
              {
@@ -449,13 +449,13 @@
               "w": "table",
               "id": "orders",
               "props": {
+               "selectable": "true",
                "rows": {
                 "bind": {
                  "pkg": "Ship.Orders",
                  "path": "orders"
                 }
                },
-               "selectable": "true",
                "weight": "1"
               },
               "columns": [

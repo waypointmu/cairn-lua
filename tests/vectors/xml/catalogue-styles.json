@@ -1,0 +1,104 @@
+{
+ "kind": "catalogue",
+ "xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<widgets format=\"1\">\n  <widget id=\"health\" name=\"Health\" group=\"body\" default=\"true\" zone=\"top\">\n    <bar id=\"health\" value=\"{@Char.Vitals:hp}\" max=\"{@Char.Vitals:maxhp}\" label=\"Health\"/>\n  </widget>\n  <widget id=\"contacts\" name=\"Contact list\" default=\"false\" places=\"room console:lookout\" zone=\"right\">\n    <style id=\"table\" name=\"Table\"><table id=\"contacts\" rows=\"{@Room.Contacts:contacts}\" selectable=\"true\"><column key=\"name\" title=\"Name\"/></table></style>\n    <style id=\"radar\" name=\"Radar\" requires=\"graphical widgets\"><radar id=\"contacts-radar\" contacts=\"{@Room.Contacts:contacts}\" fallback=\"list\"/></style>\n  </widget>\n</widgets>\n",
+ "name": "catalogue-styles",
+ "expect": {
+  "format": 1,
+  "kind": "widget-catalogue",
+  "widgets": [
+   {
+    "id": "health",
+    "name": "Health",
+    "group": "body",
+    "default": true,
+    "zone": "top",
+    "styles": [
+     {
+      "id": "default",
+      "root": [
+       {
+        "w": "bar",
+        "id": "health",
+        "props": {
+         "value": {
+          "bind": {
+           "pkg": "Char.Vitals",
+           "path": "hp"
+          }
+         },
+         "max": {
+          "bind": {
+           "pkg": "Char.Vitals",
+           "path": "maxhp"
+          }
+         },
+         "label": "Health"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "contacts",
+    "name": "Contact list",
+    "default": false,
+    "places": [
+     "room",
+     "console:lookout"
+    ],
+    "zone": "right",
+    "styles": [
+     {
+      "id": "table",
+      "root": [
+       {
+        "w": "table",
+        "id": "contacts",
+        "props": {
+         "rows": {
+          "bind": {
+           "pkg": "Room.Contacts",
+           "path": "contacts"
+          }
+         },
+         "selectable": "true"
+        },
+        "columns": [
+         {
+          "key": "name",
+          "title": "Name"
+         }
+        ]
+       }
+      ],
+      "name": "Table"
+     },
+     {
+      "id": "radar",
+      "root": [
+       {
+        "w": "radar",
+        "id": "contacts-radar",
+        "props": {
+         "contacts": {
+          "bind": {
+           "pkg": "Room.Contacts",
+           "path": "contacts"
+          }
+         },
+         "fallback": "list"
+        }
+       }
+      ],
+      "name": "Radar",
+      "requires": [
+       "graphical",
+       "widgets"
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

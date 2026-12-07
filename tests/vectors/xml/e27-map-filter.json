@@ -1,0 +1,78 @@
+{
+ "xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<layout format=\"1\" id=\"mp\" version=\"1.0.0\"><screen id=\"s\">\n  <label text=\"{@Char.Status:mood|map:calm=@color.ok,*=@color.alert}\"/>\n  <label text=\"Mood {@Char.Status:mood|lower|map:calm=quiet}!\"/>\n  <label text=\"{@Char.Status:mood|map:broken}\"/>\n  <button id=\"b\" text=\"x\"><on event=\"click\" cmd=\"a.b\" args='{\"row\":\"{@row:id}\",\"t\":\"{$event.value.field}\"}'/></button>\n</screen></layout>\n",
+ "name": "e27-map-filter",
+ "expect": {
+  "format": 1,
+  "kind": "layout",
+  "id": "mp",
+  "version": "1.0.0",
+  "sourceFnv": "68e743ba",
+  "screens": [
+   {
+    "id": "s",
+    "root": [
+     {
+      "w": "label",
+      "props": {
+       "text": {
+        "bind": {
+         "pkg": "Char.Status",
+         "path": "mood"
+        },
+        "filters": [
+         "map:calm=@color.ok,*=@color.alert"
+        ]
+       }
+      }
+     },
+     {
+      "w": "label",
+      "props": {
+       "text": {
+        "tpl": [
+         "Mood ",
+         {
+          "bind": {
+           "pkg": "Char.Status",
+           "path": "mood"
+          },
+          "filters": [
+           "lower",
+           "map:calm=quiet"
+          ]
+         },
+         "!"
+        ]
+       }
+      }
+     },
+     {
+      "w": "label",
+      "props": {
+       "text": "{@Char.Status:mood|map:broken}"
+      }
+     },
+     {
+      "w": "button",
+      "id": "b",
+      "props": {
+       "text": "x"
+      },
+      "on": [
+       {
+        "event": "click",
+        "cmd": "a.b",
+        "args": {
+         "row": "{@row:id}",
+         "t": {
+          "event": "value.field"
+         }
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

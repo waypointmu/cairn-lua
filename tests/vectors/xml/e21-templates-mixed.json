@@ -164,6 +164,12 @@
      {
       "w": "label",
       "props": {
+       "title": {
+        "bind": {
+         "pkg": "Nav",
+         "path": "active.name"
+        }
+       },
        "text": {
         "tpl": [
          "lead ",
@@ -174,12 +180,6 @@
           }
          }
         ]
-       },
-       "title": {
-        "bind": {
-         "pkg": "Nav",
-         "path": "active.name"
-        }
        }
       }
      }

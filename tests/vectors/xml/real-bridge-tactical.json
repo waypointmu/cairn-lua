@@ -25,35 +25,35 @@
         "w": "vbox",
         "id": "panel_tactical",
         "props": {
-         "gap": "6",
-         "weight": "1"
+         "weight": "1",
+         "gap": "6"
         },
         "children": [
          {
           "w": "label",
           "props": {
-           "size": "30",
            "style": "title",
            "text": {
             "bind": {
              "pkg": "View",
              "path": "tactical.title_text"
             }
-           }
+           },
+           "size": "30"
           }
          },
          {
           "w": "hbox",
           "props": {
-           "gap": "6",
-           "weight": "1"
+           "weight": "1",
+           "gap": "6"
           },
           "children": [
            {
             "w": "vbox",
             "props": {
-             "gap": "6",
-             "weight": "1.6"
+             "weight": "1.6",
+             "gap": "6"
             },
             "children": [
              {
@@ -61,17 +61,17 @@
               "id": "hull_bar",
               "props": {
                "label": "Hull",
-               "max": {
-                "bind": {
-                 "pkg": "Space.Ship.Status",
-                 "path": "hull.max"
-                }
-               },
                "tone": "ok",
                "value": {
                 "bind": {
                  "pkg": "Space.Ship.Status",
                  "path": "hull.cur"
+                }
+               },
+               "max": {
+                "bind": {
+                 "pkg": "Space.Ship.Status",
+                 "path": "hull.max"
                 }
                }
               }
@@ -79,21 +79,21 @@
              {
               "w": "label",
               "props": {
-               "style": "section",
-               "text": "Weapons"
+               "text": "Weapons",
+               "style": "section"
               }
              },
              {
               "w": "table",
               "id": "mounts",
               "props": {
+               "selectable": "true",
                "rows": {
                 "bind": {
                  "pkg": "Space.Weapons",
                  "path": "mounts"
                 }
                },
-               "selectable": "true",
                "weight": "1"
               },
               "columns": [
@@ -151,7 +151,6 @@
               "w": "fspace.bar-list",
               "id": "shields",
               "props": {
-               "fallback": "list",
                "label": "Shield facings",
                "rows": {
                 "bind": {
@@ -159,7 +158,8 @@
                  "path": "facings"
                 }
                },
-               "weight": "1"
+               "weight": "1",
+               "fallback": "list"
               }
              },
              {
@@ -227,14 +227,14 @@
                 "w": "button",
                 "id": "n11",
                 "props": {
+                 "text": "PHOTON 1",
+                 "tone": "alert",
                  "show-if": {
                   "bind": {
                    "pkg": "View",
                    "path": "tactical.button12_show"
                   }
-                 },
-                 "text": "PHOTON 1",
-                 "tone": "alert"
+                 }
                 },
                 "on": [
                  {
@@ -250,14 +250,14 @@
                 "w": "button",
                 "id": "n13",
                 "props": {
+                 "text": "PHOTON 2",
+                 "tone": "alert",
                  "show-if": {
                   "bind": {
                    "pkg": "View",
                    "path": "tactical.button14_show"
                   }
-                 },
-                 "text": "PHOTON 2",
-                 "tone": "alert"
+                 }
                 },
                 "on": [
                  {
@@ -273,14 +273,14 @@
                 "w": "button",
                 "id": "n15",
                 "props": {
+                 "text": "PHOTON 3",
+                 "tone": "alert",
                  "show-if": {
                   "bind": {
                    "pkg": "View",
                    "path": "tactical.button16_show"
                   }
-                 },
-                 "text": "PHOTON 3",
-                 "tone": "alert"
+                 }
                 },
                 "on": [
                  {
@@ -296,14 +296,14 @@
                 "w": "button",
                 "id": "n17",
                 "props": {
+                 "text": "PHOTON 4",
+                 "tone": "alert",
                  "show-if": {
                   "bind": {
                    "pkg": "View",
                    "path": "tactical.button18_show"
                   }
-                 },
-                 "text": "PHOTON 4",
-                 "tone": "alert"
+                 }
                 },
                 "on": [
                  {
@@ -329,14 +329,14 @@
                "path": "contacts"
               }
              },
-             "fallback": "radar list",
              "selected": {
               "bind": {
                "pkg": "UI",
                "path": "cid"
               }
              },
-             "weight": "3"
+             "weight": "3",
+             "fallback": "radar list"
             },
             "on": [
              {
@@ -360,28 +360,28 @@
            {
             "w": "vbox",
             "props": {
-             "gap": "6",
-             "weight": "2"
+             "weight": "2",
+             "gap": "6"
             },
             "children": [
              {
               "w": "label",
               "props": {
-               "style": "section",
-               "text": "ORDERS AND REQUESTS"
+               "text": "ORDERS AND REQUESTS",
+               "style": "section"
               }
              },
              {
               "w": "table",
               "id": "orders",
               "props": {
+               "selectable": "true",
                "rows": {
                 "bind": {
                  "pkg": "Ship.Orders",
                  "path": "orders"
                 }
                },
-               "selectable": "true",
                "weight": "1"
               },
               "columns": [
