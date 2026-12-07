@@ -1,0 +1,397 @@
+{
+ "name": "widgetdef-native",
+ "layout": {
+  "format": 1,
+  "kind": "layout",
+  "id": "defs",
+  "version": "1.0.0",
+  "sourceFnv": "c31a3720",
+  "screens": [
+   {
+    "id": "s",
+    "root": [
+     {
+      "w": "vbox",
+      "id": "root",
+      "children": [
+       {
+        "w": "fspace.scope",
+        "id": "sc",
+        "props": {
+         "contacts": {
+          "bind": {
+           "pkg": "Space.Contacts",
+           "path": "contacts"
+          }
+         },
+         "rows": {
+          "bind": {
+           "pkg": "Space.Contacts",
+           "path": "contacts"
+          }
+         },
+         "label": "Scope",
+         "fallback": "list",
+         "weight": "1"
+        },
+        "columns": [
+         {
+          "key": "name",
+          "title": "NAME"
+         }
+        ],
+        "on": [
+         {
+          "event": "select",
+          "set": "UI:cid",
+          "to": {
+           "event": "key"
+          }
+         },
+         {
+          "event": "select",
+          "cmd": "target.select",
+          "args": {
+           "cid": {
+            "event": "key"
+           }
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "host": {
+  "art": true
+ },
+ "defs": [
+  {
+   "id": "fspace.scope",
+   "fallback": "list",
+   "art": "art/widgets/scope.svg",
+   "props": [
+    {
+     "name": "contacts"
+    }
+   ],
+   "parts": [
+    {
+     "ref": "caption",
+     "attrs": {
+      "text": {
+       "prop": "label"
+      }
+     }
+    }
+   ],
+   "repeats": [
+    {
+     "ref": "dot",
+     "rows": {
+      "prop": "contacts"
+     },
+     "parts": [
+      {
+       "attrs": {
+        "x": {
+         "fn": "dotX"
+        },
+        "y": {
+         "fn": "dotY"
+        }
+       }
+      },
+      {
+       "ref": "dot-name",
+       "attrs": {
+        "text": {
+         "row": "name"
+        },
+        "fill": {
+         "token": "color.dim"
+        }
+       }
+      }
+     ],
+     "on": [
+      {
+       "event": "click",
+       "emit": "select"
+      }
+     ]
+    }
+   ],
+   "hits": [
+    {
+     "ref": "frame",
+     "value": "frame",
+     "on": [
+      {
+       "event": "click",
+       "emit": "select"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "fns": {
+  "dotX": {
+   "arg": "row.x"
+  },
+  "dotY": {
+   "arg": "row.y"
+  }
+ },
+ "data": {
+  "Space.Contacts": {
+   "contacts": {
+    "11": {
+     "name": "AST5716",
+     "x": 10,
+     "y": 20
+    },
+    "15": {
+     "name": "UFPTRukh",
+     "x": 30,
+     "y": 40
+    }
+   }
+  }
+ },
+ "steps": [
+  {
+   "data": {
+    "Space.Contacts": {
+     "contacts": {
+      "11": {
+       "name": "AST5716",
+       "x": 10,
+       "y": 20
+      },
+      "15": {
+       "name": "UFPTRukh",
+       "x": 30,
+       "y": 40
+      }
+     }
+    }
+   }
+  },
+  {
+   "hit": {
+    "node": "defs:sc",
+    "ref": "dot-11",
+    "repeat": "dot",
+    "key": "11",
+    "value": {
+     "name": "AST5716"
+    }
+   }
+  },
+  {
+   "event": {
+    "node": "defs:sc",
+    "name": "select",
+    "value": "15"
+   }
+  },
+  {
+   "hit": {
+    "node": "defs:sc",
+    "ref": "frame"
+   }
+  }
+ ],
+ "expect": [
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "id": "defs:sc",
+          "layout": {
+           "weight": 1
+          },
+          "on": [
+           "change",
+           "hide",
+           "hit",
+           "show"
+          ],
+          "props": {
+           "alt": "fspace.scope",
+           "src": "art/widgets/scope.svg"
+          },
+          "widget": "art"
+         }
+        ],
+        "id": "defs:root",
+        "layout": {
+         "dir": "col"
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "widget": "stack"
+       }
+      ],
+      "id": "defs",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:main",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window"
+  },
+  {
+   "attrs": {
+    "text": "Scope"
+   },
+   "id": "defs:sc",
+   "op": "art.part",
+   "ref": "caption"
+  },
+  {
+   "id": "defs:sc",
+   "op": "art.hit",
+   "opts": {
+    "value": "frame"
+   },
+   "ref": "frame"
+  },
+  {
+   "id": "defs:sc",
+   "op": "art.repeat",
+   "ref": "dot",
+   "rows": [
+    {
+     "clickable": true,
+     "key": "11",
+     "parts": [
+      {
+       "attrs": {
+        "text": "AST5716"
+       },
+       "ref": "dot-name"
+      }
+     ],
+     "self": {
+      "x": 10,
+      "y": 20
+     },
+     "value": {
+      "name": "AST5716",
+      "x": 10,
+      "y": 20
+     }
+    },
+    {
+     "clickable": true,
+     "key": "15",
+     "parts": [
+      {
+       "attrs": {
+        "text": "UFPTRukh"
+       },
+       "ref": "dot-name"
+      }
+     ],
+     "self": {
+      "x": 30,
+      "y": 40
+     },
+     "value": {
+      "name": "UFPTRukh",
+      "x": 30,
+      "y": 40
+     }
+    }
+   ]
+  },
+  {
+   "n": 1,
+   "op": "step"
+  },
+  {
+   "n": 2,
+   "op": "step"
+  },
+  {
+   "op": "data.set",
+   "path": "UI",
+   "value": {
+    "cid": "11"
+   }
+  },
+  {
+   "args": {
+    "cid": "11"
+   },
+   "op": "send",
+   "verb": "target.select"
+  },
+  {
+   "n": 3,
+   "op": "step"
+  },
+  {
+   "op": "data.set",
+   "path": "UI",
+   "value": {
+    "cid": "15"
+   }
+  },
+  {
+   "args": {
+    "cid": "15"
+   },
+   "op": "send",
+   "verb": "target.select"
+  },
+  {
+   "n": 4,
+   "op": "step"
+  },
+  {
+   "op": "data.set",
+   "path": "UI",
+   "value": {
+    "cid": "frame"
+   }
+  },
+  {
+   "args": {
+    "cid": "frame"
+   },
+   "op": "send",
+   "verb": "target.select"
+  }
+ ]
+}

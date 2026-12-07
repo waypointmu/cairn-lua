@@ -1,0 +1,17 @@
+{
+ "name": "d04-comment-merge",
+ "xml": "<r>x<!--c-->y</r>",
+ "expect": {
+  "name": "r",
+  "attrs": {},
+  "attrOrder": [],
+  "children": [
+   {
+    "text": "xy"
+   }
+  ],
+  "text": "xy",
+  "line": 1,
+  "col": 1
+ }
+}

@@ -1,0 +1,9 @@
+{
+ "name": "x16-bad-name",
+ "xml": "<1a/>",
+ "expectError": {
+  "code": "BAD_XML",
+  "line": 1,
+  "col": 2
+ }
+}

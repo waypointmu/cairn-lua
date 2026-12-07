@@ -1,0 +1,211 @@
+{
+ "name": "animate-when-in",
+ "layout": {
+  "format": 1,
+  "kind": "layout",
+  "id": "wi",
+  "version": "1.0.0",
+  "sourceFnv": "dcfa6cea",
+  "animate": [
+   {
+    "ref": "pulse_me",
+    "effect": "pulse",
+    "when": {
+     "bind": {
+      "pkg": "Space.Ship.Status",
+      "path": "alert"
+     }
+    },
+    "whenIn": [
+     "yellow",
+     "red"
+    ],
+    "period": 1000
+   }
+  ],
+  "screens": [
+   {
+    "id": "s",
+    "root": [
+     {
+      "w": "vbox",
+      "id": "root",
+      "children": [
+       {
+        "w": "label",
+        "id": "pulse_me",
+        "props": {
+         "text": "ALERT"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "host": {
+  "anim": true
+ },
+ "data": {
+  "Space.Ship.Status": {
+   "name": "SS Booty King",
+   "alert": "green",
+   "hull": {
+    "cur": 80,
+    "max": 100
+   }
+  }
+ },
+ "steps": [
+  {
+   "data": {
+    "Space.Ship.Status": {
+     "alert": "Yellow"
+    }
+   }
+  },
+  {
+   "data": {
+    "Space.Ship.Status": {
+     "alert": "RED"
+    }
+   }
+  },
+  {
+   "data": {
+    "Space.Ship.Status": {
+     "alert": "green"
+    }
+   }
+  },
+  {
+   "data": {
+    "Space.Ship.Status": {
+     "alert": "red"
+    }
+   }
+  },
+  {
+   "data": {
+    "Space.Ship.Status": {}
+   }
+  }
+ ],
+ "expect": [
+  {
+   "items": [
+    {
+     "kind": "feature",
+     "name": "art",
+     "reason": "not_implemented"
+    }
+   ],
+   "op": "report",
+   "pkg": ""
+  },
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "id": "wi:pulse_me",
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "text": "ALERT"
+          },
+          "widget": "label"
+         }
+        ],
+        "id": "wi:root",
+        "layout": {
+         "dir": "col"
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "widget": "stack"
+       }
+      ],
+      "id": "wi",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:main",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window"
+  },
+  {
+   "n": 1,
+   "op": "step"
+  },
+  {
+   "name": "pulse",
+   "op": "anim.effect",
+   "opts": {
+    "ms": 0,
+    "period": 1000
+   },
+   "target": "wi:pulse_me"
+  },
+  {
+   "n": 2,
+   "op": "step"
+  },
+  {
+   "n": 3,
+   "op": "step"
+  },
+  {
+   "id": "a1",
+   "op": "anim.stop"
+  },
+  {
+   "n": 4,
+   "op": "step"
+  },
+  {
+   "name": "pulse",
+   "op": "anim.effect",
+   "opts": {
+    "ms": 0,
+    "period": 1000
+   },
+   "target": "wi:pulse_me"
+  },
+  {
+   "n": 5,
+   "op": "step"
+  },
+  {
+   "id": "a2",
+   "op": "anim.stop"
+  }
+ ]
+}

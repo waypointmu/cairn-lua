@@ -1,0 +1,9 @@
+{
+ "name": "x21-unicode-column",
+ "xml": "<a>é</b>",
+ "expectError": {
+  "code": "BAD_XML",
+  "line": 1,
+  "col": 6
+ }
+}

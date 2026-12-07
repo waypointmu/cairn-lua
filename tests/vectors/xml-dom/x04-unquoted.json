@@ -1,0 +1,9 @@
+{
+ "name": "x04-unquoted",
+ "xml": "<a x=1/>",
+ "expectError": {
+  "code": "BAD_XML",
+  "line": 1,
+  "col": 6
+ }
+}

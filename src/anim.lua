@@ -7,6 +7,7 @@
 -- `cairn.anim.tween(el, to, opts)`.
 
 local core = require("cairn.core")
+local report = require("cairn.report")
 local abi = require("cairn.host")
 local errors = require("cairn.errors")
 local easing = require("cairn.ease")
@@ -124,6 +125,7 @@ function M.tween(target, to, opts)
   opts = opts or {}
   local ms, ease = checkTween(opts)
   if not abi.anim.available then
+    report.reportDegraded("feature", "animation", "not_implemented")
     target:_tweenFallback(to)
     return doneNow("tween")
   end
@@ -151,7 +153,10 @@ function M.effect(target, name, opts)
   if not EFFECT_SET[name] then
     error(errors.CairnError("UNKNOWN_EFFECT", "unknown effect: " .. tostring(name)))
   end
-  if not abi.anim.available then return doneNow("effect") end
+  if not abi.anim.available then
+    report.reportDegraded("feature", "animation", "not_implemented")
+    return doneNow("effect")
+  end
   local h = AnimHandle.new("effect")
   if opts.onDone then h:onDone(opts.onDone) end
   h._hostId = hostId(abi.anim.effect(target.id, name, {

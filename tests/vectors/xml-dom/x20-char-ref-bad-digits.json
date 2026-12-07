@@ -1,0 +1,9 @@
+{
+ "name": "x20-char-ref-bad-digits",
+ "xml": "<a>&#xZZ;</a>",
+ "expectError": {
+  "code": "BAD_XML",
+  "line": 1,
+  "col": 4
+ }
+}

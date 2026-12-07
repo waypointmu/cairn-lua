@@ -1,0 +1,9 @@
+{
+ "name": "x17-unterminated-cdata",
+ "xml": "<a><![CDATA[x</a>",
+ "expectError": {
+  "code": "BAD_XML",
+  "line": 1,
+  "col": 4
+ }
+}

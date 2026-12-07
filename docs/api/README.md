@@ -11,11 +11,15 @@ Generated from the LDoc-style comments in `src/` by `tools/apidoc.py`.
 - [errors](errors.md): 2 exported names
 - [from](from.md): 1 exported names
 - [init](init.md): 1 exported names
+- [json](json.md): 2 exported names
+- [layout](layout.md): 20 exported names
+- [layoutxml](layoutxml.md): 8 exported names
 - [screen](screen.md): 1 exported names
 - [theme](theme.md): 2 exported names
 - [widgets](widgets.md): 31 exported names
 - [window](window.md): 1 exported names
 - [wm](wm.md): 2 exported names
 - [workspace](workspace.md): 2 exported names
+- [xml](xml.md): 6 exported names
 
 Undocumented: 0

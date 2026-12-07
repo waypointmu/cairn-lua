@@ -1,0 +1,9 @@
+{
+ "name": "x23-reserved-attr",
+ "xml": "<a __proto__=\"1\"/>",
+ "expectError": {
+  "code": "BAD_XML",
+  "line": 1,
+  "col": 4
+ }
+}

@@ -130,6 +130,10 @@ function Element:_apply(k, v)
   elseif k == "gap" or k == "pad" then
     self._layout[k] = len(v)
     setLayout()
+  elseif k == "anchor" then
+    -- A node on a layout's art takes the bounds of the art group it names (GMCP+ 3.2.2, `anchor`).
+    self._layout.anchor = tostring(v)
+    setLayout()
   elseif k == "overflow" or k == "collapse" or k == "order" then
     self._layout[k] = v
     setLayout()
@@ -336,6 +340,10 @@ end
 function Element:_node()
   local on = {}
   for _, ev in ipairs(core.eventsOf(self.widget)) do
+    on[ev] = { callback = core.dispatcher() }
+  end
+  -- every element is subscribed to a value change, show and hide (as in cairn-js)
+  for _, ev in ipairs({ "change", "show", "hide" }) do
     on[ev] = { callback = core.dispatcher() }
   end
   for ev, spec in pairs(self._on) do

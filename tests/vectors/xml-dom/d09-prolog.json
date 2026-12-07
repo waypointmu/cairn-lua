@@ -1,0 +1,13 @@
+{
+ "name": "d09-prolog",
+ "xml": "<?xml version=\"1.0\"?>\n<!-- c -->\n<r/>",
+ "expect": {
+  "name": "r",
+  "attrs": {},
+  "attrOrder": [],
+  "children": [],
+  "text": "",
+  "line": 3,
+  "col": 1
+ }
+}

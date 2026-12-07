@@ -43,9 +43,10 @@ function AnimHandle:onDone(fn)
 
 ### `AnimHandle:stop`
 
-Stops the animation. With `finish = true`, it jumps to its end state first.
+Stops the animation. The options are passed to the host, which jumps to the end state when
+`finish = true`; this library does not jump by itself.
 
-- `opts`: table|nil `{ finish = true }` to jump to the end state.
+- `opts`: table|nil `{ finish = true }`, passed to the host.
 
 ```lua
 function AnimHandle:stop(opts)

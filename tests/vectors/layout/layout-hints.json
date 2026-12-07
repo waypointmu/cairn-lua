@@ -1,0 +1,360 @@
+{
+ "name": "layout-hints",
+ "layout": {
+  "format": 1,
+  "kind": "layout",
+  "id": "hints",
+  "version": "1.0.0",
+  "sourceFnv": "278268d1",
+  "screens": [
+   {
+    "id": "s",
+    "root": [
+     {
+      "w": "vbox",
+      "id": "root",
+      "props": {
+       "gap": "6",
+       "pad": "8",
+       "weight": "2"
+      },
+      "children": [
+       {
+        "w": "hbox",
+        "id": "row",
+        "props": {
+         "gap": "4",
+         "size": "40"
+        },
+        "children": [
+         {
+          "w": "label",
+          "id": "a",
+          "props": {
+           "size": "100",
+           "text": "A",
+           "weight": "1"
+          }
+         },
+         {
+          "w": "label",
+          "id": "b",
+          "props": {
+           "text": "B",
+           "weight": "2"
+          }
+         }
+        ]
+       },
+       {
+        "w": "grid",
+        "id": "g",
+        "props": {
+         "cols": "3",
+         "gap": "2"
+        },
+        "children": [
+         {
+          "w": "label",
+          "props": {
+           "text": "1"
+          }
+         },
+         {
+          "w": "label",
+          "props": {
+           "text": "2"
+          }
+         },
+         {
+          "w": "label",
+          "props": {
+           "text": "3"
+          }
+         }
+        ]
+       },
+       {
+        "w": "slider",
+        "id": "s1",
+        "props": {
+         "label": "Power",
+         "min": "0",
+         "max": "100",
+         "step": "5",
+         "value": "50"
+        },
+        "on": [
+         {
+          "event": "change",
+          "cmd": "power.set",
+          "args": {
+           "v": {
+            "event": "value"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "w": "toggle",
+        "id": "tg",
+        "props": {
+         "text": "Shield",
+         "value": "true"
+        }
+       },
+       {
+        "w": "textport",
+        "id": "text"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "steps": [
+  {
+   "event": {
+    "node": "hints:s1",
+    "name": "change",
+    "value": 75
+   }
+  }
+ ],
+ "expect": [
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "children": [
+           {
+            "id": "hints:a",
+            "layout": {
+             "w": "100u",
+             "weight": 1
+            },
+            "on": [
+             "change",
+             "hide",
+             "show"
+            ],
+            "props": {
+             "text": "A"
+            },
+            "widget": "label"
+           },
+           {
+            "id": "hints:b",
+            "layout": {
+             "weight": 2
+            },
+            "on": [
+             "change",
+             "hide",
+             "show"
+            ],
+            "props": {
+             "text": "B"
+            },
+            "widget": "label"
+           }
+          ],
+          "id": "hints:row",
+          "layout": {
+           "dir": "row",
+           "gap": "4u",
+           "h": "40u"
+          },
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "widget": "stack"
+         },
+         {
+          "children": [
+           {
+            "id": "hints:0.1.0",
+            "on": [
+             "change",
+             "hide",
+             "show"
+            ],
+            "props": {
+             "text": "1"
+            },
+            "widget": "label"
+           },
+           {
+            "id": "hints:0.1.1",
+            "on": [
+             "change",
+             "hide",
+             "show"
+            ],
+            "props": {
+             "text": "2"
+            },
+            "widget": "label"
+           },
+           {
+            "id": "hints:0.1.2",
+            "on": [
+             "change",
+             "hide",
+             "show"
+            ],
+            "props": {
+             "text": "3"
+            },
+            "widget": "label"
+           }
+          ],
+          "id": "hints:g",
+          "layout": {
+           "cols": 3,
+           "dir": "grid",
+           "gap": "2u"
+          },
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "widget": "grid"
+         },
+         {
+          "children": [
+           {
+            "id": "_button1",
+            "on": [
+             "change",
+             "click",
+             "hide",
+             "show"
+            ],
+            "props": {
+             "text": "−"
+            },
+            "widget": "button"
+           },
+           {
+            "id": "_label2",
+            "on": [
+             "change",
+             "hide",
+             "show"
+            ],
+            "props": {
+             "text": "50"
+            },
+            "widget": "label"
+           },
+           {
+            "id": "_button3",
+            "on": [
+             "change",
+             "click",
+             "hide",
+             "show"
+            ],
+            "props": {
+             "text": "+"
+            },
+            "widget": "button"
+           }
+          ],
+          "id": "hints:s1",
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "widget": "row"
+         },
+         {
+          "id": "hints:tg",
+          "on": [
+           "change",
+           "click",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "state": "down",
+           "text": "Shield",
+           "toggle": true
+          },
+          "widget": "button"
+         },
+         {
+          "id": "hints:text",
+          "on": [
+           "change",
+           "hide",
+           "select",
+           "show"
+          ],
+          "widget": "console"
+         }
+        ],
+        "id": "hints:root",
+        "layout": {
+         "dir": "col",
+         "gap": "6u",
+         "pad": "8u",
+         "weight": 2
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "widget": "stack"
+       }
+      ],
+      "id": "hints",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:main",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window"
+  },
+  {
+   "n": 1,
+   "op": "step"
+  },
+  {
+   "args": {
+    "v": 75
+   },
+   "op": "send",
+   "verb": "power.set"
+  }
+ ]
+}

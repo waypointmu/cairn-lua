@@ -1,0 +1,9 @@
+{
+ "name": "x10-two-roots",
+ "xml": "<a/><b/>",
+ "expectError": {
+  "code": "BAD_XML",
+  "line": 1,
+  "col": 5
+ }
+}

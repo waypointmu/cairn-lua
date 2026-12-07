@@ -1,0 +1,9 @@
+{
+ "name": "x12-empty",
+ "xml": "",
+ "expectError": {
+  "code": "BAD_XML",
+  "line": 1,
+  "col": 1
+ }
+}

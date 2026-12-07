@@ -1,0 +1,9 @@
+{
+ "name": "x13-multiline-mismatch",
+ "xml": "<a>\n  <b>\n  </c>\n</a>",
+ "expectError": {
+  "code": "BAD_XML",
+  "line": 3,
+  "col": 3
+ }
+}

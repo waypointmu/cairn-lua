@@ -1,0 +1,9 @@
+{
+ "name": "x28-lone-slash",
+ "xml": "<a/ >",
+ "expectError": {
+  "code": "BAD_XML",
+  "line": 1,
+  "col": 3
+ }
+}

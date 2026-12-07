@@ -12,7 +12,7 @@ host that provides the cairn ABI. It is the Lua twin of cairn-js, with the same 
   only through the table `abi` (`src/host.lua`).
 - `hosts/` holds one host ABI file per host, named `cairn.<host>.lua`. `cairn.wpmu.lua` is
   WaypointMU's. A port adds a file here and changes the one line in `src/host.lua`.
-- `tests/behaviour.lua` runs the behaviour tests against a recording host.
+- `tests/behaviour.lua` runs the behaviour tests against a recording host. `tests/xmldom.lua`, `tests/xml.lua` and `tests/layout.lua` run the layout loader against the vectors shared with cairn-js (`docs/layout.md`).
 - `tools/apidoc.py` generates `docs/api/` from the `---` comments.
 - `docs/` is the documentation set. Start at `docs/README.md`. The Lua target and every
   divergence from cairn-js and from GMCP+ 3.3.12 are in `docs/conformance.md`.
@@ -20,5 +20,5 @@ host that provides the cairn ABI. It is the Lua twin of cairn-js, with the same 
 Language: Lua 5.1 subset (see `LANG` and `docs/conformance.md`). Licence: GPL-3.0-or-later (see
 LICENCE).
 
-Run the tests from the repository root with any Lua interpreter: `lua tests/behaviour.lua`. Build
+Run the tests from the repository root with any Lua interpreter (`lua tests/behaviour.lua`), or on WaypointMU's own gopher-lua with `cd tools/luarun && go run . ../.. tests/behaviour.lua`. Build
 the API reference with `python3 tools/apidoc.py --strict`.

@@ -1,0 +1,107 @@
+# Layouts: loading GMCP+ layouts with cairn-lua
+
+cairn-lua loads GMCP+ layouts exactly as cairn-js does. The grammar, the compiled form, the mapping to cairn
+calls, actions, palettes, art, widget definitions, slots and the host ABI additions are the same, and are
+described in cairn-js's `docs/layout.md`. This page gives the Lua forms and lists every difference. The two
+libraries are checked against the same vectors (`tests/vectors`), so their results are equal.
+
+Everything is pure Lua 5.1 (it also runs on 5.4): no bit operators, no `goto`, no `utf8` library, no
+`string.pack`, and `table.concat` is used in slices (gopher-lua fails above a few thousand pieces).
+
+## Layers
+
+```
+XML text --cairn.xml.parse--> neutral DOM --cairn.layout.fromDOM--> compiled layout --cairn.layout.load--> elements
+```
+
+| Call | Does |
+|---|---|
+| `cairn.xml.parse(text)` | The host's parser (`abi.xml.parse`) if it has one, else the portable scanner. |
+| `cairn.xml.parseScript(text)` | The scanner, always. `cairn.xml.Scanner(text)` is the resumable form; `cairn.xml.useNative(fn)` sets a parser. |
+| `cairn.layout.fromDOM(dom, source, fnv)` | DOM to compiled form. |
+| `cairn.layout.parseXML(text, {source=})` | Both of the above, with `sourceFnv` set. |
+| `cairn.layout.parseWidgetDefsXML(text)` | `<widget-defs>` to `{kind="widget-defs", defs}`. |
+| `cairn.layout.parseXMLChunked(text, budgetMs, opts)` | A handle: `h:step(ms)` until `h:done()`, then `h:result()`. Each step stays near the budget: scan, then hash, then the conversion. |
+| `cairn.layout.fnv1a(text)` | FNV-1a, 32 bits, 8 hex digits, over the bytes. |
+| `cairn.layout.load(compiled, opts)` | The compiled form to elements. Returns a `Layout`. |
+| `cairn.layout.loadSource({xml=, compiled=}, opts)` | Native reader if the host has `abi.layout.parse`; else the compiled form if its `sourceFnv` matches the XML (or there is no XML); else parse. `layout.source` is `"native"`, `"compiled"` or `"parsed"`. |
+| `cairn.layout.defineWidget(def)`, `defineWidgets(src)`, `widgetDefs()` | Package-drawn widgets. `defineWidgets` takes the compiled table, JSON text, or XML text. |
+| `cairn.layout.publish(pkg, doc)`, `ui.set/get/reset`, `lookup`, `rowList` | Local data. |
+| `cairn.layout.palette(spec, tokens)`, `art(props)`, `hit(art, ref, opts, fn)`, `slot(props)` | Builder calls. |
+
+The compiled form is a Lua table: JSON objects are tables with string keys, arrays are 1-based sequences, and a
+JSON null or a missing field is `nil`. `cairn.json.decode(text)` reads compiled JSON text (a null inside an array
+reads as `cairn.json.null`). Paths in bindings count array indexes from 0 (`pools.0.name`), as in JavaScript;
+`cairn.layout.lookup` converts to the Lua table.
+
+## Filters, templates and `when-in` (amendment A11, proposal)
+
+Display text binds straight to wire data: `SHLD {@Space.Ship.Status:shields_pct|%d|default:-}%`,
+`{@Nav:active.title|upper} VIEW`, `{@Space.Power:pools.total_w|si:W}`. The grammar, the compiled form
+(`{ bind = ..., filters = { "upper" } }`, `{ tpl = { "SHLD ", { bind = ..., filters = ... }, "%" } }`,
+`whenIn = { "yellow", "red" }`), the semantics and the native mapping are those of cairn-js's `docs/layout.md`
+section 9a; the shared vectors (`xml` e20 to e24; `layout` `template-native`, `template-base-host`,
+`template-degraded`, `template-actions`, `animate-when-in`, `animate-when-in-art`, `nav-active`) check both
+libraries. In Lua:
+
+| Call | Does |
+|---|---|
+| `cairn.layout.renderTemplate(value, read)` | Evaluates a filtered binding or a template in Lua, with the reference's semantics (`read(pkg, path)` returns the data value or `nil`). |
+| `cairn.layout.templateExpr(value, funcs, source)` | The native expression and vars, `{ expr, vars }`, or `nil` when the host's expression language lacks a function the value needs. |
+
+A prop with a filter or a template is bound natively (`el:bind(prop, cairn.computed(expr, vars))`) when
+`abi.expr.functions` (`wpmu.ui._raw.expr.functions`; absent means the engine's base set `min max round floor ceil abs pct
+str upper lower len`) has what it needs. Otherwise `refresh` renders it in Lua into `data:_fn.<layoutId>._tN` and
+reports `feature template` (`not_implemented`) once. `args`, `to`, `show` and `when` are always rendered in Lua at the
+moment of use. `Nav` gains `active = { name, title }` when the view is one of `opts.views`.
+
+Lua-specific points: `%d`, `%.Nf` and `si:` read the value's text, so a Lua number prints as JavaScript prints it (the
+shortest text that reads back; `0.1 + 0.2` is `0.30000000000000004`, `1e21` has no exponent). `upper` and `lower`
+change ASCII letters only (`string.upper`), where cairn-js and the reference change every Unicode letter. An empty Lua
+table prints as `""` (as an empty array does), because Lua cannot tell it from an empty object. As in cairn-js, an unknown
+filter leaves the attribute a fixed string (the reference compiler), not a load error as the paper says.
+
+## Differences from cairn-js
+
+| Topic | cairn-js | cairn-lua |
+|---|---|---|
+| Method calls | `layout.refresh()` | `layout:refresh()`; same for `show`, `watch`, `mount`, `event`, `element`, `snapshot`, `resolve` and the art and palette methods. |
+| `repeat` | `art.repeat(ref, rows)` | `repeat` is a Lua keyword: `art:repeatGroup(ref, rows)`, also `art["repeat"]`. The host entry stays `art["repeat"]`. |
+| End-of-turn work | microtasks | `core.defer`/`core.drain`: work runs when the outermost `cairn.batch` ends, or at once outside a batch. Patches are coalesced the same way, so wrap one turn in `cairn.batch(fn)` to get one patch list. `Layout:watch` and `publish` refreshes run at the end of the batch. |
+| `Layout.done()` | property | `h:done()` is a method on the chunked handle. |
+| `Slot:fill` | method | a method; an element's `fill` colour getter is overridden on a slot so the method is reachable. |
+| `Nav:views` order | the order of `opts.views` | a Lua table has no order: `opts.viewOrder` (a list of names) gives it, else alphabetical. |
+| Function bindings | `fns[name](data, arg)` | the same; `data` is a table whose missing keys read the current document of that package. |
+| Column numbers in XML errors | UTF-8 bytes | UTF-8 bytes (the same). |
+| `fill` on an element | a property | an accessor, as before. |
+| Element events | every element listens for `change`, `show`, `hide` | the same (added to `Element:_node`). |
+| Gauge | `label` is shown as `text`; orientation checked | the same (`UNKNOWN_ORIENTATION`). |
+
+## Timings (gopher-lua, the interpreter in WaypointMU)
+
+Measured on the Studio example package's real layouts (best of 5, one process):
+
+| File | Bytes | DOM | DOM + conversion + hash | `load` | Chunked, 10 ms budget |
+|---|---|---|---|---|---|
+| crew.layout.xml | 19,992 | 7.5 ms | 27 ms | 10 ms | 3 steps, worst 10.4 ms |
+| command.layout.xml | 20,791 | 7.9 ms | 29 ms | 10.7 ms | 3 steps, worst 10.7 ms |
+| tactical.layout.xml | 4,587 | 1.9 ms | 6 ms | 2.4 ms | 1 step, 6 ms |
+| widgets/defs.xml | 17,348 | 7.4 ms | 11 ms | none | |
+
+The hash (the FNV loop in script, 14 ms for 20 KB) is the largest part of the parse. The whole of parse and load
+for the largest layout is about 40 ms, under the 50 ms callback budget (3.3.12 rule 5) but with little room.
+For a layout over about 20 KB use `parseXMLChunked` from a timer, or ship the compiled form and let `loadSource`
+check it (the hash is still computed, 14 ms; a host with `abi.layout.parse` skips all of it).
+
+## Tests
+
+From `tools/luarun` (WaypointMU's gopher-lua): `GOWORK=off go run . ../.. tests/<file>.lua`.
+
+| File | Checks |
+|---|---|
+| `tests/behaviour.lua` | The existing behaviour tests (75). |
+| `tests/xmldom.lua` | The 48 DOM vectors and the host-parser adapter. |
+| `tests/xml.lua` | The 45 XML-to-compiled vectors: DOM path, `fromDOM`, chunked, widget definitions, `loadSource`, errors. |
+| `tests/layout.lua` | The 25 layout vectors (the Lua port of `layout_harness.mjs`, with `host.expr`) and the builder calls, including the A11 filter and native-expression checks. |
+
+`tools/sync_vectors.sh` copies `tests/vectors` from cairn-js (the source of truth).

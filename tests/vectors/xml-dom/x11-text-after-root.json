@@ -1,0 +1,9 @@
+{
+ "name": "x11-text-after-root",
+ "xml": "<a/>junk",
+ "expectError": {
+  "code": "BAD_XML",
+  "line": 1,
+  "col": 5
+ }
+}

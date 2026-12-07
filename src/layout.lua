@@ -1,0 +1,1591 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
+-- layout: Builds complete GMCP+ layouts from the compiled form, and the builder calls they are made of:
+-- local data, palettes, art with parts and hit regions, package-drawn widgets, slots and actions. The twin
+-- of cairn-js's src/layout.ts; docs/layout.md lists the (few) differences.
+--
+-- Lua forms: the compiled form is a table (JSON objects are tables with string keys, arrays are 1-based
+-- sequences, null is nil). Methods take a colon: `layout:mount(win)`. `repeat` is a Lua keyword, so the art
+-- element's method is `repeatGroup` (also reachable as `a["repeat"]`). `gnext` is called with colons too:
+-- `gnext:on("data", pkg, fn)`, `gnext:send(verb, args)`, `gnext:data(pkg)`.
+--
+-- There is no microtask in this runtime. Work that cairn-js defers to the end of the turn (a layout's
+-- refresh after `publish`, art calls after a mount) is deferred with `core.defer`: it runs when the
+-- outermost `cairn.batch` ends, or at once outside a batch.
+
+local core = require("cairn.core")
+local abi = require("cairn.host")
+local errors = require("cairn.errors")
+local data = require("cairn.data")
+local element = require("cairn.element")
+local containers = require("cairn.containers")
+local widgets = require("cairn.widgets")
+local report = require("cairn.report")
+local lx = require("cairn.layoutxml")
+local json = require("cairn.json")
+local tpl = require("cairn.template")
+
+local M = {}
+local Container = element.Container
+
+-- The compiled form's readers and the XML layers, re-exported as the layout module's own names.
+M.parseXML = lx.parseXML
+M.parseXMLChunked = lx.parseXMLChunked
+M.fromDOM = lx.fromDOM
+M.parseWidgetDefsXML = lx.parseWidgetDefsXML
+M.fnv1a = lx.fnv1a
+M.parseValue = lx.parseValue
+M.parseDefValue = lx.parseDefValue
+
+--- Evaluates a filtered binding or a template (amendment A11) in Lua: the reference semantics, used for action
+--- arguments and as the degrade path of a prop the host cannot evaluate natively.
+--- @param v table A compiled value: `{ bind, filters }` or `{ tpl }`.
+--- @param read function Reads `(pkg, path)` from the data; nil when missing.
+--- @return string The text.
+--- @usage cairn.layout.renderTemplate({ tpl = { "SHLD ", { bind = { pkg = "S", path = "p" }, filters = { "%d" } }, "%" } }, function(p, x) return doc[p][x] end)
+function M.renderTemplate(v, read)
+  return tpl.render(v, read)
+end
+
+--- The native expression of a filtered binding or a template, as `load` binds it: `{ expr, vars }` for
+--- `computed(expr, vars)`, or nil when the host's expression language lacks a function the value needs.
+--- @param v table A compiled value: `{ bind, filters }` or `{ tpl }`.
+--- @param funcs table|nil The function names of the host's expression language (defaults to the base set).
+--- @param source function|nil Maps `(pkg, path)` to a source string; defaults to `gmcp:` for every package.
+--- @return table|nil The expression and its vars, or nil.
+--- @usage cairn.layout.templateExpr({ bind = { pkg = "Space.Power", path = "w" }, filters = { "si:W" } }, { "si" })
+function M.templateExpr(v, funcs, source)
+  source = source or function(pkg, path) return "gmcp:" .. pkg .. ((path ~= nil and path ~= "") and ("." .. path) or "") end
+  return tpl.nativeExpr(v, funcs or tpl.BASE_FUNCTIONS, source)
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Small helpers.
+
+local find, sub = string.find, string.sub
+local unpack_ = core.unpack
+
+local function isArray(t)
+  return type(t) == "table" and #t > 0 and next(t, #t) == nil
+end
+local function isObj(v)
+  return type(v) == "table" and v ~= json.null and not isArray(v)
+end
+local function isBound(v)
+  return type(v) == "table" and v ~= json.null and not isArray(v)
+end
+
+local function sortedKeys(t)
+  local ks = {}
+  for k in pairs(t) do ks[#ks + 1] = k end
+  table.sort(ks, function(a, b) return tostring(a) < tostring(b) end)
+  return ks
+end
+
+local function clone(v)
+  if type(v) ~= "table" or v == json.null then return v end
+  local out = {}
+  for k, x in pairs(v) do out[k] = clone(x) end
+  return out
+end
+
+-- A canonical text of a value (sorted keys), for change detection.
+local function ser(v)
+  local t = type(v)
+  if v == nil or v == json.null then return "null" end
+  if t == "string" then return string.format("%q", v) end
+  if t == "number" then return string.format("%.14g", v) end
+  if t == "boolean" then return v and "true" or "false" end
+  if t == "table" then
+    local parts = {}
+    if isArray(v) then
+      for i = 1, #v do parts[i] = ser(v[i]) end
+      return "[" .. table.concat(parts, ",") .. "]"
+    end
+    for _, k in ipairs(sortedKeys(v)) do parts[#parts + 1] = string.format("%q", tostring(k)) .. ":" .. ser(v[k]) end
+    return "{" .. table.concat(parts, ",") .. "}"
+  end
+  return tostring(v)
+end
+
+local function same(a, b)
+  return ser(a) == ser(b)
+end
+
+local function split(s)
+  local out = {}
+  for w in string.gmatch(s, "%S+") do out[#out + 1] = w end
+  return out
+end
+
+--- Reads a dotted path (`warp.factor`, `pools.0.name`) from a document. Array indexes count from 0 in a path, as
+--- in cairn-js, and from 1 in the Lua table.
+--- @param doc any The document.
+--- @param path string The path; an empty path is the document.
+--- @return any The value, or nil.
+--- @usage local v = cairn.layout.lookup({ pools = { { name = "a" } } }, "pools.0.name")
+function M.lookup(doc, path)
+  if path == nil or path == "" then return doc end
+  local cur = doc
+  for part in string.gmatch(tostring(path) .. ".", "([^.]*)%.") do
+    if cur == nil or cur == json.null then return nil end
+    if type(cur) ~= "table" then return nil end
+    if isArray(cur) then
+      local i = tonumber(part)
+      if i == nil or i ~= math.floor(i) then return nil end
+      cur = cur[i + 1]
+    else
+      cur = cur[part]
+    end
+  end
+  if cur == json.null then return nil end
+  return cur
+end
+local lookup = M.lookup
+
+local function assign(doc, path, v)
+  local parts = {}
+  for part in string.gmatch(tostring(path) .. ".", "([^.]*)%.") do parts[#parts + 1] = part end
+  local cur = doc
+  for i = 1, #parts - 1 do
+    if not isObj(cur[parts[i]]) then cur[parts[i]] = {} end
+    cur = cur[parts[i]]
+  end
+  cur[parts[#parts]] = v
+end
+
+local function truthy(v)
+  return v == true or (type(v) == "number" and v ~= 0) or (type(v) == "string" and v ~= "" and v ~= "false" and v ~= "0")
+end
+
+local NUMERIC = "^-?%d+$"
+local function numeric(s)
+  return find(s, NUMERIC) ~= nil or find(s, "^-?%d+%.%d+$") ~= nil
+end
+
+--- Rows of an array or an object keyed by id, as `{ key, value }`; an array's key is a row's `name`, else its
+--- 0-based index as text, as in cairn-js.
+--- @param v any The rows.
+--- @return table A sequence of `{ key = text, value = row }`.
+function M.rowList(v)
+  local out = {}
+  if isArray(v) then
+    for i, r in ipairs(v) do
+      local key = tostring(i - 1)
+      if isObj(r) and type(r.name) == "string" and r.name ~= "" then key = r.name end
+      out[i] = { key = key, value = r }
+    end
+  elseif isObj(v) then
+    local keys = {}
+    for k in pairs(v) do keys[#keys + 1] = tostring(k) end
+    table.sort(keys, function(a, b)
+      if numeric(a) and numeric(b) then return tonumber(a) < tonumber(b) end
+      return a < b
+    end)
+    for _, k in ipairs(keys) do out[#out + 1] = { key = k, value = v[k] } end
+  end
+  return out
+end
+local rowList = M.rowList
+
+-- ---------------------------------------------------------------------------------------------
+-- Client-local data (amendment A1): `UI`, `Nav`, and the packages a script publishes.
+
+local localDocs = {}
+local liveList = {}
+local liveSet = {}
+local refreshQueued = false
+
+local function scheduleRefreshAll()
+  if refreshQueued then return end
+  refreshQueued = true
+  core.defer(function()
+    refreshQueued = false
+    local copy = {}
+    for i, l in ipairs(liveList) do copy[i] = l end
+    for _, l in ipairs(copy) do l:refresh() end
+  end)
+end
+
+--- Publishes a client-local data package (amendment A1): the document is readable by every layout's
+--- bindings as `{ bind = { pkg, path } }` and by functions in their `data` snapshot. It is never sent to the
+--- game. Every live layout recomputes once, after the current turn (the end of the batch, or at once).
+--- @param pkg string The package name. It must not be a package the script subscribes to.
+--- @param doc any The whole document; it replaces the previous one.
+--- @usage cairn.layout.publish("View", { hullText = "HULL 92%" })
+function M.publish(pkg, doc)
+  local copy = clone(doc)
+  localDocs[pkg] = copy
+  data.data.set(pkg, copy)
+  for _, l in ipairs(liveList) do l._local[pkg] = true end
+  scheduleRefreshAll()
+end
+local publish = M.publish
+
+--- The client's UI state, the local package `UI` (amendment A1). `set` is what the `set` action of a layout does.
+M.ui = {}
+
+--- Sets a value of the `UI` package and republishes it.
+--- @param path string A dotted path, such as `cid` or `tab.command`.
+--- @param value any The value.
+--- @usage cairn.layout.ui.set("cid", "11")
+function M.ui.set(path, value)
+  local doc = isObj(localDocs.UI) and localDocs.UI or {}
+  assign(doc, path, value)
+  publish("UI", doc)
+end
+
+--- Reads a value of the `UI` package.
+--- @param path string A dotted path.
+--- @return any The value, or nil.
+function M.ui.get(path)
+  return lookup(localDocs.UI, path)
+end
+
+--- Clears the UI state.
+function M.ui.reset()
+  publish("UI", {})
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Palettes (amendment A7).
+
+--- The token sets of a layout, chosen by a bound value, and the colours resolved from them. Static tokens
+--- apply under every palette; a palette overrides only the tokens it names. `recolour` is the player's
+--- `alert_recolour`: `"full"` applies the whole set, `"edge"` only the tokens marked as edge tokens, `"off"` none.
+--- Fields: `spec` (the compiled `palettes` entry), `tokens` (the static tokens), `recolour`, `key` (the name
+--- of the palette in force).
+local Palette = core.class(nil)
+M.Palette = Palette
+
+function Palette:_init(spec, tokens)
+  self.spec = spec
+  self.tokens = tokens or {}
+  self.recolour = "full"
+  self._key = spec.default
+  self._regs = {}
+end
+
+--- The name of the palette in force.
+Palette._getters.key = function(self) return self._key end
+
+--- The palettes' names.
+--- @return table A sequence of names, sorted.
+function Palette:keys()
+  return sortedKeys(self.spec.sets)
+end
+
+--- Chooses a palette by name; an unknown name chooses the default.
+--- @param key string The palette name, such as `"red"`.
+--- @return boolean True if the colours changed.
+function Palette:use(key)
+  local nxt = key
+  if self.spec.sets[key] == nil then nxt = self.spec.default end
+  if nxt == self._key then return false end
+  self._key = nxt
+  return true
+end
+
+--- Every token with its colour now.
+--- @return table Token names to colours.
+function Palette:resolved()
+  local out = {}
+  for k, v in pairs(self.tokens) do out[k] = v end
+  for k, v in pairs(self.spec.sets[self.spec.default] or {}) do out[k] = v end
+  local set = self.spec.sets[self._key] or {}
+  if self.recolour == "full" then
+    for k, v in pairs(set) do out[k] = v end
+  elseif self.recolour == "edge" then
+    for _, t in ipairs(self.spec.edge or {}) do
+      if set[t] ~= nil then out[t] = set[t] end
+    end
+  end
+  return out
+end
+
+--- The colour of one token now.
+--- @param name string A token name, such as `color.accent`.
+--- @return string|nil The colour.
+function Palette:token(name)
+  return self:resolved()[name]
+end
+
+--- Registers something that follows a token: `apply` is called now and whenever the colour changes.
+--- @param token string The token name.
+--- @param apply function Called with the colour.
+function Palette:follow(token, apply)
+  self._regs[#self._regs + 1] = { token = token, apply = apply }
+  local v = self:token(token)
+  if v ~= nil then apply(v) end
+end
+
+--- @internal Re-applies every registration; called after the palette or the mode changes.
+function Palette:_apply()
+  local r = self:resolved()
+  for _, reg in ipairs(self._regs) do
+    if r[reg.token] ~= nil then reg.apply(r[reg.token]) end
+  end
+end
+
+--- Makes a palette from the compiled `palettes` entry.
+--- @param spec table `{ by, default, sets, edge }`.
+--- @param tokens table|nil The layout's static tokens.
+--- @return Palette The palette.
+function M.palette(spec, tokens)
+  return Palette.new(spec, tokens)
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Art, parts and hit regions (amendments A4, A5, A7).
+
+--- The attributes a part takes (version 1).
+M.PART_ATTRS = { "fill", "stroke", "opacity", "text", "x", "y", "rotate", "scale", "visible", "width", "height" }
+
+--- An SVG drawing, a container: its children are placed on the drawing's named groups (a child with an
+--- `anchor` takes that group's bounds). On a host that draws art (`abi.art.available`) its groups can be
+--- recoloured with `part`, repeated with `repeatGroup`, made clickable with `hit` and animated with
+--- `groupEffect`. On a host without art it degrades: it is a plain stack, the drawing is not shown, and each
+--- part, hit and effect is kept and reported once (`feature art`, reason `not_implemented`).
+--- Fields: `native` (true when the host draws the art itself).
+local ArtElement = core.class(Container)
+M.ArtElement = ArtElement
+
+function ArtElement:_init(props)
+  props = props or {}
+  local native = abi.art ~= nil and abi.art.available == true
+  local rest = core.omit(props, "src")
+  local p = rest
+  if native and props.src ~= nil then p = core.merge(rest, { src = props.src }) end
+  self._parts = {}
+  self._pendingList = {}
+  self._pendingSet = {}
+  self._hits = {}
+  self._deferred = {}
+  Container._init(self, "art", native and "art" or "stack", p)
+  self.native = native
+  if not native then self._layout.dir = "col" end
+  self:on("hit", function(e)
+    local v = e.value or {}
+    local h = self._hits[v.ref]
+    if h then h.handler(e) end
+  end)
+end
+
+-- Runs a host art call once the element is mounted, after the patches that mount it.
+function ArtElement:_art(fn)
+  if not self.native then return end
+  if self._tree then core.defer(fn) else self._deferred[#self._deferred + 1] = fn end
+end
+
+function ArtElement:_mount(tree)
+  Container._mount(self, tree)
+  -- At mount: every part set so far, merged per group, then the other calls in the order they were made.
+  local refs = self._pendingList
+  self._pendingList = {}
+  self._pendingSet = {}
+  local todo = self._deferred
+  self._deferred = {}
+  if #refs > 0 or #todo > 0 then
+    core.defer(function()
+      for _, ref in ipairs(refs) do abi.art.part(self.id, ref, clone(self._parts[ref])) end
+      for _, f in ipairs(todo) do f() end
+    end)
+  end
+end
+
+--- Sets attributes of the named group `ref`: `fill`, `stroke`, `opacity`, `text`, `x`, `y`, `rotate`, `scale`,
+--- `visible`, `width`, `height`. The call is remembered, so a part set before the element is mounted is applied
+--- at mount.
+--- @param ref string The group's id in the drawing.
+--- @param attrs table The attributes to set.
+--- @return ArtElement This element.
+--- @degrades Kept and reported once; nothing is drawn.
+function ArtElement:part(ref, attrs)
+  self._parts[ref] = core.merge(self._parts[ref] or {}, attrs)
+  if not self.native then
+    report.reportDegraded("feature", "art", "not_implemented")
+  elseif self._tree then
+    local copy = clone(attrs)
+    core.defer(function() abi.art.part(self.id, ref, copy) end)
+  elseif not self._pendingSet[ref] then
+    self._pendingSet[ref] = true
+    self._pendingList[#self._pendingList + 1] = ref
+  end
+  return self
+end
+
+--- The attributes set on a group so far (what `part` remembered).
+--- @param ref string|nil The group; omit for all groups.
+--- @return table A copy.
+function ArtElement:parts(ref)
+  if ref == nil then return clone(self._parts) end
+  return clone(self._parts[ref])
+end
+
+--- Repeats the group `ref` once per row (the group is the template; it is not drawn itself). Each row
+--- carries its key, its value, the attributes of its clone (`self`), attributes of groups inside the clone
+--- (`parts`), and whether a click on it raises a `hit` event. `repeat` is a Lua keyword: the method is also
+--- reachable as `a["repeat"]`.
+--- @param ref string The template group's id.
+--- @param rows table `{ { key, value, self, parts = { { ref, attrs } }, clickable } }`.
+--- @return ArtElement This element.
+--- @degrades Reported once; nothing is drawn.
+function ArtElement:repeatGroup(ref, rows)
+  if not self.native then
+    report.reportDegraded("feature", "art", "not_implemented")
+  else
+    local copy = clone(rows)
+    self:_art(function() abi.art["repeat"](self.id, ref, copy) end)
+  end
+  return self
+end
+ArtElement["repeat"] = ArtElement.repeatGroup
+
+--- Makes the group `ref` a clickable region with hover feedback and keyboard operation. The handler gets
+--- the `hit` event: `value` is `{ ref, key, value, x, y }` with the click's position in the drawing's units.
+--- A second call for the same `ref` replaces the first.
+--- @param ref string The group's id.
+--- @param opts table|nil `hoverFill`, `downScale`, `name` (the accessible name), `key` (the keyboard letter), `value` (the key the hit raises).
+--- @param handler function|nil Called on a hit.
+--- @return function A function that removes the region.
+--- @degrades The handler is kept, `fire` can run it, and `hit` is reported once as not implemented.
+function ArtElement:hit(ref, opts, handler)
+  opts = opts or {}
+  handler = handler or core.noop
+  self._hits[ref] = { opts = opts, handler = handler }
+  if not self.native then
+    report.reportDegraded("feature", "hit", "not_implemented")
+  else
+    local o = core.copy(opts)
+    self:_art(function() abi.art.hit(self.id, ref, o, core.dispatcher()) end)
+  end
+  return function() self._hits[ref] = nil end
+end
+
+--- Runs a hit region's handler as if it was clicked: the way a script (or a keyboard fallback on a host
+--- without art) operates a region.
+--- @param ref string The group's id.
+--- @param extra table|nil Extra fields of the event value, such as `x` and `y`.
+function ArtElement:fire(ref, extra)
+  local h = self._hits[ref]
+  if not h then return end
+  local value = { ref = ref, key = core.nullish(h.opts.value, ref) }
+  for k, v in pairs(extra or {}) do value[k] = v end
+  h.handler({ type = "hit", target = self, value = value, stopPropagation = function() end })
+end
+
+--- Plays a standard effect on the group `ref` (`pulse`, `blink`, ...). Named `groupEffect` because `effect`
+--- plays an effect on the element itself.
+--- @param ref string The group's id.
+--- @param name string One of the six standard effects.
+--- @param opts table|nil `period` in milliseconds.
+--- @return function A function that stops the effect.
+--- @degrades Reported once; nothing plays.
+function ArtElement:groupEffect(ref, name, opts)
+  if not self.native then
+    report.reportDegraded("feature", "art", "not_implemented")
+    return function() end
+  end
+  local id = nil
+  local stopped = false
+  local o = core.copy(opts or {})
+  self:_art(function()
+    if not stopped then id = abi.art.effect(self.id, ref, name, o) end
+  end)
+  return function()
+    stopped = true
+    if id ~= nil then abi.art.stop(id) end
+  end
+end
+
+--- Makes an art element.
+--- @param props table|nil `src`, `alt`, and layout hints.
+--- @return ArtElement The element.
+function M.art(props)
+  return ArtElement.new(props or {})
+end
+
+--- Makes a hit region on an art element: sugar for `artElement:hit`.
+--- @param a ArtElement The art element.
+--- @param ref string The group's id.
+--- @param opts table|nil See `ArtElement:hit`.
+--- @param handler function|nil Called on a hit.
+--- @return function A function that removes the region.
+function M.hit(a, ref, opts, handler)
+  return a:hit(ref, opts, handler)
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Slots and regions (amendment A6).
+
+--- A place in a chrome layout where another layout is drawn (`<slot region>`). `fill` puts a layout's root
+--- inside; `clear` empties it. Fields: `region` (the region this slot shows, `"main"` unless the layout says
+--- otherwise) and `content` (the layout drawn in it, or nil).
+local Slot = core.class(Container)
+M.Slot = Slot
+
+function Slot:_init(props)
+  props = props or {}
+  local region = props.region
+  Container._init(self, "slot", "stack", core.omit(props, "region"))
+  self.region = region and tostring(region) or "main"
+  self._layout.dir = "col"
+  self._filled = nil
+end
+
+--- The layout drawn in the slot, or nil.
+Slot._getters.content = function(self) return self._filled end
+
+--- Draws a layout inside the slot, replacing what was there.
+--- @param l Layout|nil The layout, or nil to empty the slot.
+--- @return Slot This slot.
+function Slot:fill(l)
+  self:clear()
+  self._filled = l
+  if l then self:add(l.root) end
+  return self
+end
+
+--- Draws a layout in the slot: the method `Slot:fill`. Every element has a `fill` colour property, whose getter
+--- would hide the method on a slot; a slot has no colour of its own, so the getter answers with the method.
+Slot._getters.fill = function() return Slot.fill end
+
+--- Makes a slot.
+--- @param props table|nil `region` and layout hints.
+--- @return Slot The slot.
+function M.slot(props)
+  return Slot.new(props or {})
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Package-drawn widgets (amendment A5).
+
+local defs = {}
+local defOrder = {}
+
+--- Registers a package-drawn widget: SVG art with named parts driven by the instance's props, by rows and by
+--- functions. A layout node whose widget name is `def.id` is then drawn from it; on a host without art it is
+--- drawn as the first of `def.fallback` that cairn can draw.
+--- @param def table The definition (see docs/layout.md for its fields).
+--- @raise `BAD_WIDGET_DEF` when the definition has no id.
+function M.defineWidget(def)
+  if type(def) ~= "table" or type(def.id) ~= "string" or def.id == "" then
+    error(errors.CairnError("BAD_WIDGET_DEF", "a widget definition needs an id"), 0)
+  end
+  if defs[def.id] == nil then defOrder[#defOrder + 1] = def.id end
+  defs[def.id] = def
+end
+
+--- The registered widget definitions' ids.
+--- @return table The ids, in registration order.
+function M.widgetDefs()
+  local out = {}
+  for i, id in ipairs(defOrder) do out[i] = id end
+  return out
+end
+
+--- Registers every definition of a widget-definitions file: its compiled form (`{ kind = "widget-defs", defs }`),
+--- its JSON text, or its XML (parsed in script).
+--- @param src table|string The compiled table, its JSON text, or the XML text.
+--- @return table The ids registered.
+function M.defineWidgets(src)
+  local doc = src
+  if type(src) == "string" then
+    if find(src, "^%s*{") then doc = json.decode(src) else doc = lx.parseWidgetDefsXML(src) end
+  end
+  local ids = {}
+  for _, d in ipairs(doc.defs or {}) do
+    M.defineWidget(d)
+    ids[#ids + 1] = d.id
+  end
+  return ids
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Building elements from compiled nodes.
+
+local MAKERS
+local function makers()
+  if MAKERS then return MAKERS end
+  MAKERS = {
+    vbox = function(p, k) return containers.Stack(core.merge(p, { dir = "col" }), unpack_(k)) end,
+    hbox = function(p, k) return containers.Stack(core.merge(p, { dir = "row" }), unpack_(k)) end,
+    stack = function(p, k) return containers.Stack(p, unpack_(k)) end,
+    grid = function(p, k) return containers.Grid(p, unpack_(k)) end,
+    tabs = function(p, k) return containers.Tabs(p, unpack_(k)) end,
+    frame = function(p, k) return containers.Frame(p, unpack_(k)) end,
+    slot = function(p) return M.slot(p) end,
+    label = function(p) return widgets.Label(p) end,
+    button = function(p) return widgets.Button(p) end,
+    bar = function(p) return widgets.Bar(p) end,
+    gauge = function(p) return widgets.Gauge(p) end,
+    graph = function(p) return widgets.Graph(p) end,
+    table = function(p) return widgets.Table(p) end,
+    list = function(p) return widgets.List(p) end,
+    log = function(p) return widgets.Log(p) end,
+    slider = function(p) return widgets.Slider(p) end,
+    toggle = function(p) return widgets.Toggle(p) end,
+    joystick = function(p) return widgets.Joystick(p) end,
+    lights = function(p) return widgets.Lights(p) end,
+    radar = function(p) return widgets.Radar(p) end,
+    viewscreen = function(p) return widgets.Viewscreen(p) end,
+    textport = function(p) return widgets.Textport(p) end,
+    console = function(p) return widgets.Console(p) end,
+    input = function(p) return widgets.Input(p) end,
+    tree = function(p) return widgets.Tree(p) end,
+    editor = function(p) return widgets.Editor(p) end,
+    elbow = function(p) return widgets.Elbow(p) end,
+    band = function(p) return widgets.Band(p) end,
+    image = function(p) return widgets.Image(core.merge({ alt = p.id or "image" }, p)) end,
+    scene = function(p) return widgets.Scene(p) end,
+  }
+  return MAKERS
+end
+
+local NUMBER_PROPS = { gap = true, pad = true, size = true, weight = true, min = true, max = true, step = true, samples = true, value = true, cols = true, range = true, scale = true, period = true }
+local BOOL_PROPS = { selectable = true, enabled = true, readonly = true, vertical = true, follow = true, wrap = true, visible = true }
+
+local function coerce(prop, v)
+  if NUMBER_PROPS[prop] and numeric(v) then return tonumber(v) end
+  if BOOL_PROPS[prop] and (v == "true" or v == "false") then return v == "true" end
+  return v
+end
+
+local function unit(n)
+  if type(n) == "number" then return core.numstr(n) .. "u" end
+  return tostring(n)
+end
+
+local function fnPath(layoutId, name)
+  return "_fn." .. layoutId .. "." .. name
+end
+
+local function fallbackNames(f)
+  if not f or f == "" then return { "label" } end
+  if type(f) == "table" then return f end
+  return split(tostring(f))
+end
+
+local function defaultSend(verb, args)
+  local g = rawget(_G, "gnext")
+  if type(g) == "table" and type(g.send) == "function" then
+    g:send(verb, args)
+  else
+    abi.log("warn", "cairn.layout: no sender for command " .. tostring(verb))
+  end
+end
+
+-- Raises an event on an element, as the host would; its actions and listeners run.
+local function dispatchEvent(start, evt)
+  local stopped = false
+  evt.stopPropagation = function() stopped = true end
+  local cur = start
+  while cur and not stopped do
+    cur:_emit(evt)
+    cur = cur.parent
+  end
+  if not stopped and core.hooks.wm then core.hooks.wm:_emit(evt) end
+end
+
+-- The event an action sees: { key, value, id, x, y }, from a cairn event.
+local function eventOf(e, el)
+  local item = e.item
+  local key = e.key
+  if key == nil then
+    if isObj(item) then
+      key = core.nullish(item.key, core.nullish(item.id, item.name))
+    elseif item ~= nil then
+      key = item
+    elseif type(e.value) == "string" or type(e.value) == "number" then
+      key = e.value
+    end
+  end
+  local value = e.value
+  if value == nil then value = item end
+  return { key = key, value = value, id = el and el.id or nil, x = e.x, y = e.y }
+end
+
+-- Collects the packages a compiled layout reads, in a stable order.
+local function scan(v, out, seen)
+  if type(v) ~= "table" or v == json.null then return end
+  if isArray(v) then
+    for _, x in ipairs(v) do scan(x, out, seen) end
+    return
+  end
+  if isObj(v.bind) and type(v.bind.pkg) == "string" and not seen[v.bind.pkg] then
+    seen[v.bind.pkg] = true
+    out[#out + 1] = v.bind.pkg
+  end
+  if isObj(v.by) and type(v.by.pkg) == "string" and not seen[v.by.pkg] then
+    seen[v.by.pkg] = true
+    out[#out + 1] = v.by.pkg
+  end
+  for _, k in ipairs(sortedKeys(v)) do scan(v[k], out, seen) end
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- The loaded layout.
+
+--- A loaded layout: the element tree built from a compiled layout, with its bindings, actions, palette, art
+--- and widgets live. Call `refresh` after data changes (or let `watch` do it). Fields: `id`, `root` (the root
+--- element; add it to a window or a slot with `mount`), `reads` (the packages the layout reads), `source` (where
+--- the compiled layout came from: `"native"`, `"compiled"` or `"parsed"`) and `shown` (the view in the slot).
+local Layout = core.class(nil)
+M.Layout = Layout
+
+local DefInstance = core.class(nil)
+
+function Layout:_init(spec, opts)
+  if type(spec) ~= "table" or spec.kind ~= "layout" or type(spec.screens) ~= "table" or #spec.screens == 0 then
+    error(errors.CairnError("BAD_LAYOUT", "cairn.layout.load needs a compiled layout with at least one screen"), 0)
+  end
+  self._spec = spec
+  self._opts = opts or {}
+  self.id = spec.id
+  self.source = "compiled"
+  self._local = {}
+  self._byId = {}
+  self._fnList = {}
+  self._fnSet = {}
+  self._fnLast = {}
+  self._tplList = {}
+  self._palette = nil
+  self._artEl = nil
+  self._instances = {}
+  self._animList = {}
+  self._animByKey = {}
+  self._slots = {}
+  self._children = {}
+  self._childOrder = {}
+  self._shown = nil
+  self._hitTokens = {}
+  self._partTokens = {}
+  self._partsLast = {}
+  self._mounted = false
+  self._dead = false
+  self._paletteApplied = false
+  self._refreshing = false
+  for _, p in ipairs(spec["local"] or {}) do self._local[p] = true end
+  self._local.UI = true
+  self._local.Nav = true
+  for p in pairs(localDocs) do self._local[p] = true end
+  local reads = {}
+  scan(spec, reads, {})
+  self.reads = reads
+  if spec.palettes then
+    self._palette = Palette.new(spec.palettes, spec.tokens or {})
+    if self._opts.recolour then self._palette.recolour = self._opts.recolour end
+  end
+  local screen = spec.screens[1]
+  screen.root = screen.root or {} -- older compiled forms wrote an empty root as null
+  local rootId = tostring(spec.id)
+  if spec.art then
+    local a = ArtElement.new({ id = rootId, src = spec.art, alt = spec.id })
+    self._artEl = a
+    self.root = a
+    for i, n in ipairs(screen.root) do
+      local el = self:_build(n, tostring(i - 1), "col", true)
+      if el then a:add(el) end
+    end
+  else
+    local root = containers.Stack({ id = rootId, dir = "col" })
+    self.root = root
+    for i, n in ipairs(screen.root) do
+      local el = self:_build(n, tostring(i - 1), "col", false)
+      if el then root:add(el) end
+    end
+  end
+  self._byId[rootId] = self.root
+  self:_wireArt()
+  liveList[#liveList + 1] = self
+  liveSet[self] = true
+  self:refresh()
+end
+
+-- --- reading values ---
+
+-- The document of a package: local ones from this module, the rest from the host.
+function Layout:_doc(pkg)
+  if self._local[pkg] or localDocs[pkg] ~= nil then return localDocs[pkg] end
+  if self._opts.data then return self._opts.data(pkg) end
+  local g = rawget(_G, "gnext")
+  if type(g) == "table" and type(g.data) == "function" then return g:data(pkg) end
+  return nil
+end
+
+--- The snapshot a function receives: `data[pkg]` is the current document of any package, local or wire. The
+--- packages the layout names are listed up front; any other package is read when the function asks for it.
+--- @return table The snapshot.
+function Layout:snapshot()
+  local known = {}
+  for _, p in ipairs(self.reads) do known[p] = self:_doc(p) end
+  for p, d in pairs(localDocs) do known[p] = d end
+  for _, p in ipairs(self._opts.reads or {}) do known[p] = self:_doc(p) end
+  return setmetatable(known, {
+    __index = function(_, k)
+      if type(k) == "string" then return self:_doc(k) end
+      return nil
+    end,
+  })
+end
+
+--- Resolves a compiled value now.
+--- @param v any The value: a fixed value or a value table.
+--- @param ctx table|nil `{ event, prop, row, key, index, ref }`; the event of an action, or a widget part's context.
+--- @return any The value.
+function Layout:resolve(v, ctx)
+  ctx = ctx or {}
+  if not isBound(v) then return v end
+  if tpl.isTemplate(v) then
+    return tpl.render(v, function(pkg, path) return lookup(self:_doc(pkg), path) end)
+  end
+  if v.bind then return lookup(self:_doc(v.bind.pkg), v.bind.path) end
+  if v.fn ~= nil then
+    local fns = self._opts.fns
+    local fn = fns and fns[v.fn]
+    if not fn then return nil end
+    local arg = ctx
+    if ctx.event ~= nil then arg = ctx.event end
+    return fn(self:snapshot(), arg)
+  end
+  if v.token ~= nil then return self._palette and self._palette:token(v.token) or nil end
+  if v.event ~= nil then return lookup(ctx.event, v.event) end
+  if v.prop ~= nil then return lookup(ctx.prop, v.prop) end
+  if v.row ~= nil then
+    if v.row == "$key" then return ctx.key end
+    return lookup(ctx.row, v.row)
+  end
+  return nil
+end
+
+function Layout:_resolveArgs(args, event)
+  if isBound(args) and (args.fn ~= nil or args.bind or args.tpl or args.event ~= nil or args.token ~= nil) then
+    return self:resolve(args, { event = event })
+  end
+  if type(args) == "table" and args ~= json.null then
+    local out = {}
+    if isArray(args) then
+      for i, a in ipairs(args) do out[i] = self:_resolveArgs(a, event) end
+    else
+      for k, a in pairs(args) do out[k] = self:_resolveArgs(a, event) end
+    end
+    return out
+  end
+  return args
+end
+
+-- --- building ---
+
+-- The id of a node: its own id inside this layout, or its path.
+function Layout:_nid(n, path)
+  local own = n.id
+  if own == nil or own == "" then own = path end
+  return self.id .. ":" .. own
+end
+
+function Layout:_build(n, path, parentDir, onArt)
+  local id = self:_nid(n, path)
+  local props = { id = id }
+  local layout = {}
+  local binds = {}
+  local follows = {}
+  local raw = n.props or {}
+  local fallback = {}
+  for _, k in ipairs(sortedKeys(raw)) do
+    local v = raw[k]
+    if k == "fallback" then
+      if type(v) == "string" then fallback = split(v) end
+    elseif isBound(v) then
+      if v.bind or v.tpl or v.fn ~= nil then
+        binds[#binds + 1] = { k, v }
+      elseif v.token ~= nil then
+        follows[#follows + 1] = { k, v.token }
+      end
+    else
+      local val = coerce(k, tostring(v))
+      if k == "weight" then
+        layout.grow = val
+      elseif k == "size" then
+        if parentDir == "row" then layout.size = { w = unit(val) } else layout.size = { h = unit(val) } end
+      elseif k == "gap" or k == "pad" then
+        layout[k] = unit(val)
+      elseif k == "style" then
+        props.role = val
+      elseif k == "show-if" then
+        binds[#binds + 1] = { "visible", val }
+      else
+        props[k] = val
+      end
+    end
+  end
+  -- `show-if` with a fixed value hides or shows the node outright.
+  if type(raw["show-if"]) == "string" then
+    for i = 1, #binds do
+      if binds[i][1] == "visible" then
+        table.remove(binds, i)
+        break
+      end
+    end
+    if not truthy(raw["show-if"]) then props.visible = false end
+  end
+  if isBound(raw["show-if"]) then
+    local v = raw["show-if"]
+    if v.bind or v.tpl or v.fn ~= nil then binds[#binds + 1] = { "visible", v } end
+  end
+  if n.anchor and n.anchor ~= "" then layout.anchor = n.anchor end
+  if next(layout) ~= nil then props.layout = layout end
+  if n.columns then
+    local cols = {}
+    for i, c in ipairs(n.columns) do cols[i] = core.copy(c) end
+    props.columns = cols
+  end
+
+  local def = defs[n.w]
+  local el = nil
+  local kids = {}
+  if def and abi.art and abi.art.available then
+    -- A package-drawn widget is an art element; its props are read by the layout (DefInstance), not sent to the host.
+    local dp = { id = id }
+    if props.layout then dp.layout = props.layout end
+    if props.visible == false then dp.visible = false end
+    el = self:_buildDefInstance(def, n, dp, id)
+    for i = #binds, 1, -1 do
+      if binds[i][1] ~= "visible" then table.remove(binds, i) end
+    end
+    follows = {}
+  else
+    local names
+    if def then
+      names = fallbackNames(def.fallback)
+    else
+      names = { n.w }
+      for _, f in ipairs(fallback) do names[#names + 1] = f end
+    end
+    if def then report.reportDegraded("widget", def.id, "unsupported_widget") end
+    local mk = makers()
+    local w = nil
+    for _, x in ipairs(names) do
+      if mk[x] then
+        w = x
+        break
+      end
+    end
+    if not w then
+      report.reportDegraded("widget", n.w, "unsupported_widget")
+      local text = n.w
+      if type(raw.label) == "string" then text = raw.label elseif type(raw.text) == "string" then text = raw.text end
+      el = mk.label({ id = id, text = text }, {})
+    else
+      if w ~= n.w and not def then report.reportDegraded("widget", n.w, "unsupported_widget") end
+      if w == "vbox" or w == "hbox" or w == "stack" or w == "grid" or w == "tabs" or w == "frame" then
+        local d = w == "hbox" and "row" or "col"
+        for i, c in ipairs(n.children or {}) do
+          local k = self:_build(c, path .. "." .. (i - 1), d, onArt)
+          if k then kids[#kids + 1] = k end
+        end
+      end
+      el = mk[w](props, kids)
+      if w == "slot" then self._slots[#self._slots + 1] = el end
+    end
+  end
+  if not el then return nil end
+  self._byId[id] = el
+  for _, b in ipairs(binds) do self:_bindProp(el, id, b[1], b[2]) end
+  for _, f in ipairs(follows) do self:_followToken(el, f[1], f[2]) end
+  if n.on and #n.on > 0 then self:_wireActions(el, n.on) end
+  return el
+end
+
+function Layout:_bindProp(el, _, prop, v)
+  if not isBound(v) then return end
+  if tpl.isTemplate(v) then
+    self:_bindTemplate(el, prop, v)
+  elseif v.bind then
+    el:bind(prop, self:_source(v.bind.pkg, v.bind.path))
+  elseif v.fn ~= nil then
+    if not self._fnSet[v.fn] then
+      self._fnSet[v.fn] = true
+      self._fnList[#self._fnList + 1] = v.fn
+    end
+    el:bind(prop, "data:" .. fnPath(self.id, v.fn))
+  end
+end
+
+-- A filtered binding or a template (amendment A11). Native when the host's expression language has what it needs:
+-- one `computed` expression over the bound sources, evaluated by the host with no script. Otherwise it degrades:
+-- the value is computed in Lua on every refresh, like a `{ fn }`, and reported once.
+function Layout:_bindTemplate(el, prop, v)
+  local funcs = abi.expr and abi.expr.functions or tpl.BASE_FUNCTIONS
+  local native = tpl.nativeExpr(v, funcs, function(pkg, path) return self:_source(pkg, path) end)
+  if native then
+    el:bind(prop, data.computed(native.expr, native.vars))
+    return
+  end
+  report.reportDegraded("feature", "template", "not_implemented")
+  local name = "_t" .. #self._tplList
+  self._tplList[#self._tplList + 1] = { name = name, value = v }
+  el:bind(prop, "data:" .. fnPath(self.id, name))
+end
+
+function Layout:_source(pkg, path)
+  local loc = self._local[pkg] or localDocs[pkg] ~= nil
+  local tail = ""
+  if path ~= nil and path ~= "" then tail = "." .. path end
+  return (loc and "data" or "gmcp") .. ":" .. pkg .. tail
+end
+
+function Layout:_followToken(el, prop, token)
+  if not self._palette then return end
+  self._palette:follow(token, function(value) el:set({ [prop] = value }) end)
+end
+
+-- --- art: parts, hits and animations ---
+
+function Layout:_wireArt()
+  local a = self._artEl
+  local spec = self._spec
+  if not a then
+    if (spec.parts and #spec.parts > 0) or (spec.hits and #spec.hits > 0) or (spec.animate and #spec.animate > 0) then
+      report.reportDegraded("feature", "art", "not_implemented")
+    end
+    self:_wireAnimations(nil)
+    return
+  end
+  for _, p in ipairs(spec.parts or {}) do
+    for _, at in ipairs({ "fill", "stroke" }) do
+      local v = p[at]
+      if v ~= nil then
+        if isBound(v) and v.token ~= nil then
+          self._partTokens[#self._partTokens + 1] = { ref = p.ref, attr = at, token = v.token }
+        elseif isBound(v) then
+          self._partTokens[#self._partTokens + 1] = { ref = p.ref, attr = at, token = "" }
+          self._partsLast[p.ref] = nil
+        else
+          a:part(p.ref, { [at] = v })
+        end
+      end
+    end
+  end
+  for _, h in ipairs(spec.hits or {}) do
+    self._hitTokens[#self._hitTokens + 1] = { ref = h.ref, hit = h }
+    self:_registerHit(a, h)
+  end
+  self:_wireAnimations(a)
+end
+
+function Layout:_registerHit(a, h)
+  local opts = {}
+  local hover = h.hoverFill
+  if isBound(hover) then hover = self:resolve(hover) end
+  if hover ~= nil then opts.hoverFill = hover end
+  if h.downScale ~= nil then opts.downScale = h.downScale end
+  if h.name ~= nil then opts.name = h.name end
+  if h.key ~= nil then opts.key = h.key end
+  if h.value ~= nil then opts.value = h.value end
+  a:hit(h.ref, opts, function(e)
+    local v = e.value or {}
+    local ev = { key = core.nullish(v.key, core.nullish(h.value, h.ref)), id = h.ref, value = v.value, x = v.x, y = v.y }
+    self:_runActions(h.on or {}, ev, nil)
+  end)
+end
+
+function Layout:_wireAnimations(_)
+  for _, an in ipairs(self._spec.animate or {}) do
+    local key = an.ref .. "|" .. an.effect
+    local nodeId = self.id .. ":" .. an.ref
+    local rec = { when = an.when, whenIn = an.whenIn, effect = an.effect, period = an.period, target = self._byId[nodeId] and nodeId or "", stop = nil, ref = an.ref }
+    if self._animByKey[key] then
+      for i, r in ipairs(self._animList) do
+        if r == self._animByKey[key] then self._animList[i] = rec end
+      end
+    else
+      self._animList[#self._animList + 1] = rec
+    end
+    self._animByKey[key] = rec
+  end
+end
+
+-- --- widget definitions ---
+
+function Layout:_buildDefInstance(def, n, props, _)
+  local rest = core.omit(props, "src")
+  local el = ArtElement.new(core.merge(rest, { src = def.art, alt = def.id }))
+  local inst = DefInstance.new(self, def, n, el)
+  self._instances[#self._instances + 1] = inst
+  for _, h in ipairs(def.hits or {}) do
+    local hv = h.hoverFill
+    el:hit(h.ref, { hoverFill = (not isBound(hv)) and hv or nil, name = h.name, value = h.value }, function(e)
+      local v = e.value or {}
+      local ev = { key = core.nullish(v.key, core.nullish(h.value, h.ref)), id = h.ref, value = v.value, x = v.x, y = v.y }
+      for _, a in ipairs(h.on or {}) do
+        if a.emit then self:_emitOn(el, a.emit, ev) else self:_runActions({ a }, ev, el) end
+      end
+    end)
+  end
+  return el
+end
+
+--- @internal Raises an event on an element, as the host would; its actions and listeners run.
+function Layout:_emitOn(el, name, ev)
+  local evt = { type = name, target = el, value = ev.value, key = ev.key, item = ev.value, x = ev.x, y = ev.y }
+  dispatchEvent(el, evt)
+end
+
+-- --- actions (3.2.6, amendments A2 and A3) ---
+
+function Layout:_wireActions(el, actions)
+  local byEvent = {}
+  local order = {}
+  for _, a in ipairs(actions) do
+    local l = byEvent[a.event]
+    if not l then
+      l = {}
+      byEvent[a.event] = l
+      order[#order + 1] = a.event
+    end
+    l[#l + 1] = a
+  end
+  for _, event in ipairs(order) do
+    local list = byEvent[event]
+    el:on(event, function(e)
+      if e.target ~= el and e.key == nil and event ~= "click" then return end
+      self:_runActions(list, eventOf(e, el), el)
+    end)
+  end
+end
+
+function Layout:_runActions(list, ev, use)
+  for _, a in ipairs(list) do
+    if a.emit ~= nil then
+      if use then self:_emitOn(use, a.emit, ev) end
+    elseif a.show ~= nil then
+      self:show(tostring(self:resolve(a.show, { event = ev })))
+    elseif a.set ~= nil then
+      local c = find(a.set, ":", 1, true)
+      local path
+      if c then path = sub(a.set, c + 1) else path = (string.gsub(a.set, "^ui%.", "")) end
+      M.ui.set(path, self:resolve(a.to, { event = ev }))
+    elseif a.cmd ~= nil then
+      local args = {}
+      if a.args ~= nil then args = self:_resolveArgs(a.args, ev) end
+      (self._opts.send or defaultSend)(a.cmd, args)
+    end
+  end
+end
+
+--- Runs an element's event programmatically: the same path a host event takes. For scripts, tests, and a
+--- keyboard fallback on a host without hit regions.
+--- @param node string The node's id as written in the layout (`hull`), or its path (`0.1`).
+--- @param name string The event name.
+--- @param payload table|nil `{ key, value, x, y }`.
+function Layout:event(node, name, payload)
+  local el = self._byId[self.id .. ":" .. node] or self._byId[node]
+  if not el then return end
+  local ev = core.copy(payload or {})
+  ev.id = el.id
+  self:_emitOn(el, name, ev)
+end
+
+--- Finds an element of the layout by the id written in the layout.
+--- @param id string The node id.
+--- @return Element|nil The element.
+function Layout:element(id)
+  return self._byId[self.id .. ":" .. id] or self._byId[id]
+end
+
+-- --- the recompute ---
+
+--- Recomputes everything that depends on data: the palette, colours that follow tokens, the values of
+--- `{ fn }` bindings, package-drawn widgets and effects. It runs once per call; script data changes should call it
+--- once per turn (`watch` does). Values are written only when they changed.
+--- @return Layout This layout.
+function Layout:refresh()
+  if self._dead or self._refreshing then return self end
+  self._refreshing = true
+  local ok, err = pcall(function() self:_refresh() end)
+  self._refreshing = false
+  if not ok then error(err, 0) end
+  return self
+end
+
+function Layout:_refresh()
+  local snap = self:snapshot()
+  -- 1. the palette
+  local pal = self._palette
+  if pal then
+    local by = self._spec.palettes.by
+    local key = nil
+    if by then key = lookup(self:_doc(by.pkg), by.path) end
+    local changed = pal:use(key == nil and pal.spec.default or tostring(key))
+    if changed or not self._paletteApplied then
+      self._paletteApplied = true
+      pal:_apply()
+      self:_applyPartTokens()
+      if self._opts.themeState and abi.wm.theme.state then abi.wm.theme.state(pal.key) end
+      local a = self._artEl
+      if a then
+        for _, h in ipairs(self._hitTokens) do
+          if isBound(h.hit.hoverFill) then self:_registerHit(a, h.hit) end
+        end
+      end
+    end
+  end
+  -- 2. derived values of { fn } bindings
+  for _, name in ipairs(self._fnList) do
+    local fn = self._opts.fns and self._opts.fns[name]
+    if fn then
+      local okf, v = pcall(fn, snap)
+      if not okf then
+        abi.log("error", "cairn.layout: " .. name .. ": " .. tostring(v))
+      else
+        local j = ser(v)
+        if self._fnLast[name] ~= j then
+          self._fnLast[name] = j
+          data.data.set(fnPath(self.id, name), v)
+        end
+      end
+    end
+  end
+  -- 2b. templates the host cannot evaluate natively (A11 degrade path)
+  for _, t in ipairs(self._tplList) do
+    local text = tpl.render(t.value, function(pkg, path) return lookup(self:_doc(pkg), path) end)
+    if self._fnLast[t.name] ~= text then
+      self._fnLast[t.name] = text
+      data.data.set(fnPath(self.id, t.name), text)
+    end
+  end
+  -- 3. package-drawn widgets
+  for _, inst in ipairs(self._instances) do inst:update() end
+  -- 4. effects
+  self:_runAnimations()
+  -- 5. slots keep their content current
+  for _, view in ipairs(self._childOrder) do self._children[view]:refresh() end
+end
+
+function Layout:_applyPartTokens()
+  local a = self._artEl
+  if not a or not self._palette then return end
+  for _, pt in ipairs(self._partTokens) do
+    if pt.token ~= "" then
+      local value = self._palette:token(pt.token)
+      if value ~= nil then
+        local k = pt.ref .. "|" .. pt.attr
+        if self._partsLast[k] ~= value then
+          self._partsLast[k] = value
+          a:part(pt.ref, { [pt.attr] = value })
+        end
+      end
+    end
+  end
+end
+
+function Layout:_runAnimations()
+  local a = self._artEl
+  for _, an in ipairs(self._animList) do
+    local on
+    if an.whenIn and #an.whenIn > 0 then
+      -- when-in: plays while the bound value, as text and ignoring case, is one of the listed strings
+      local raw = self:resolve(an.when)
+      on = false
+      if raw ~= nil then
+        local text = string.lower(tpl.valueText(raw))
+        for _, w in ipairs(an.whenIn) do
+          if string.lower(w) == text then on = true break end
+        end
+      end
+    else
+      on = truthy(self:resolve(an.when))
+    end
+    if on and an.stop == nil then
+      if an.target ~= "" then
+        local el = self._byId[an.target]
+        local h = el:effect(an.effect, { period = an.period })
+        an.stop = function() h:stop() end
+      elseif a then
+        an.stop = a:groupEffect(an.ref, an.effect, { period = an.period })
+      else
+        an.stop = function() end
+      end
+    elseif not on and an.stop ~= nil then
+      an.stop()
+      an.stop = nil
+    end
+  end
+end
+
+--- Subscribes the layout to a script's data events: every package the layout reads, and every local one,
+--- refreshes it. Returns a function that removes the subscriptions.
+--- @param g table The script's `gnext` object (`gnext:on("data", pkg, fn)`, `gnext:off(handle)`).
+--- @return function Stops watching.
+function Layout:watch(g)
+  local handles = {}
+  local queued = false
+  local function kick()
+    if queued then return end
+    queued = true
+    core.defer(function()
+      queued = false
+      self:refresh()
+    end)
+  end
+  local seen = {}
+  local all = {}
+  for _, p in ipairs(self.reads) do
+    if not seen[p] then seen[p] = true all[#all + 1] = p end
+  end
+  for _, p in ipairs(self._opts.reads or {}) do
+    if not seen[p] then seen[p] = true all[#all + 1] = p end
+  end
+  for _, p in ipairs(all) do
+    if not self._local[p] then handles[#handles + 1] = g:on("data", p, kick) end
+  end
+  return function()
+    for _, h in ipairs(handles) do
+      if g.off then g:off(h) end
+    end
+  end
+end
+
+-- --- views and slots (A6) ---
+
+--- Draws another view in this layout's slot (the slot whose region is `main`) and calls `onShow`. The view
+--- is a layout of `opts.views`; it is loaded once and kept. `Nav:views` is republished with the view marked
+--- active, in the order of `opts.viewOrder` (a list of names; a Lua table has no order, so the default is alphabetical).
+--- @param view string The view's name.
+--- @return Layout This layout.
+function Layout:show(view)
+  local entry = self._opts.views and self._opts.views[view]
+  self._shown = view
+  if entry then
+    local child = self._children[view]
+    if not child then
+      local spec, fns = entry, nil
+      if entry.layout then
+        spec = entry.layout
+        fns = entry.fns
+      end
+      local o = core.copy(self._opts)
+      o.fns = fns or self._opts.fns
+      o._inSlot = true
+      child = Layout.new(spec, o)
+      self._children[view] = child
+      self._childOrder[#self._childOrder + 1] = view
+    end
+    for _, s in ipairs(self._slots) do
+      if s.region == "main" then s:fill(child) end
+    end
+    child:refresh()
+  end
+  if self._opts.views then
+    local list = {}
+    for _, name in ipairs(self._opts.viewOrder or sortedKeys(self._opts.views)) do
+      list[#list + 1] = { name = name, title = string.upper(sub(name, 1, 1)) .. sub(name, 2), active = name == view }
+    end
+    local nav = { views = list }
+    if self._opts.views[view] ~= nil then
+      nav.active = { name = view, title = string.upper(sub(view, 1, 1)) .. sub(view, 2) }
+    end
+    publish("Nav", nav)
+  end
+  if self._opts.onShow then self._opts.onShow(view) end
+  return self
+end
+
+--- The name of the view shown in the layout's slot, or nil.
+Layout._getters.shown = function(self) return self._shown end
+
+--- The name of the palette in force, or nil if the layout has none.
+--- @return string|nil The palette's name.
+function Layout:palette()
+  if self._palette then return self._palette.key end
+  return nil
+end
+
+--- The layout's palette object, or nil.
+Layout._getters.palettes = function(self) return self._palette end
+
+--- Adds the layout's root to a container (a window or a slot).
+--- @param target Container The container.
+--- @return Layout This layout.
+--- @raise `TEXTPORT_REQUIRED` for a layout whose screen says `textport="none"` that is not in a slot.
+function Layout:mount(target)
+  if self._spec.screens[1].textport == "none" and not self._opts._inSlot and not core.isa(target, Slot) then
+    error(errors.CairnError("TEXTPORT_REQUIRED", "layout " .. self.id .. ' has textport="none" and must be drawn in a slot'), 0)
+  end
+  target:add(self.root)
+  self._mounted = true
+  core.flush()
+  return self
+end
+
+--- Removes the layout's root from its container.
+--- @return Layout This layout.
+function Layout:unmount()
+  if self.root.parent then self.root.parent:remove(self.root) end
+  self._mounted = false
+  return self
+end
+
+--- Stops effects, removes the root and forgets the layout.
+function Layout:destroy()
+  self._dead = true
+  for _, an in ipairs(self._animList) do
+    if an.stop then an.stop() end
+  end
+  for _, view in ipairs(self._childOrder) do self._children[view]:destroy() end
+  self.root:dispose()
+  liveSet[self] = nil
+  for i, l in ipairs(liveList) do
+    if l == self then
+      table.remove(liveList, i)
+      break
+    end
+  end
+end
+
+-- --- a widget definition in use ---
+
+function DefInstance:_init(layout, def, node, el)
+  self.layout = layout
+  self.def = def
+  self.node = node
+  self.el = el
+  self._last = {}
+  self._wired = {}
+end
+
+function DefInstance:_props()
+  local out = {}
+  for _, p in ipairs(self.def.props or {}) do out[p.name] = p.default end
+  local raw = self.node.props or {}
+  for _, k in ipairs(sortedKeys(raw)) do out[k] = self.layout:resolve(raw[k]) end
+  return out
+end
+
+function DefInstance:_attrs(m, ctx)
+  local out = {}
+  for _, k in ipairs(sortedKeys(m)) do
+    local v = self.layout:resolve(m[k], ctx)
+    if type(v) == "string" and sub(v, 1, 1) == "@" then
+      local t = self.layout:resolve({ token = sub(v, 2) })
+      if t ~= nil then v = t end
+    end
+    if v ~= nil and v ~= json.null then out[k] = v end
+  end
+  return out
+end
+
+function DefInstance:update()
+  local prop = self:_props()
+  for _, p in ipairs(self.def.parts or {}) do
+    local attrs = self:_attrs(p.attrs, { prop = prop, ref = p.ref })
+    local k = "part|" .. tostring(p.ref)
+    local j = ser(attrs)
+    if self._last[k] ~= j then
+      self._last[k] = j
+      self.el:part(p.ref, attrs)
+    end
+  end
+  for _, rep in ipairs(self.def.repeats or {}) do
+    local rows = rowList(self.layout:resolve(rep.rows, { prop = prop }))
+    local out = {}
+    for i, r in ipairs(rows) do
+      local ctx = { prop = prop, row = r.value, key = r.key, index = i - 1 }
+      local row = { key = r.key, value = r.value, clickable = #(rep.on or {}) > 0 }
+      local parts = {}
+      for _, p in ipairs(rep.parts or {}) do
+        local c2 = core.copy(ctx)
+        c2.ref = p.ref or ""
+        local attrs = self:_attrs(p.attrs, c2)
+        if p.ref and p.ref ~= "" then
+          parts[#parts + 1] = { ref = p.ref, attrs = attrs }
+        else
+          local selfAttrs = row.self or {}
+          for k2, v2 in pairs(attrs) do selfAttrs[k2] = v2 end
+          row.self = selfAttrs
+        end
+      end
+      if #parts > 0 then row.parts = parts end
+      out[i] = row
+    end
+    local k = "rep|" .. rep.ref
+    local j = ser(out)
+    if self._last[k] ~= j then
+      self._last[k] = j
+      self.el:repeatGroup(rep.ref, out)
+      self:_wireRowHits(rep)
+    end
+  end
+end
+
+function DefInstance:_wireRowHits(rep)
+  if self._wired[rep.ref] or not (rep.on and #rep.on > 0) then return end
+  self._wired[rep.ref] = true
+  self.el:on("hit", function(e)
+    local v = e.value or {}
+    if v["repeat"] ~= rep.ref then return end
+    local ev = { key = v.key, id = self.node.id, value = v.value, x = v.x, y = v.y }
+    for _, a in ipairs(rep.on or {}) do
+      if a.emit then self.layout:_emitOn(self.el, a.emit, ev) end
+    end
+  end)
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Entry points.
+
+--- Builds a layout from its compiled form.
+---
+--- The first screen becomes an element tree: containers (`vbox`, `hbox`, `grid`) become stacks and grids with
+--- their weights, sizes, gaps and padding; widgets are made with cairn's own constructors; bound values are
+--- bound natively (`gmcp:` for wire data, `data:` for local data) or, for `{ fn }`, recomputed by `refresh` and
+--- written to a derived `data:` path; actions become element listeners; a palette, art with parts and hit
+--- regions, package-drawn widgets and slots are wired as described in docs/layout.md.
+--- @param compiled table The compiled layout.
+--- @param opts table|nil What the layout needs from the script: `data`, `fns`, `send`, `views`, `viewOrder`, `onShow`, `reads`, `themeState`, `recolour`.
+--- @return Layout The loaded layout.
+--- @raise `BAD_LAYOUT` for something that is not a compiled layout.
+--- @usage
+--- local l = cairn.layout.load(spec, { fns = { onAlert = onAlert }, views = views })
+--- l:mount(win)
+--- l:watch(gnext)
+function M.load(compiled, opts)
+  return Layout.new(compiled, opts or {})
+end
+
+--- Loads a layout from whichever form the package has, choosing the cheapest correct one:
+---
+--- 1. the host's own parser (`abi.layout.parse`, a proposed ABI entry) if there is XML and the host has one;
+--- 2. the compiled form, if both are given and the compiled form's `sourceFnv` equals the FNV-1a of the XML
+---    (the compiled form is current), or if only the compiled form is given;
+--- 3. otherwise the XML is parsed in script (`parseXML`). A compiled form whose hash differs is ignored: the XML
+---    was edited by hand since it was compiled.
+---
+--- `Layout.source` says which path was taken.
+--- @param src table `{ xml, compiled }`; `compiled` may be the table or its JSON text.
+--- @param opts table|nil As for `load`.
+--- @return Layout The loaded layout.
+--- @raise `BAD_LAYOUT` when neither form is given; `BAD_XML` for malformed XML.
+function M.loadSource(src, opts)
+  local compiled = src.compiled
+  if type(compiled) == "string" then compiled = json.decode(compiled) end
+  local xml = src.xml
+  if xml == nil and compiled == nil then
+    error(errors.CairnError("BAD_LAYOUT", "loadSource needs xml, compiled, or both"), 0)
+  end
+  local spec, how
+  local native = abi.layout and abi.layout.parse
+  if xml ~= nil and native then
+    local r = native(xml)
+    if type(r) == "string" then r = json.decode(r) end
+    spec, how = r, "native"
+  elseif compiled ~= nil and (xml == nil or compiled.sourceFnv == lx.fnv1a(xml)) then
+    spec, how = compiled, "compiled"
+  else
+    spec, how = lx.parseXML(xml), "parsed"
+  end
+  local l = Layout.new(spec, opts or {})
+  l.source = how
+  return l
+end
+
+return M

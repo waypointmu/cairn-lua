@@ -38,18 +38,14 @@ The compatibility shims live in `src/core.lua`, and nowhere else:
 
 ## Verification
 
-Run from the repository root:
+Run from the repository root, on gopher-lua (Lua 5.1, the WaypointMU runtime) with the runner in this repository:
 
-    lua tests/behaviour.lua
+    cd tools/luarun && go run . ../.. tests/behaviour.lua
 
-No `lua` was on PATH here, so the tests were run on the host's own VM. A scratch Go program, in the
-session scratchpad and not in this repository, requires `github.com/waypointmu/gopher-lua` with a
-`replace` pointing at `/Users/rock/mush/squat/gopher-lua`, sets the global `CAIRN_ROOT` to the
-repository, and runs the script with `DoFile`:
+`tools/luarun` sets the global `CAIRN_ROOT` to the repository and runs the script with `DoFile`. Any other
+Lua 5.1 or 5.4 interpreter works too: `lua tests/behaviour.lua`.
 
-    luarunner <repository root> tests/behaviour.lua
-
-Result on gopher-lua (Lua 5.1): `cairn lua behaviour: 69 passed, 0 failed`.
+Result on gopher-lua (Lua 5.1): `cairn lua behaviour: 75 passed, 0 failed`.
 
 The API reference is checked with `python3 tools/apidoc.py --strict`: 15 modules, 0 undocumented
 exports.
@@ -128,6 +124,17 @@ Each is a deliberate difference of the Lua form; none changes a public name.
     `null`.
 16. **Tests.** cairn-js's `tests/behaviour.mjs` runs on its built bundle. The Lua tests run the
     sources directly, with a loader that maps the module names; there is no build.
+17. **Layouts (`cairn.xml`, `cairn.layout`).** The same behaviour as cairn-js, checked against shared
+    vectors. The Lua-specific forms (colon calls, `repeatGroup`, `core.defer` for microtasks,
+    `opts.viewOrder`, the `Slot:fill` accessor) are listed in `layout.md`. cairn-lua is run on
+    gopher-lua only; Lua 5.4 compatibility is by construction (no bit operators, no 5.1-only calls),
+    not by a run.
+18. **A11: filters, templates, `when-in`, `Nav.active` (proposal).** Conforms / degrades as in cairn-js: native
+    `computed` when `abi.expr.functions` has the functions, else Lua (`feature template`). Evidence: the shared
+    vectors `xml` e20 to e24 and `layout` `template-*`, `animate-when-in*`, `nav-active` (all pass on gopher-lua),
+    and the checks in `tests/layout.lua`. Two differences from cairn-js: `upper` and `lower` are ASCII-only, and an
+    empty Lua table prints as `""` (Lua cannot tell `[]` from `{}`). An unknown filter leaves the attribute fixed (the
+    reference compiler), not a load error as the paper says (the same as cairn-js).
 
 ## Divergences from GMCP+ 3.3.12
 

@@ -1,0 +1,17 @@
+{
+ "name": "d15-empty-attr-and-text",
+ "xml": "<a x=\"\"></a>",
+ "expect": {
+  "name": "a",
+  "attrs": {
+   "x": ""
+  },
+  "attrOrder": [
+   "x"
+  ],
+  "children": [],
+  "text": "",
+  "line": 1,
+  "col": 1
+ }
+}

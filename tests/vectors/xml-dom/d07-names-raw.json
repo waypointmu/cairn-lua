@@ -1,0 +1,29 @@
+{
+ "name": "d07-names-raw",
+ "xml": "<fspace.bar-list a:b=\"1\" xmlns:x=\"u\"><x:y/></fspace.bar-list>",
+ "expect": {
+  "name": "fspace.bar-list",
+  "attrs": {
+   "a:b": "1",
+   "xmlns:x": "u"
+  },
+  "attrOrder": [
+   "a:b",
+   "xmlns:x"
+  ],
+  "children": [
+   {
+    "name": "x:y",
+    "attrs": {},
+    "attrOrder": [],
+    "children": [],
+    "text": "",
+    "line": 1,
+    "col": 38
+   }
+  ],
+  "text": "",
+  "line": 1,
+  "col": 1
+ }
+}

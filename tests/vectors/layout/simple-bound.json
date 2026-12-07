@@ -1,0 +1,290 @@
+{
+ "name": "simple-bound",
+ "layout": {
+  "format": 1,
+  "kind": "layout",
+  "id": "simple",
+  "version": "1.0.0",
+  "sourceFnv": "351647d2",
+  "screens": [
+   {
+    "id": "s",
+    "root": [
+     {
+      "w": "vbox",
+      "id": "root",
+      "props": {
+       "gap": "6",
+       "pad": "4"
+      },
+      "children": [
+       {
+        "w": "label",
+        "id": "name",
+        "props": {
+         "text": {
+          "bind": {
+           "pkg": "Space.Ship.Status",
+           "path": "name"
+          }
+         },
+         "weight": "1",
+         "style": "title"
+        }
+       },
+       {
+        "w": "bar",
+        "id": "hull",
+        "props": {
+         "label": "Hull",
+         "value": {
+          "bind": {
+           "pkg": "Space.Ship.Status",
+           "path": "hull.cur"
+          }
+         },
+         "max": {
+          "bind": {
+           "pkg": "Space.Ship.Status",
+           "path": "hull.max"
+          }
+         },
+         "tone": "ok"
+        }
+       },
+       {
+        "w": "hbox",
+        "id": "buttons",
+        "props": {
+         "gap": "4",
+         "size": "30"
+        },
+        "children": [
+         {
+          "w": "button",
+          "id": "go",
+          "props": {
+           "text": "GO",
+           "size": "80"
+          },
+          "on": [
+           {
+            "event": "click",
+            "cmd": "go.now"
+           }
+          ]
+         },
+         {
+          "w": "label",
+          "props": {
+           "text": "fixed",
+           "show-if": "true"
+          }
+         },
+         {
+          "w": "label",
+          "id": "hidden",
+          "props": {
+           "text": "no",
+           "show-if": "false"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "data": {
+  "Space.Ship.Status": {
+   "name": "SS Booty King",
+   "alert": "green",
+   "hull": {
+    "cur": 80,
+    "max": 100
+   }
+  }
+ },
+ "steps": [
+  {
+   "data": {
+    "Space.Ship.Status": {
+     "name": "Other",
+     "hull": {
+      "cur": 10,
+      "max": 100
+     }
+    }
+   }
+  },
+  {
+   "event": {
+    "node": "simple:go",
+    "name": "click"
+   }
+  }
+ ],
+ "expect": [
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "bind": {
+           "text": "gmcp:Space.Ship.Status.name"
+          },
+          "id": "simple:name",
+          "layout": {
+           "weight": 1
+          },
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "role": "title"
+          },
+          "widget": "label"
+         },
+         {
+          "bind": {
+           "max": "gmcp:Space.Ship.Status.hull.max",
+           "value": "gmcp:Space.Ship.Status.hull.cur"
+          },
+          "id": "simple:hull",
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "label": "Hull",
+           "max": 100,
+           "min": 0,
+           "orientation": "horizontal",
+           "text": "Hull",
+           "tone": "ok",
+           "value": 0
+          },
+          "widget": "gauge"
+         },
+         {
+          "children": [
+           {
+            "id": "simple:go",
+            "layout": {
+             "w": "80u"
+            },
+            "on": [
+             "change",
+             "click",
+             "hide",
+             "show"
+            ],
+            "props": {
+             "text": "GO"
+            },
+            "widget": "button"
+           },
+           {
+            "id": "simple:0.2.1",
+            "on": [
+             "change",
+             "hide",
+             "show"
+            ],
+            "props": {
+             "text": "fixed"
+            },
+            "widget": "label"
+           },
+           {
+            "id": "simple:hidden",
+            "layout": {
+             "hidden": true
+            },
+            "on": [
+             "change",
+             "hide",
+             "show"
+            ],
+            "props": {
+             "text": "no"
+            },
+            "widget": "label"
+           }
+          ],
+          "id": "simple:buttons",
+          "layout": {
+           "dir": "row",
+           "gap": "4u",
+           "h": "30u"
+          },
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "widget": "stack"
+         }
+        ],
+        "id": "simple:root",
+        "layout": {
+         "dir": "col",
+         "gap": "6u",
+         "pad": "4u"
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "widget": "stack"
+       }
+      ],
+      "id": "simple",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:main",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window"
+  },
+  {
+   "n": 1,
+   "op": "step"
+  },
+  {
+   "n": 2,
+   "op": "step"
+  },
+  {
+   "args": {},
+   "op": "send",
+   "verb": "go.now"
+  }
+ ]
+}

@@ -1,0 +1,199 @@
+{
+ "name": "fallback-widgets",
+ "layout": {
+  "format": 1,
+  "kind": "layout",
+  "id": "fb",
+  "version": "1.0.0",
+  "sourceFnv": "ca5b093d",
+  "screens": [
+   {
+    "id": "s",
+    "root": [
+     {
+      "w": "vbox",
+      "id": "root",
+      "children": [
+       {
+        "w": "hologram",
+        "id": "h",
+        "props": {
+         "fallback": "nothing viewscreen label",
+         "text": "x"
+        }
+       },
+       {
+        "w": "mystery",
+        "id": "m",
+        "props": {
+         "label": "Hi"
+        }
+       },
+       {
+        "w": "radar",
+        "id": "r"
+       },
+       {
+        "w": "joystick",
+        "id": "j",
+        "props": {
+         "label": "HELM",
+         "weight": "1"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "steps": [],
+ "expect": [
+  {
+   "items": [
+    {
+     "kind": "widget",
+     "name": "hologram",
+     "reason": "unsupported_widget"
+    }
+   ],
+   "op": "report",
+   "pkg": ""
+  },
+  {
+   "items": [
+    {
+     "kind": "widget",
+     "name": "viewscreen",
+     "reason": "unsupported_widget"
+    }
+   ],
+   "op": "report",
+   "pkg": ""
+  },
+  {
+   "items": [
+    {
+     "kind": "widget",
+     "name": "mystery",
+     "reason": "unsupported_widget"
+    }
+   ],
+   "op": "report",
+   "pkg": ""
+  },
+  {
+   "items": [
+    {
+     "kind": "widget",
+     "name": "joystick",
+     "reason": "unsupported_widget"
+    }
+   ],
+   "op": "report",
+   "pkg": ""
+  },
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "id": "fb:h",
+          "on": [
+           "change",
+           "hide",
+           "select",
+           "show"
+          ],
+          "props": {
+           "columns": [
+            "id",
+            "name",
+            "bearing",
+            "range"
+           ],
+           "rows": [],
+           "text": "x"
+          },
+          "widget": "table"
+         },
+         {
+          "id": "fb:m",
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "text": "Hi"
+          },
+          "widget": "label"
+         },
+         {
+          "id": "fb:r",
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "widget": "radar"
+         },
+         {
+          "id": "fb:j",
+          "layout": {
+           "weight": 1
+          },
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "text": "X    0  Y    0",
+           "tip": "HELM"
+          },
+          "widget": "label"
+         }
+        ],
+        "id": "fb:root",
+        "layout": {
+         "dir": "col"
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "widget": "stack"
+       }
+      ],
+      "id": "fb",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:main",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window"
+  }
+ ]
+}

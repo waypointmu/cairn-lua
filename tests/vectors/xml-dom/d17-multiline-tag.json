@@ -1,0 +1,35 @@
+{
+ "name": "d17-multiline-tag",
+ "xml": "<a\n  x=\"1\"\n  y=\"2\"\n>\n<b/>\n</a>",
+ "expect": {
+  "name": "a",
+  "attrs": {
+   "x": "1",
+   "y": "2"
+  },
+  "attrOrder": [
+   "x",
+   "y"
+  ],
+  "children": [
+   {
+    "text": "\n"
+   },
+   {
+    "name": "b",
+    "attrs": {},
+    "attrOrder": [],
+    "children": [],
+    "text": "",
+    "line": 5,
+    "col": 1
+   },
+   {
+    "text": "\n"
+   }
+  ],
+  "text": "\n\n",
+  "line": 1,
+  "col": 1
+ }
+}

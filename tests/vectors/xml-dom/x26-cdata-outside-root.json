@@ -1,0 +1,9 @@
+{
+ "name": "x26-cdata-outside-root",
+ "xml": "<![CDATA[x]]><a/>",
+ "expectError": {
+  "code": "BAD_XML",
+  "line": 1,
+  "col": 1
+ }
+}

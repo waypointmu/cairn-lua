@@ -1,0 +1,13 @@
+{
+ "name": "d01-minimal",
+ "xml": "<a/>",
+ "expect": {
+  "name": "a",
+  "attrs": {},
+  "attrOrder": [],
+  "children": [],
+  "text": "",
+  "line": 1,
+  "col": 1
+ }
+}

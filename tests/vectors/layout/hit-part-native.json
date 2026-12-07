@@ -1,0 +1,197 @@
+{
+ "name": "hit-part-native",
+ "layout": {
+  "format": 1,
+  "kind": "layout",
+  "id": "hits",
+  "version": "1.0.0",
+  "sourceFnv": "c993d067",
+  "art": "art/frame.svg",
+  "parts": [
+   {
+    "ref": "plain",
+    "fill": "#ff0000"
+   }
+  ],
+  "hits": [
+   {
+    "ref": "alert_pill",
+    "name": "Alert level",
+    "on": [
+     {
+      "event": "click",
+      "cmd": "alert.cycle"
+     }
+    ]
+   },
+   {
+    "ref": "log_btn",
+    "value": "log",
+    "key": "l",
+    "hoverFill": "#ffffff",
+    "downScale": "0.97",
+    "on": [
+     {
+      "event": "click",
+      "set": "UI:log",
+      "to": "true"
+     },
+     {
+      "event": "click",
+      "cmd": "log.open",
+      "args": {
+       "x": {
+        "event": "x"
+       },
+       "y": {
+        "event": "y"
+       },
+       "k": {
+        "event": "key"
+       }
+      }
+     }
+    ]
+   }
+  ],
+  "screens": [
+   {
+    "id": "s",
+    "root": [
+     {
+      "w": "label",
+      "anchor": "t1",
+      "props": {
+       "text": "x"
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "host": {
+  "art": true
+ },
+ "steps": [
+  {
+   "hit": {
+    "node": "hits",
+    "ref": "alert_pill"
+   }
+  },
+  {
+   "hit": {
+    "node": "hits",
+    "ref": "log_btn",
+    "x": 12.5,
+    "y": 7
+   }
+  }
+ ],
+ "expect": [
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "id": "hits:0",
+        "layout": {
+         "anchor": "t1"
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "props": {
+         "text": "x"
+        },
+        "widget": "label"
+       }
+      ],
+      "id": "hits",
+      "on": [
+       "change",
+       "hide",
+       "hit",
+       "show"
+      ],
+      "props": {
+       "alt": "hits",
+       "src": "art/frame.svg"
+      },
+      "widget": "art"
+     }
+    ],
+    "id": "root:main",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window"
+  },
+  {
+   "attrs": {
+    "fill": "#ff0000"
+   },
+   "id": "hits",
+   "op": "art.part",
+   "ref": "plain"
+  },
+  {
+   "id": "hits",
+   "op": "art.hit",
+   "opts": {
+    "name": "Alert level"
+   },
+   "ref": "alert_pill"
+  },
+  {
+   "id": "hits",
+   "op": "art.hit",
+   "opts": {
+    "downScale": "0.97",
+    "hoverFill": "#ffffff",
+    "key": "l",
+    "value": "log"
+   },
+   "ref": "log_btn"
+  },
+  {
+   "n": 1,
+   "op": "step"
+  },
+  {
+   "args": {},
+   "op": "send",
+   "verb": "alert.cycle"
+  },
+  {
+   "n": 2,
+   "op": "step"
+  },
+  {
+   "op": "data.set",
+   "path": "UI",
+   "value": {
+    "log": "true"
+   }
+  },
+  {
+   "args": {
+    "k": "log",
+    "x": 12.5,
+    "y": 7
+   },
+   "op": "send",
+   "verb": "log.open"
+  }
+ ]
+}

@@ -22,6 +22,8 @@ local thememod = require("cairn.theme")
 local wmmod = require("cairn.wm")
 local workspace = require("cairn.workspace")
 local from = require("cairn.from")
+local xmlmod = require("cairn.xml")
+local layoutmod = require("cairn.layout")
 
 local cairn = {}
 
@@ -102,6 +104,10 @@ cairn.Theme = thememod.Theme
 cairn.themes = thememod.themes
 cairn.WindowManager = wmmod.WindowManager
 cairn.wm = wmmod.wm
+
+-- The XML reader (layer 1 of the layout loader).
+cairn.xml = xmlmod
+cairn.layout = layoutmod
 
 -- Workspaces and plain table trees.
 cairn.Workspace = workspace.Workspace

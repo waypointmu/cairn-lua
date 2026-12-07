@@ -1,0 +1,181 @@
+{
+ "name": "animate-when",
+ "layout": {
+  "format": 1,
+  "kind": "layout",
+  "id": "anim",
+  "version": "1.0.0",
+  "sourceFnv": "c414f071",
+  "animate": [
+   {
+    "ref": "pulse_me",
+    "effect": "pulse",
+    "when": {
+     "fn": "onRed"
+    },
+    "period": 1000
+   }
+  ],
+  "screens": [
+   {
+    "id": "s",
+    "root": [
+     {
+      "w": "vbox",
+      "id": "root",
+      "children": [
+       {
+        "w": "label",
+        "id": "pulse_me",
+        "props": {
+         "text": "ALERT"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "host": {
+  "anim": true
+ },
+ "data": {
+  "Space.Ship.Status": {
+   "name": "SS Booty King",
+   "alert": "green",
+   "hull": {
+    "cur": 80,
+    "max": 100
+   }
+  }
+ },
+ "fns": {
+  "onRed": {
+   "eq": [
+    {
+     "get": "Space.Ship.Status:alert"
+    },
+    "red"
+   ]
+  }
+ },
+ "steps": [
+  {
+   "data": {
+    "Space.Ship.Status": {
+     "alert": "red"
+    }
+   }
+  },
+  {
+   "data": {
+    "Space.Ship.Status": {
+     "alert": "red"
+    }
+   }
+  },
+  {
+   "data": {
+    "Space.Ship.Status": {
+     "alert": "green"
+    }
+   }
+  }
+ ],
+ "expect": [
+  {
+   "items": [
+    {
+     "kind": "feature",
+     "name": "art",
+     "reason": "not_implemented"
+    }
+   ],
+   "op": "report",
+   "pkg": ""
+  },
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "id": "anim:pulse_me",
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "text": "ALERT"
+          },
+          "widget": "label"
+         }
+        ],
+        "id": "anim:root",
+        "layout": {
+         "dir": "col"
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "widget": "stack"
+       }
+      ],
+      "id": "anim",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:main",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window"
+  },
+  {
+   "n": 1,
+   "op": "step"
+  },
+  {
+   "name": "pulse",
+   "op": "anim.effect",
+   "opts": {
+    "ms": 0,
+    "period": 1000
+   },
+   "target": "anim:pulse_me"
+  },
+  {
+   "n": 2,
+   "op": "step"
+  },
+  {
+   "n": 3,
+   "op": "step"
+  },
+  {
+   "id": "a1",
+   "op": "anim.stop"
+  }
+ ]
+}

@@ -20,7 +20,9 @@ function M.flush()
 
 *function*
 
-Runs `fn`, then sends all the changes it queued as one batch per tree. Nests safely.
+Runs `fn`, then sends all the changes it queued as one batch per tree. Nests safely. Work that
+was deferred with `cairn.layout`'s helpers (a layout's refresh, art calls after a mount) runs when
+the outermost batch ends, in the order it was deferred, before the last flush.
 
 - `fn`: function The changes to make.
 ```lua

@@ -1,0 +1,17 @@
+{
+ "name": "d18-cdata-crlf",
+ "xml": "<r><![CDATA[a\r\nb]]></r>",
+ "expect": {
+  "name": "r",
+  "attrs": {},
+  "attrOrder": [],
+  "children": [
+   {
+    "text": "a\nb"
+   }
+  ],
+  "text": "a\nb",
+  "line": 1,
+  "col": 1
+ }
+}

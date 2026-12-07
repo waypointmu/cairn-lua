@@ -1,0 +1,177 @@
+{
+ "name": "fn-binding",
+ "layout": {
+  "format": 1,
+  "kind": "layout",
+  "id": "fnb",
+  "version": "1.0.0",
+  "sourceFnv": "3d1f4807",
+  "screens": [
+   {
+    "id": "s",
+    "root": [
+     {
+      "w": "vbox",
+      "id": "root",
+      "children": [
+       {
+        "w": "label",
+        "id": "shout",
+        "props": {
+         "text": {
+          "fn": "shout"
+         }
+        }
+       },
+       {
+        "w": "label",
+        "id": "plain",
+        "props": {
+         "text": {
+          "fn": "count"
+         }
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "data": {
+  "Space.Ship.Status": {
+   "name": "SS Booty King",
+   "alert": "green",
+   "hull": {
+    "cur": 80,
+    "max": 100
+   }
+  }
+ },
+ "fns": {
+  "shout": {
+   "upper": {
+    "get": "Space.Ship.Status:name"
+   }
+  },
+  "count": {
+   "const": 3
+  }
+ },
+ "steps": [
+  {
+   "data": {
+    "Space.Ship.Status": {
+     "name": "SS Booty King",
+     "alert": "green",
+     "hull": {
+      "cur": 80,
+      "max": 100
+     }
+    }
+   }
+  },
+  {
+   "data": {
+    "Space.Ship.Status": {
+     "name": "changed",
+     "alert": "green"
+    }
+   }
+  }
+ ],
+ "expect": [
+  {
+   "op": "data.set",
+   "path": "_fn.fnb.shout",
+   "value": "SS BOOTY KING"
+  },
+  {
+   "op": "data.set",
+   "path": "_fn.fnb.count",
+   "value": 3
+  },
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "bind": {
+           "text": "data:_fn.fnb.shout"
+          },
+          "id": "fnb:shout",
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "widget": "label"
+         },
+         {
+          "bind": {
+           "text": "data:_fn.fnb.count"
+          },
+          "id": "fnb:plain",
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "widget": "label"
+         }
+        ],
+        "id": "fnb:root",
+        "layout": {
+         "dir": "col"
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "widget": "stack"
+       }
+      ],
+      "id": "fnb",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:main",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window"
+  },
+  {
+   "n": 1,
+   "op": "step"
+  },
+  {
+   "n": 2,
+   "op": "step"
+  },
+  {
+   "op": "data.set",
+   "path": "_fn.fnb.shout",
+   "value": "CHANGED"
+  }
+ ]
+}

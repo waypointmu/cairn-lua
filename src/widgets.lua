@@ -6,6 +6,7 @@
 local core = require("cairn.core")
 local data = require("cairn.data")
 local element = require("cairn.element")
+local report = require("cairn.report")
 
 local M = {}
 local Element = element.Element
@@ -13,6 +14,15 @@ local Container = element.Container
 
 -- ---------------------------------------------------------------------------------------------
 -- Widgets.
+
+-- The props a composite widget (slider, joystick, lights) hands to its own root: its id and layout hints.
+local function frameProps(p)
+  local out = {}
+  for _, k in ipairs({ "id", "layout", "visible" }) do
+    if p[k] ~= nil then out[k] = p[k] end
+  end
+  return out
+end
 
 --- A console element. Adds `append` and `clear` to the base element.
 local ConsoleElement = core.class(Element)
@@ -68,9 +78,18 @@ end
 --- @return Element The gauge.
 function M.Gauge(p)
   p = p or {}
-  local g = Element.new("gauge", "gauge", core.merge({ value = 0 }, core.omit(p, "vertical")))
-  if p.vertical then g:_apply("orientation", "vertical") end
-  return g
+  local rest = core.omit(p, "vertical", "orientation", "label")
+  -- GMCP+ 3.2.4 gives a gauge a `label` that is shown on it; the host's `label` is the accessible name.
+  if p.label ~= nil and rest.text == nil then rest.text = p.label end
+  local orient = p.orientation
+  if orient == nil and p.vertical then orient = "vertical" end
+  if orient ~= nil and orient ~= "horizontal" and orient ~= "vertical" then
+    error(require("cairn.errors").CairnError("UNKNOWN_ORIENTATION", "a gauge's orientation is horizontal or vertical: " .. tostring(orient)), 0)
+  end
+  local props = core.merge({ value = 0 }, rest)
+  if p.label ~= nil then props.label = p.label end
+  if orient ~= nil then props.orientation = orient end
+  return Element.new("gauge", "gauge", props)
 end
 
 --- A pressable button.
@@ -330,7 +349,7 @@ M.SliderElement = SliderElement
 function SliderElement:_init(p)
   p = p or {}
   self._changes = {}
-  Container._init(self, "hbox", "row", {})
+  Container._init(self, "hbox", "row", frameProps(p))
   self._min = tonumber(core.nullish(p.min, 0))
   self._max = tonumber(core.nullish(p.max, 100))
   self._step = tonumber(core.nullish(p.step, 1))
@@ -386,7 +405,8 @@ M.JoystickElement = JoystickElement
 
 function JoystickElement:_init(p)
   p = p or {}
-  Element._init(self, "label", "label", {})
+  Element._init(self, "label", "label", frameProps(p))
+  report.reportDegraded("widget", "joystick", "unsupported_widget")
   self._x = 0
   self._y = 0
   if p.label then self:_set("tip", tostring(p.label)) end
@@ -437,7 +457,8 @@ function LightsElement:_init(p)
   p = p or {}
   self._lights = {}
   self._order = {}
-  Element._init(self, "label", "label", {})
+  Element._init(self, "label", "label", frameProps(p))
+  report.reportDegraded("widget", "lights", "unsupported_widget")
   for _, n in ipairs(p.names or {}) do self:set(n, false) end
 end
 
@@ -482,6 +503,7 @@ end
 --- @degrades Draws the contacts as a table (`contacts` rows), not as a drawn view.
 function M.Viewscreen(p)
   p = p or {}
+  report.reportDegraded("widget", "viewscreen", "unsupported_widget")
   return M.Table(core.merge({ items = p.contacts or {}, columns = { "id", "name", "bearing", "range" } }, core.omit(p, "contacts")))
 end
 

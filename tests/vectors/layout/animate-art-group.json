@@ -1,0 +1,145 @@
+{
+ "name": "animate-art-group",
+ "layout": {
+  "format": 1,
+  "kind": "layout",
+  "id": "anima",
+  "version": "1.0.0",
+  "sourceFnv": "f585aa76",
+  "art": "art/frame.svg",
+  "animate": [
+   {
+    "ref": "alert_edge",
+    "effect": "pulse",
+    "when": {
+     "fn": "onRed"
+    },
+    "period": 1000
+   }
+  ],
+  "screens": [
+   {
+    "id": "s",
+    "root": [
+     {
+      "w": "label",
+      "anchor": "t1",
+      "props": {
+       "text": "x"
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "host": {
+  "art": true
+ },
+ "data": {
+  "Space.Ship.Status": {
+   "name": "SS Booty King",
+   "alert": "green",
+   "hull": {
+    "cur": 80,
+    "max": 100
+   }
+  }
+ },
+ "fns": {
+  "onRed": {
+   "eq": [
+    {
+     "get": "Space.Ship.Status:alert"
+    },
+    "red"
+   ]
+  }
+ },
+ "steps": [
+  {
+   "data": {
+    "Space.Ship.Status": {
+     "alert": "red"
+    }
+   }
+  },
+  {
+   "data": {
+    "Space.Ship.Status": {
+     "alert": "green"
+    }
+   }
+  }
+ ],
+ "expect": [
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "id": "anima:0",
+        "layout": {
+         "anchor": "t1"
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "props": {
+         "text": "x"
+        },
+        "widget": "label"
+       }
+      ],
+      "id": "anima",
+      "on": [
+       "change",
+       "hide",
+       "hit",
+       "show"
+      ],
+      "props": {
+       "alt": "anima",
+       "src": "art/frame.svg"
+      },
+      "widget": "art"
+     }
+    ],
+    "id": "root:main",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window"
+  },
+  {
+   "n": 1,
+   "op": "step"
+  },
+  {
+   "id": "anima",
+   "name": "pulse",
+   "op": "art.effect",
+   "opts": {
+    "period": 1000
+   },
+   "ref": "alert_edge"
+  },
+  {
+   "n": 2,
+   "op": "step"
+  },
+  {
+   "id": "e1",
+   "op": "art.stop"
+  }
+ ]
+}

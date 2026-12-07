@@ -1,0 +1,13 @@
+{
+ "name": "d13-bom",
+ "xml": "﻿<a/>",
+ "expect": {
+  "name": "a",
+  "attrs": {},
+  "attrOrder": [],
+  "children": [],
+  "text": "",
+  "line": 1,
+  "col": 1
+ }
+}

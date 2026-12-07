@@ -1,0 +1,29 @@
+{
+ "name": "d11-crlf",
+ "xml": "<r>\r\n<a/>\r\n</r>",
+ "expect": {
+  "name": "r",
+  "attrs": {},
+  "attrOrder": [],
+  "children": [
+   {
+    "text": "\n"
+   },
+   {
+    "name": "a",
+    "attrs": {},
+    "attrOrder": [],
+    "children": [],
+    "text": "",
+    "line": 2,
+    "col": 1
+   },
+   {
+    "text": "\n"
+   }
+  ],
+  "text": "\n\n",
+  "line": 1,
+  "col": 1
+ }
+}

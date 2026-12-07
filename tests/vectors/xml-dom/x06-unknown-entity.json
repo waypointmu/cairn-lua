@@ -1,0 +1,9 @@
+{
+ "name": "x06-unknown-entity",
+ "xml": "<a>&bogus;</a>",
+ "expectError": {
+  "code": "BAD_XML",
+  "line": 1,
+  "col": 4
+ }
+}

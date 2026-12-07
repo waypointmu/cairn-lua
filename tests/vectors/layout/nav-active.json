@@ -1,0 +1,483 @@
+{
+ "name": "nav-active",
+ "layout": {
+  "format": 1,
+  "kind": "layout",
+  "id": "navc",
+  "version": "1.0.0",
+  "sourceFnv": "3aa154a4",
+  "screens": [
+   {
+    "id": "s",
+    "root": [
+     {
+      "w": "vbox",
+      "id": "root",
+      "children": [
+       {
+        "w": "label",
+        "id": "ttl",
+        "props": {
+         "text": {
+          "tpl": [
+           {
+            "bind": {
+             "pkg": "Nav",
+             "path": "active.title"
+            },
+            "filters": [
+             "upper"
+            ]
+           },
+           " VIEW"
+          ]
+         }
+        }
+       },
+       {
+        "w": "label",
+        "id": "nm",
+        "props": {
+         "text": {
+          "bind": {
+           "pkg": "Nav",
+           "path": "active.name"
+          }
+         }
+        }
+       },
+       {
+        "w": "slot",
+        "props": {
+         "region": "main"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "host": {
+  "expr": [
+   "min",
+   "max",
+   "round",
+   "floor",
+   "ceil",
+   "abs",
+   "pct",
+   "str",
+   "upper",
+   "lower",
+   "len",
+   "fmt",
+   "si",
+   "has",
+   "coalesce",
+   "get",
+   "clamp"
+  ]
+ },
+ "views": {
+  "tactical": {
+   "layout": {
+    "format": 1,
+    "kind": "layout",
+    "id": "tactical",
+    "version": "1.0.0",
+    "sourceFnv": "c6810665",
+    "screens": [
+     {
+      "id": "s",
+      "root": [
+       {
+        "w": "vbox",
+        "id": "root",
+        "children": [
+         {
+          "w": "label",
+          "id": "t",
+          "props": {
+           "text": "T"
+          }
+         },
+         {
+          "w": "button",
+          "id": "act",
+          "props": {
+           "text": "DO"
+          },
+          "on": [
+           {
+            "event": "click",
+            "cmd": "tactical.act"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "flight": {
+   "layout": {
+    "format": 1,
+    "kind": "layout",
+    "id": "flight",
+    "version": "1.0.0",
+    "sourceFnv": "a38403d5",
+    "screens": [
+     {
+      "id": "s",
+      "root": [
+       {
+        "w": "vbox",
+        "id": "root",
+        "children": [
+         {
+          "w": "label",
+          "id": "t",
+          "props": {
+           "text": "F"
+          }
+         },
+         {
+          "w": "button",
+          "id": "act",
+          "props": {
+           "text": "DO"
+          },
+          "on": [
+           {
+            "event": "click",
+            "cmd": "flight.act"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ "steps": [
+  {
+   "show": "tactical"
+  },
+  {
+   "show": "flight"
+  },
+  {
+   "show": "nowhere"
+  }
+ ],
+ "expect": [
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "bind": {
+           "text": "='' + upper(v1) + ' VIEW'"
+          },
+          "id": "navc:ttl",
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "scope": {
+            "v1": "data:Nav.active.title"
+           }
+          },
+          "widget": "label"
+         },
+         {
+          "bind": {
+           "text": "data:Nav.active.name"
+          },
+          "id": "navc:nm",
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "widget": "label"
+         },
+         {
+          "id": "navc:0.2",
+          "layout": {
+           "dir": "col"
+          },
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "widget": "stack"
+         }
+        ],
+        "id": "navc:root",
+        "layout": {
+         "dir": "col"
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "widget": "stack"
+       }
+      ],
+      "id": "navc",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:main",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window"
+  },
+  {
+   "n": 1,
+   "op": "step"
+  },
+  {
+   "op": "patch",
+   "patches": [
+    {
+     "index": -1,
+     "node": "navc:0.2",
+     "op": "insert",
+     "sub": {
+      "children": [
+       {
+        "children": [
+         {
+          "id": "tactical:t",
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "text": "T"
+          },
+          "widget": "label"
+         },
+         {
+          "id": "tactical:act",
+          "on": [
+           "change",
+           "click",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "text": "DO"
+          },
+          "widget": "button"
+         }
+        ],
+        "id": "tactical:root",
+        "layout": {
+         "dir": "col"
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "widget": "stack"
+       }
+      ],
+      "id": "tactical",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    }
+   ]
+  },
+  {
+   "op": "data.set",
+   "path": "Nav",
+   "value": {
+    "active": {
+     "name": "tactical",
+     "title": "Tactical"
+    },
+    "views": [
+     {
+      "active": true,
+      "name": "tactical",
+      "title": "Tactical"
+     },
+     {
+      "active": false,
+      "name": "flight",
+      "title": "Flight"
+     }
+    ]
+   }
+  },
+  {
+   "op": "show",
+   "view": "tactical"
+  },
+  {
+   "n": 2,
+   "op": "step"
+  },
+  {
+   "op": "patch",
+   "patches": [
+    {
+     "node": "tactical",
+     "op": "remove"
+    },
+    {
+     "index": -1,
+     "node": "navc:0.2",
+     "op": "insert",
+     "sub": {
+      "children": [
+       {
+        "children": [
+         {
+          "id": "flight:t",
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "text": "F"
+          },
+          "widget": "label"
+         },
+         {
+          "id": "flight:act",
+          "on": [
+           "change",
+           "click",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "text": "DO"
+          },
+          "widget": "button"
+         }
+        ],
+        "id": "flight:root",
+        "layout": {
+         "dir": "col"
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "widget": "stack"
+       }
+      ],
+      "id": "flight",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    }
+   ]
+  },
+  {
+   "op": "data.set",
+   "path": "Nav",
+   "value": {
+    "active": {
+     "name": "flight",
+     "title": "Flight"
+    },
+    "views": [
+     {
+      "active": false,
+      "name": "tactical",
+      "title": "Tactical"
+     },
+     {
+      "active": true,
+      "name": "flight",
+      "title": "Flight"
+     }
+    ]
+   }
+  },
+  {
+   "op": "show",
+   "view": "flight"
+  },
+  {
+   "n": 3,
+   "op": "step"
+  },
+  {
+   "op": "data.set",
+   "path": "Nav",
+   "value": {
+    "views": [
+     {
+      "active": false,
+      "name": "tactical",
+      "title": "Tactical"
+     },
+     {
+      "active": false,
+      "name": "flight",
+      "title": "Flight"
+     }
+    ]
+   }
+  },
+  {
+   "op": "show",
+   "view": "nowhere"
+  }
+ ]
+}

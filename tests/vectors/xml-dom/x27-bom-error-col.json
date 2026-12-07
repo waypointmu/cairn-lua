@@ -1,0 +1,9 @@
+{
+ "name": "x27-bom-error-col",
+ "xml": "﻿<a>",
+ "expectError": {
+  "code": "BAD_XML",
+  "line": 1,
+  "col": 4
+ }
+}

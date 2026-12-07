@@ -1,0 +1,9 @@
+{
+ "name": "x22-entity-no-semicolon",
+ "xml": "<a>&amp</a>",
+ "expectError": {
+  "code": "BAD_XML",
+  "line": 1,
+  "col": 4
+ }
+}

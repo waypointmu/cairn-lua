@@ -1,0 +1,17 @@
+{
+ "name": "d05-cdata",
+ "xml": "<r>a<![CDATA[<b>&amp;]]>c</r>",
+ "expect": {
+  "name": "r",
+  "attrs": {},
+  "attrOrder": [],
+  "children": [
+   {
+    "text": "a<b>&amp;c"
+   }
+  ],
+  "text": "a<b>&amp;c",
+  "line": 1,
+  "col": 1
+ }
+}

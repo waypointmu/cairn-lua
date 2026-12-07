@@ -1,716 +1,1892 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- cairn.mudlet.lua: the cairn host ABI for Mudlet (Lua 5.1, LuaJIT).
+-- cairn.mudlet.lua: the cairn host ABI for Mudlet (5.x, Lua 5.1), built on Geyser.
 --
--- TODO: Needs to be tested against Mudlet. Check every Mudlet and Geyser call named here against
--- the target Mudlet version. Every name was checked against the vendored Geyser files
--- (waypointmu-libs/mudlet-lua/files/lua/geyser) and the engine's lang/lua/mudlet, but no Mudlet
--- install and no Lua interpreter were available, so nothing here has been run.
+-- Tested in Mudlet 5.1.2 on macOS (tests/mudlet.sh). What works, what is approximated and what Mudlet
+-- cannot do is in one place: docs/mudlet.md.
+-- Anything approximated or missing is reported once through abi.gmcp.supportReport (cairn's report
+-- path) and kept in abi.reports, so nothing is silently dropped.
 --
--- Shape: the same table as hosts/cairn.wpmu.lua (wm, anim, workspace, catalogue, callback, log,
--- install), so src/host.lua can point here unchanged.
---
--- Layers. Each entry says which layer it goes through:
---   [Geyser] a Geyser class or method (files/lua/geyser). Geyser calls the Mudlet C functions.
---   [C]      a Mudlet C function called directly. The engine implements each one in
---            lang/lua/mudlet. cecho is GUIUtils.lua.
---   [Lua]    state kept in this file, with no Mudlet object behind it. Bindings and events are
---            routed here.
---   [stub]   degraded: returns the neutral value cairn expects. The reason is in the comment.
+-- How it works. Mudlet has no retained widget tree, so this file keeps cairn's: a record per node
+-- (widget, props, layout, children, bindings) and the Geyser objects drawn for it. A property change
+-- redraws that widget; a structural change (insert, remove, replace, visibility, layout) rebuilds the
+-- container that holds it, so order, grids and tabs stay right.
+
+local ease = require("cairn.ease")
+local expr = require("cairn.expr")
+
+local floor, max, min = math.floor, math.max, math.min
 
 -- ---------------------------------------------------------------------------------------------
--- Helpers.
+-- Reports and logging.
 
--- A degrading entry: returns a neutral value. cairn tolerates these (docs/stubs.md).
-local function neutral(value)
-  return function() return value end
-end
+local abi = { reports = {} }
 
--- A name safe for a Mudlet object name (they are global).
-local function safeName(s)
-  return (tostring(s):gsub("[^%w_]", "_"))
-end
-
--- A wire length (src/element.lua: "12c" for cells, "50%" for percent) as a Geyser constraint.
--- Geyser reads "Nc" (characters) and "N%" (GeyserTests uses "4c" and "40%"). Fractions such as
--- "1fr" have no Geyser form, so they give nil and Geyser's default applies.
-local function geyserLen(v)
-  if v == nil then return nil end
-  local s = tostring(v)
-  if s:match("^%d+%.?%d*c$") or s:match("^%d+%.?%d*%%$") then return s end
-  return nil
-end
-
--- A fraction (0 to 1) as a Geyser percent string.
-local function pct(f)
-  return string.format("%.4f%%", f * 100)
-end
-
--- [C] echo, with cecho (GUIUtils.lua) colouring the level prefix. The text goes through echo,
--- so colour tags inside it are not read.
 local function log(level, text)
   local colour = ({ error = "<red>", warn = "<yellow>", info = "<green>" })[level] or ""
-  cecho(colour .. "[cairn " .. tostring(level) .. "] <reset>")
+  cecho("\n" .. colour .. "[cairn " .. tostring(level) .. "]<reset> ")
   echo(tostring(text) .. "\n")
 end
 
-local warned = {}
-local function warnOnce(key, text)
-  if not warned[key] then
-    warned[key] = true
-    log("info", text)
+local reported = {}
+local function supportReport(pkg, items)
+  for _, it in ipairs(items or {}) do
+    local key = it.kind .. " " .. it.name .. " " .. it.reason
+    if not reported[key] then
+      reported[key] = true
+      abi.reports[#abi.reports + 1] = it
+      log("info", "not fully supported on Mudlet: " .. it.kind .. " " .. it.name .. " (" .. it.reason .. ")")
+      -- Only a game that speaks GMCP+ is told.
+      if type(rawget(_G, "gmcp")) == "table" and gmcp.GNext and sendGMCP and yajl then
+        sendGMCP("GNext.Support.Report " .. yajl.to_string({ package = pkg ~= "" and pkg or nil, items = { it } }))
+      end
+    end
   end
 end
 
--- ---------------------------------------------------------------------------------------------
--- State kept on this side. Mudlet has no retained tree, so cairn's nodes map to Geyser objects
--- here. trees[treeName].nodes[cairnId] = record { id, name, widget, obj, parent, children,
--- props, tree, on, live, binds, inner, rowObjs }.
+local function degraded(kind, name, reason)
+  supportReport("", { { kind = kind, name = name, reason = reason or "not_implemented" } })
+end
 
-local trees = {}        -- tree name -> { nodes = {} }
-local windows = {}      -- window id -> { id, title, surface, screen, z, obj }
-local windowOrder = {}  -- window ids in the order they were opened
-local frames = {}       -- screen name -> { uw, tree }, so a frame can be replaced
-local screens = {}      -- screen name -> true
+-- ---------------------------------------------------------------------------------------------
+-- State.
+
+local trees = {}        -- tree id -> { id, root, uw, screen }
+local windows = {}      -- window id -> { id, title, surface, screen, z, uw, tree, saved }
+local windowOrder = {}
+local frames = {}       -- screen name -> { tree, uw }
+local screens = { main = true }
 local currentScreen = "main"
 local windowZ = 0
-local packageData = {}  -- wm.data: a flat map keyed by path (session only, not saved)
-local bindings = {}     -- source string ("data:x.y", "gmcp:A.B.c") -> list of { rec, prop }
-local gmcpEvents = {}   -- gmcp event name -> true, once its handler is registered
-local wmHandlers = {}   -- functions given to wm.on
-local wmEventsOn = false
-local themes = { plain = { name = "plain", roles = {}, fonts = {}, shapes = {}, sounds = {}, states = { normal = {} } } }
-local currentTheme, themeState = "plain", "normal"
-local callbacks = {}    -- callback id -> cairn function (see abi.callback)
+local packageData = {}
+local wmHandlers = {}
+local callbacks = {}
 local nameSeq = 0
+local mapperRec = nil
+local gmcpEvents = {}
+local workspaces = {}
 
 local function nextName(prefix)
   nameSeq = nameSeq + 1
   return prefix .. nameSeq
 end
 
--- Sends a cairn event to the callback cairn registered for it on this node. rec.on is the node's
--- cairn event table: rec.on[name].callback is the callback id.
-local function dispatch(rec, eventName, value)
-  local spec = rec.on and rec.on[eventName]
-  local f = spec and spec.callback and callbacks[spec.callback]
-  if f then f({ tree = rec.tree, node = rec.id, name = eventName, value = value }) end
+-- Geyser names are global and Mudlet finds native widgets by name, so a name is never used twice:
+-- a deleted widget's late repaint (a button repaints after its own click) must not hit its successor.
+local function part(rec, suffix)
+  return nextName(rec.name .. "_" .. suffix)
 end
 
--- ---------------------------------------------------------------------------------------------
--- Props. Props with no Mudlet form stay in rec.props only.
-
-local function applyProps(rec, props)
-  local obj = rec.obj
-  for k, v in pairs(props) do rec.props[k] = v end
-  local p = rec.props
-
-  if rec.widget == "label" then
-    -- Geyser.Label:echo(message) wraps echo(name, text) [C].
-    if props.text ~= nil then obj:echo(tostring(props.text)) end
-    -- Geyser.Label:setStyleSheet(css) wraps setLabelStyleSheet [C]. fill is the background and
-    -- color the text colour, both as CSS colour values.
-    if props.fill ~= nil or props.color ~= nil then
-      local css = ""
-      if p.fill ~= nil then css = css .. "background-color: " .. tostring(p.fill) .. "; " end
-      if p.color ~= nil then css = css .. "color: " .. tostring(p.color) .. "; " end
-      obj:setStyleSheet(css)
-    end
-    -- setLabelToolTip [C] (engine: lang/lua/mudlet/labelfns.go).
-    if props.tip ~= nil then setLabelToolTip(rec.name, tostring(props.tip)) end
-
-  elseif rec.widget == "gauge" then
-    -- Geyser.Gauge:setValue(current, max, text). The gauge is a Geyser.Container of three labels
-    -- (back, front, text), each made with Geyser.Label:new, which calls createLabel [C].
-    if (props.value ~= nil or props.max ~= nil) and type(p.value) == "number" then
-      obj:setValue(p.value, type(p.max) == "number" and p.max or 100)
-    end
-    if props.text ~= nil then obj:setText(tostring(props.text)) end -- Geyser.Gauge:setText
-    if props.fill ~= nil then
-      local r, g, b = Geyser.Color.parse(tostring(props.fill)) -- GeyserColor.lua
-      if r then obj:setColor(r, g, b) end                       -- Geyser.Gauge:setColor
-    end
-    if props.tip ~= nil then obj:setToolTip(tostring(props.tip)) end -- Geyser.Gauge:setToolTip
-
-  elseif rec.widget == "console" then
-    -- Geyser.MiniConsole:clear wraps clearWindow [C]; each line goes in with Geyser.Window:echo,
-    -- which calls echo(name, text) [C]. Lines are sent whole on each change, so this replaces.
-    if type(props.lines) == "table" then
-      obj:clear()
-      for _, line in ipairs(props.lines) do
-        obj:echo(tostring(line) .. "\n")
-      end
-    end
-
-  elseif rec.widget == "button" then
-    -- Geyser.Button:setMsg(msg) sets the text. A click runs the function set in buildNode.
-    if props.text ~= nil then obj:setMsg(tostring(props.text)) end
-
-  elseif rec.widget == "input" then
-    -- Geyser.CommandLine:clear and append wrap the command line's text [C].
-    if props.value ~= nil then
-      obj:clear()
-      if tostring(props.value) ~= "" then obj:append(tostring(props.value)) end
-    end
-
-  elseif rec.widget == "list" then
-    -- Mudlet has no list widget. The list is a Geyser.ScrollBox holding a Geyser.VBox of
-    -- Geyser.Label rows (one label per row, stacked by the VBox). Rebuilt whenever rows change.
-    if props.rows ~= nil then
-      for _, row in ipairs(rec.rowObjs) do row:delete() end
-      rec.rowObjs = {}
-      for i, row in ipairs(type(props.rows) == "table" and props.rows or {}) do
-        local label = Geyser.Label:new({
-          name = nextName(rec.name .. "_row"), width = "100%", height = "1c", fillBg = 1,
-        }, rec.inner)
-        label:echo(tostring(row.text or ""))
-        local value = row.value
-        label:setClickCallback(function() dispatch(rec, "select", value) end)
-        rec.rowObjs[i] = label
-      end
-    end
+local function silence(o)
+  if o.setState then o.setState = function() return true end end
+  for _, name in ipairs(o.windows or {}) do
+    local child = o.windowList[name]
+    if child then silence(child) end
   end
-  -- Other props (style_*, placeholder, enabled, scope, ...) have no Mudlet form here.
+end
+
+-- Every widget is hidden before it is deleted: hiding works for every native kind (mapper, scroll
+-- box, console, command line), where deleting alone can leave one painted on screen.
+local function trash(o)
+  if not o then return end
+  silence(o)
+  pcall(o.hide, o)
+  o:delete()
+end
+
+local function safeName(s)
+  return (tostring(s):gsub("[^%w_]", "_"))
+end
+
+local function emitWm(e)
+  for _, h in ipairs(wmHandlers) do
+    local ok, err = pcall(h, e)
+    if not ok then log("error", "window manager handler: " .. tostring(err)) end
+  end
 end
 
 -- ---------------------------------------------------------------------------------------------
--- Data binding. Mudlet has no binding, so it is done here. A bound prop is re-applied when its
--- source changes:
---   data:<path> and var:<path>  wm.data.set(path, v) refreshes these, from packageData.
---   gmcp:<Pkg.Path.key>         a Mudlet event, "gmcp.<Pkg.Path>", fires when the GMCP table
---                               changes (the engine's layer_test.go uses this event name). The
---                               value is read from the global gmcp table.
---   cmcp:...                    not fed on Mudlet (no source in this host).
---   =<expr>                     computed values are not evaluated here (skipped).
+-- Themes. A colour is a role of the current theme (or of its current state), else a CSS colour.
 
-local function readPath(root, dotted)
+local themes = {
+  plain = { name = "plain", fonts = {}, shapes = {}, sounds = {},
+    roles = { bg = "#101010", fg = "#e6e6e6", p = "#3a4a6a", s = "#4a4a4a", a = "#7a5cff", alert = "#b33939", ok = "#2f8f4e", warn = "#b8860b", panel = "#1b1b1b" },
+    states = { normal = {}, red = { p = "#a11d1d", s = "#6b1414", panel = "#2a0d0d" } } },
+  lcars = { name = "lcars", fonts = {}, shapes = {}, sounds = {},
+    roles = { bg = "#000000", fg = "#ffcc99", p = "#cc99cc", s = "#9999ff", a = "#ff9900", alert = "#cc4444", ok = "#99cc66", warn = "#ffcc66", panel = "#111122" },
+    states = { normal = {}, red = { p = "#cc2222", s = "#992222", a = "#ff4444" } } },
+}
+local currentTheme, themeState = "plain", "normal"
+
+local function role(name)
+  if name == nil or name == "" then return nil end
+  local t = themes[currentTheme] or themes.plain
+  local st = t.states and t.states[themeState]
+  if st and st[name] then return st[name] end
+  if t.roles and t.roles[name] then return t.roles[name] end
+  if themes.plain.roles[name] then return themes.plain.roles[name] end
+  return tostring(name)
+end
+
+local function css(parts)
+  local out = {}
+  for i = 1, #parts, 2 do
+    if parts[i + 1] ~= nil then out[#out + 1] = parts[i] .. ": " .. tostring(parts[i + 1]) .. ";" end
+  end
+  return table.concat(out, " ")
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Text.
+
+local function escape(s)
+  return (tostring(s == nil and "" or s):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"):gsub("\n", "<br>"))
+end
+
+local function ulen(s)
+  local n = 0
+  for _ in tostring(s):gmatch("[^\128-\191]") do n = n + 1 end
+  return n
+end
+
+local function pad(s, width)
+  s = tostring(s == nil and "" or s)
+  return s .. string.rep(" ", max(0, width - ulen(s)))
+end
+
+local function show(v)
+  if type(v) == "table" then return tostring(v.text or v.label or v.name or v.id or "?") end
+  return expr.format(v)
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Data and bindings. Sources: data:<path>, var:<name>, gmcp:<path>, and "=<expr>".
+
+local function walk(root, dotted)
   local v = root
-  for part in string.gmatch(dotted, "[^%.]+") do
+  for part in tostring(dotted):gmatch("[^%.]+") do
     if type(v) ~= "table" then return nil end
-    v = v[part]
+    local nxt = v[part]
+    if nxt == nil then nxt = v[tonumber(part) or part] end
+    v = nxt
   end
   return v
 end
 
-local function resolveSource(src)
-  local kind, path = src:match("^(%a+):(.+)$")
-  if kind == "data" or kind == "var" then return packageData[path] end
-  if kind == "gmcp" then return readPath(_G.gmcp, path) end
+local function dataGet(path)
+  if packageData[path] ~= nil then return packageData[path] end
+  -- a path inside a stored table: data.set("ops", {target = 1}) then "ops.target"
+  local head, rest = tostring(path), nil
+  while true do
+    local h, tail = head:match("^(.*)%.([^%.]+)$")
+    if not h then return nil end
+    head, rest = h, rest and (tail .. "." .. rest) or tail
+    if packageData[head] ~= nil then return walk(packageData[head], rest) end
+  end
+end
+
+local function vars(rec, name)
+  while rec do
+    local v = rec.props.vars
+    if type(v) == "table" and v[name] ~= nil then return v[name] end
+    rec = rec.parent
+  end
   return nil
 end
 
-local function refreshSource(src)
-  local list = bindings[src]
-  if not list then return end
-  local v = resolveSource(src)
-  for _, b in ipairs(list) do
-    if b.rec.live then applyProps(b.rec, { [b.prop] = v }) end
+local function resolve(source, rec)
+  local kind, path = tostring(source):match("^(%a+):(.+)$")
+  if kind == "data" then return dataGet(path) end
+  if kind == "gmcp" then return walk(rawget(_G, "gmcp"), path) end
+  if kind == "var" then
+    local v = vars(rec, path)
+    if v ~= nil then return v end
+    return dataGet(path)
   end
+  if kind == "cmcp" then
+    degraded("feature", "cmcp bindings")
+    return nil
+  end
+  return dataGet(source)
 end
 
-local function ensureGmcpEvent(path)
-  local prefix = path:match("^(.*)%.[^%.]+$")
-  if not prefix then return end
-  local ev = "gmcp." .. prefix
-  if gmcpEvents[ev] then return end
-  gmcpEvents[ev] = true
-  -- [C] registerAnonymousEventHandler (engine: lang/lua/mudlet/events.go)
-  registerAnonymousEventHandler(ev, function()
-    for src in pairs(bindings) do
-      if src:match("^gmcp:") then refreshSource(src) end
+local compiled = {}
+local function evaluate(source, rec)
+  local f = compiled[source]
+  if f == nil then
+    local ok, result = pcall(expr.compile, source)
+    if not ok then
+      log("error", "bad computed value '" .. source .. "': " .. tostring(result))
+      result = false
     end
+    compiled[source], f = result, result
+  end
+  if not f then return nil end
+  return f(function(name)
+    local scope = rec.props.scope
+    if type(scope) == "table" and scope[name] ~= nil then return resolve(scope[name], rec) end
+    if rec.props[name] ~= nil then return rec.props[name] end
+    local v = vars(rec, name)
+    if v ~= nil then return v end
+    return dataGet(name)
   end)
 end
 
-local function bindRec(rec, prop, src)
-  bindings[src] = bindings[src] or {}
-  table.insert(bindings[src], { rec = rec, prop = prop })
-  rec.binds = rec.binds or {}
-  rec.binds[prop] = src
-  local kind, path = src:match("^(%a+):(.+)$")
-  if kind == "gmcp" then ensureGmcpEvent(path) end
-  applyProps(rec, { [prop] = resolveSource(src) })
+local function boundValue(rec, source)
+  if source:sub(1, 1) == "=" then return evaluate(source:sub(2), rec) end
+  return resolve(source, rec)
 end
 
-local function unbindRec(rec, prop)
-  local src = rec.binds and rec.binds[prop]
-  if not src then return end
-  rec.binds[prop] = nil
-  local list = bindings[src] or {}
-  for i = #list, 1, -1 do
-    if list[i].rec == rec and list[i].prop == prop then table.remove(list, i) end
+-- A prop as it should be drawn: an animation's value, then a binding's, then the set one.
+local function prop(rec, name)
+  if rec.anim and rec.anim[name] ~= nil then return rec.anim[name] end
+  if rec.binds and rec.binds[name] then return boundValue(rec, rec.binds[name]) end
+  return rec.props[name]
+end
+
+local function style(rec, name)
+  local st = rec.props.style
+  if name == "fill" or name == "color" then
+    local v = prop(rec, name)
+    if v ~= nil then return role(v) end
   end
-  if #list == 0 then bindings[src] = nil end
-end
-
-local function unbindAll(rec)
-  for prop in pairs(rec.binds or {}) do unbindRec(rec, prop) end
+  if type(st) == "table" and st[name] ~= nil then return role(st[name]) end
+  return nil
 end
 
 -- ---------------------------------------------------------------------------------------------
--- Node records. A node becomes a Geyser object under its parent's Geyser object.
+-- Events and verbs.
 
--- Widgets built here: label (Geyser.Label), button (Geyser.Button), input (Geyser.CommandLine),
--- gauge (Geyser.Gauge), console (Geyser.MiniConsole), list (Geyser.ScrollBox of rows), frame
--- (Adjustable.Container, movable and resizable), and containers: Geyser.VBox and Geyser.HBox
--- stack their children, Geyser.Container does not (grid, split, tabs).
--- Other widgets (tree, table, map, radar, image, scene, editor, elbow, band) are not created.
-local function unsupportedWidget(widget)
-  warnOnce("widget:" .. tostring(widget),
-    "cairn: widget '" .. tostring(widget) .. "' has no Mudlet form here and is not created")
+-- A verb runs as typed input. Values that fill its {placeholders} are cleaned, so data from a game
+-- cannot add a second command.
+local function runCommand(command, args, value)
+  local missing = false
+  local text = tostring(command):gsub("{([%w_%.]+)}", function(name)
+    local v
+    if type(args) == "table" and args[name] ~= nil then
+      v = args[name]
+      if type(v) == "string" and v:find("^%a+:") then v = resolve(v) end
+    elseif type(value) == "table" then
+      v = walk(value, name)
+    elseif name == "value" or name == "id" then
+      v = value
+    end
+    if v == nil then
+      missing = true
+      return ""
+    end
+    local clean = expr.format(v):gsub("[%c]", " ")
+    local separator = getCommandSeparator and getCommandSeparator() or ";;"
+    if separator ~= "" then clean = clean:gsub((separator:gsub("%p", "%%%0")), " ") end
+    return clean
+  end)
+  if missing then
+    log("warn", "command not sent, a value is missing: " .. tostring(command))
+    return
+  end
+  expandAlias(text)
 end
 
-local buildNode
+local function dispatch(rec, eventName, value)
+  local spec = rec.on and rec.on[eventName]
+  if not spec then return end
+  if spec.command and spec.command ~= "" then runCommand(spec.command, spec.args, value) end
+  local f = spec.callback and callbacks[spec.callback]
+  if f then
+    local ok, err = pcall(f, { tree = rec.tree.id, node = rec.id, name = eventName, value = value })
+    if not ok then log("error", eventName .. " handler: " .. tostring(err)) end
+  end
+end
 
--- Creates the Geyser object for a cairn node under `parent`, then its children.
-buildNode = function(t, treeName, sub, parent)
-  local l = sub.layout or {}
-  local name = safeName(treeName) .. "_" .. safeName(sub.id)
-  local cons = {
-    name = name,
-    width = geyserLen(l.w),
-    height = geyserLen(l.h),
-    hidden = l.hidden and true or false, -- Geyser creates the element hidden
-  }
-  local parentObj = parent and parent.obj or nil
-  local w = sub.widget
-  local obj, widget, container, inner
-  local clickable = false
+-- ---------------------------------------------------------------------------------------------
+-- Layout.
 
-  if w == "frame" then
-    -- Adjustable.Container:new is a Geyser.Container the user can move and resize by its border.
-    widget, container = "frame", true
-    obj = Adjustable.Container:new(cons, parentObj)
-  elseif sub.children then
-    -- Geyser.VBox stacks children in a column and Geyser.HBox in a row. The window root is a
-    -- column (Window:_init sets dir = "col"). Other containers use Geyser.Container.
-    widget, container = w, true
-    if w == "stack" and l.dir == "row" then
-      obj = Geyser.HBox:new(cons, parentObj)
-    elseif w == "stack" then
-      obj = Geyser.VBox:new(cons, parentObj)
-    else
-      obj = Geyser.Container:new(cons, parentObj)
+local SINGLE = { label = true, button = true, input = true, gauge = true, menubar = true, statusbar = true, band = true, row = true }
+local LINE = 22
+
+local function length(v)
+  if v == nil then return nil end
+  local s = tostring(v)
+  if s:find("^%d+%.?%d*c$") or s:find("^%d+%.?%d*%%$") then return s end
+  local px = s:match("^(%d+)px$")
+  if px then return tonumber(px) end
+  return nil
+end
+
+local function fraction(v) return v and tonumber(tostring(v):match("^(%d+%.?%d*)fr$")) end
+
+-- Geyser constraints for a node inside a box that runs `dir` ("col" or "row").
+local function constraints(rec, dir, name)
+  local l = rec.layout
+  local cons = { name = name or rec.name }
+  local w, h = length(l.w), length(l.h)
+  if dir == "col" then
+    if h then
+      cons.height, cons.v_policy = h, Geyser.Fixed
+    elseif fraction(l.h) or l.weight then
+      cons.v_stretch_factor = fraction(l.h) or l.weight
+    elseif SINGLE[rec.widget] then
+      cons.height, cons.v_policy = LINE, Geyser.Fixed
     end
-  elseif w == "label" then
-    -- Geyser.Label:new calls createLabel(windowname, name, x, y, w, h, fillBg) [C].
-    widget, clickable = "label", true
-    cons.fillBg = 1
-    obj = Geyser.Label:new(cons, parentObj)
-  elseif w == "button" then
-    -- Geyser.Button:new. Its press is wired through setClickCallback.
-    widget, clickable = "button", true
-    obj = Geyser.Button:new(cons, parentObj)
-  elseif w == "input" then
-    -- Geyser.CommandLine:new calls createCommandLine [C]. setAction runs on submit.
-    widget = "input"
-    obj = Geyser.CommandLine:new(cons, parentObj)
-  elseif w == "gauge" then
-    -- Geyser.Gauge:new builds its three labels through Geyser.Label:new.
-    widget, clickable = "gauge", true
-    obj = Geyser.Gauge:new(cons, parentObj)
-  elseif w == "console" then
-    -- Geyser.MiniConsole:new calls createMiniConsole(windowname, name, x, y, w, h) [C].
-    widget = "console"
-    obj = Geyser.MiniConsole:new(cons, parentObj)
-  elseif w == "list" then
-    -- No list widget in Geyser: a ScrollBox holding a VBox of rows (rows are labels).
-    widget = "list"
-    obj = Geyser.ScrollBox:new(cons, parentObj)
-    inner = Geyser.VBox:new({ name = name .. "_rows", width = "100%" }, obj)
+    if w then cons.width, cons.h_policy = w, Geyser.Fixed end
   else
-    unsupportedWidget(w)
-    return nil
+    if w then
+      cons.width, cons.h_policy = w, Geyser.Fixed
+    elseif fraction(l.w) or l.weight then
+      cons.h_stretch_factor = fraction(l.w) or l.weight
+    end
+    if h then cons.height, cons.v_policy = h, Geyser.Fixed end
   end
-  if not obj then return nil end
+  if l.gap or l.pad then degraded("feature", "gap and pad spacing") end
+  if l.min_w or l.min_h or l.max_w or l.max_h then degraded("feature", "minimum and maximum sizes") end
+  if l.anchor then degraded("feature", "art anchors", "unsupported_content") end
+  return cons
+end
 
+local function fill(cons)
+  cons.x, cons.y, cons.width, cons.height = 0, 0, "100%", "100%"
+  return cons
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Widgets. Each has make(rec, cons, parent) -> object, and draw(rec) which shows its props.
+
+local widgets = {}
+local build, destroy, rebuild, settle
+
+local function label(name, parent, text, opts)
+  opts = opts or {}
+  local cons = { name = name, fillBg = 1 }
+  for k, v in pairs(opts.cons or {}) do cons[k] = v end
+  local o = Geyser.Label:new(cons, parent)
+  o:setStyleSheet(css({ "background-color", opts.fill or role("panel"), "color", opts.color or role("fg"), "padding-left", "4px" }) .. (opts.extra or ""))
+  o:echo(escape(text))
+  return o
+end
+
+local function button(name, parent, text, onClick, opts)
+  opts = opts or {}
+  local cons = { name = name }
+  for k, v in pairs(opts.cons or {}) do cons[k] = v end
+  local o = Geyser.Button:new(cons, parent)
+  o.msg = escape(text)
+  o.style = "QLabel{" .. css({ "background-color", opts.fill or role("p"), "color", opts.color or role("fg"),
+      "border-radius", opts.square and "0px" or "4px", "border", "1px solid " .. role(opts.square and "bg" or "s") })
+    .. " qproperty-alignment: AlignCenter;}"
+  o:setState("up")
+  o:setClickFunction(onClick)
+  return o
+end
+
+widgets.label = {
+  make = function(rec, cons, parent)
+    cons.fillBg = 1
+    local o = Geyser.Label:new(cons, parent)
+    o:setClickCallback(function() dispatch(rec, "click") end)
+    return o
+  end,
+  draw = function(rec)
+    local o = rec.obj
+    local text = escape(show(prop(rec, "text")))
+    local align = prop(rec, "align")
+    if align == "center" then text = "<center>" .. text .. "</center>"
+    elseif align == "right" or align == "end" then text = "<p align='right'>" .. text .. "</p>" end
+    local fill_, colour = style(rec, "fill") or "transparent", style(rec, "color") or role("fg")
+    if rec.fx then fill_, colour = role("a"), role("bg") end
+    o:setStyleSheet(css({ "background-color", fill_, "color", colour, "padding-left", "4px" }))
+    o:echo(text)
+    local tip = prop(rec, "tip")
+    if tip then setLabelToolTip(o.name, tostring(tip)) end
+  end,
+}
+
+widgets.button = {
+  make = function(rec, cons, parent)
+    local o = Geyser.Button:new(cons, parent)
+    o:setClickFunction(function()
+      if rec.props.toggle then
+        rec.props.state = rec.props.state == "down" and "up" or "down"
+        widgets.button.draw(rec)
+        dispatch(rec, "toggle", rec.props.state == "down")
+        dispatch(rec, "change", rec.props.state == "down")
+      end
+      dispatch(rec, "click")
+    end)
+    return o
+  end,
+  draw = function(rec)
+    local o = rec.obj
+    local down = prop(rec, "state") == "down"
+    local fill_ = style(rec, "fill") or role("p")
+    if down then fill_ = role("a") end
+    if rec.fx then fill_ = role("alert") end
+    o.msg = escape(show(prop(rec, "text")))
+    o.style = "QLabel{" .. css({ "background-color", fill_, "color", style(rec, "color") or role("fg"), "border-radius", "4px",
+      "border", "1px solid " .. role("s") }) .. " qproperty-alignment: AlignCenter;}"
+    o:setState("up")
+    local tip = prop(rec, "tip")
+    if tip then setLabelToolTip(o.name, tostring(tip)) end
+  end,
+}
+
+widgets.gauge = {
+  make = function(rec, cons, parent)
+    if rec.props.orientation == "vertical" then cons.orientation = "vertical" end
+    local o = Geyser.Gauge:new(cons, parent)
+    o.front:setClickCallback(function() dispatch(rec, "click") end)
+    o.back:setClickCallback(function() dispatch(rec, "click") end)
+    return o
+  end,
+  draw = function(rec)
+    local o = rec.obj
+    local lo = tonumber(prop(rec, "min")) or 0
+    local hi = tonumber(prop(rec, "max")) or 100
+    local v = tonumber(prop(rec, "value")) or 0
+    local span = max(hi - lo, 0.000001)
+    local text = prop(rec, "text")
+    local colour = rec.fx and role("alert") or style(rec, "fill") or role("p")
+    o.front:setStyleSheet(css({ "background-color", colour, "border-radius", "3px" }))
+    o.back:setStyleSheet(css({ "background-color", role("panel"), "border", "1px solid " .. role("s"), "border-radius", "3px" }))
+    o:setValue(max(0, min(v - lo, span)), span, "<span style='color:" .. role("fg") .. "'>&nbsp;" .. escape(text and show(text) or expr.format(v) .. " / " .. expr.format(hi)) .. "</span>")
+    local tip = prop(rec, "tip")
+    if tip then o:setToolTip(tostring(tip)) end
+  end,
+}
+
+local function consoleColours(o)
+  local function rgb(c)
+    local r, g, b = Geyser.Color.parse(c)
+    return r or 0, g or 0, b or 0
+  end
+  o:setColor(rgb(role("bg")))
+  setFgColor(o.name, rgb(role("fg")))
+  setBgColor(o.name, rgb(role("bg")))
+end
+
+local function miniConsole(cons, parent)
+  cons.autoWrap = true
+  cons.scrollBar = true
+  cons.fontSize = 10
+  return Geyser.MiniConsole:new(cons, parent)
+end
+
+widgets.console = {
+  make = function(rec, cons, parent) return miniConsole(cons, parent) end,
+  draw = function(rec)
+    local o = rec.obj
+    local lines = prop(rec, "lines")
+    lines = type(lines) == "table" and lines or {}
+    consoleColours(o)
+    o:clear()
+    for _, line in ipairs(lines) do o:echo(show(line) .. "\n") end
+    rec.shown = #lines
+  end,
+}
+
+widgets.input = {
+  make = function(rec, cons, parent)
+    local o = Geyser.CommandLine:new(cons, parent)
+    o:setAction(function(text)
+      rec.props.value = text
+      dispatch(rec, "change", text)
+      dispatch(rec, "submit", text)
+    end)
+    return o
+  end,
+  draw = function(rec)
+    local o = rec.obj
+    local v = prop(rec, "value")
+    o:setStyleSheet("QPlainTextEdit{" .. css({ "background-color", role("panel"), "color", role("fg"), "border", "1px solid " .. role("s") }) .. "}")
+    if v ~= nil and v ~= rec.drawn then
+      o:clear()
+      if tostring(v) ~= "" then o:print(tostring(v)) end
+      rec.drawn = v
+    end
+    if prop(rec, "placeholder") then degraded("feature", "input placeholder") end
+  end,
+  keep = function(rec)
+    local text = rec.obj.getText and rec.obj:getText()
+    if text then rec.props.value = text end
+    rec.drawn = nil
+  end,
+}
+
+widgets.editor = {
+  make = function(rec, cons, parent)
+    local box = Geyser.VBox:new(cons, parent)
+    rec.edit = Geyser.TextEdit:new({ name = part(rec, "text") }, box)
+    if not prop(rec, "readonly") then
+      rec.save = button(part(rec, "save"), box, "Submit", function()
+        local text = rec.edit:getText()
+        rec.props.value = text
+        dispatch(rec, "change", text)
+        dispatch(rec, "submit", text)
+      end, { cons = { height = LINE, v_policy = Geyser.Fixed } })
+    end
+    -- Mudlet has no event for typing in a text box.
+    degraded("feature", "editor change events (Submit button instead)")
+    return box
+  end,
+  draw = function(rec)
+    local v = prop(rec, "value")
+    rec.edit:setStyleSheet("QPlainTextEdit{" .. css({ "background-color", role("panel"), "color", role("fg") }) .. "}")
+    if v ~= nil and v ~= rec.drawn then
+      rec.edit:setText(tostring(v))
+      rec.drawn = v
+    end
+    rec.edit:setReadOnly(prop(rec, "readonly") and true or false)
+    if prop(rec, "lang") then degraded("feature", "editor syntax highlighting") end
+  end,
+  keep = function(rec)
+    rec.props.value = rec.edit:getText()
+    rec.drawn = nil
+  end,
+}
+
+-- Rows of labels in a scrolling box: lists and trees.
+local ROW = 20
+
+local function scroller(rec, cons, parent)
+  return Geyser.ScrollBox:new(cons, parent)
+end
+
+-- The rows fill the box: padded with an empty area when short, narrowed for the scroll bar when long,
+-- so there is never a horizontal one. Sizes are only final once the box is laid out (see settle).
+local function sizeRows(rec)
+  if not rec.obj or not rec.entries then return end
+  trash(rec.inner)
+  local width, height = rec.obj.get_width(), rec.obj.get_height()
+  local content = #rec.entries * ROW
+  local inner = max(width - (content > height and 18 or 2), 1)
+  rec.inner = Geyser.VBox:new({ name = part(rec, "rows"), x = 0, y = 0, width = inner, height = max(content, height - 2, 1) }, rec.obj)
+  rec.rows = {}
+  for i, e in ipairs(rec.entries) do
+    local row = label(part(rec, "row"), rec.inner, e.text, {
+      cons = { height = ROW, v_policy = Geyser.Fixed },
+      fill = e.selected and role("p") or role("panel"),
+    })
+    row:setClickCallback(e.click)
+    rec.rows[i] = row
+  end
+  if content < height - 2 then
+    label(part(rec, "rest"), rec.inner, "", { cons = { height = height - 2 - content, v_policy = Geyser.Fixed }, fill = role("panel") })
+  end
+end
+
+local function drawRows(rec, entries)
+  rec.entries = entries
+  sizeRows(rec)
+end
+
+local function rowText(rec, r)
+  local columns = rec.props.columns
+  if type(r) == "table" and r.text == nil and type(columns) == "table" then
+    local parts = {}
+    for i, c in ipairs(columns) do parts[i] = show(r[type(c) == "table" and c.key or c]) end
+    return table.concat(parts, "  ")
+  end
+  return show(r)
+end
+
+local function rowValue(r)
+  if type(r) == "table" and r.value ~= nil then return r.value end
+  return r
+end
+
+widgets.list = {
+  make = scroller,
+  draw = function(rec)
+    local rows = prop(rec, "rows")
+    local entries = {}
+    for i, r in ipairs(type(rows) == "table" and rows or {}) do
+      local value = rowValue(r)
+      entries[i] = { text = rowText(rec, r), selected = rec.selected == i, click = function()
+        rec.selected = i
+        widgets.list.draw(rec)
+        dispatch(rec, "select", value)
+      end }
+    end
+    drawRows(rec, entries)
+  end,
+  release = function(rec) rec.inner, rec.entries = nil, nil end,
+}
+
+widgets.tree = {
+  make = scroller,
+  draw = function(rec)
+    local nodes = prop(rec, "nodes")
+    rec.open = rec.open or {}
+    local entries = {}
+    local function add(list, depth, prefix)
+      for i, n in ipairs(type(list) == "table" and list or {}) do
+        local value = rowValue(n)
+        local inner = type(n) == "table" and (n.children or (type(n.value) == "table" and n.value.children)) or nil
+        local key = prefix .. "/" .. i
+        local open = rec.open[key]
+        if open == nil then open = type(n) == "table" and n.expanded == true end
+        local mark = inner and (open and "▾ " or "▸ ") or "  "
+        entries[#entries + 1] = { text = string.rep("    ", depth) .. mark .. rowText(rec, n), selected = rec.selected == key, click = function()
+          rec.selected = key
+          if inner then
+            rec.open[key] = not open
+            widgets.tree.draw(rec)
+            dispatch(rec, "toggle", value)
+          else
+            widgets.tree.draw(rec)
+            dispatch(rec, "select", value)
+          end
+        end }
+        if inner and open then add(inner, depth + 1, key) end
+      end
+    end
+    add(nodes, 0, "")
+    drawRows(rec, entries)
+  end,
+  release = function(rec) rec.inner, rec.entries = nil, nil end,
+}
+
+local function columnsOf(rec, rows)
+  local columns = prop(rec, "columns")
+  local out = {}
+  if type(columns) == "table" and #columns > 0 then
+    for i, c in ipairs(columns) do
+      if type(c) == "table" then
+        out[i] = { key = c.key or c.id or c.name or i, title = c.title or c.label or c.key or c.id or tostring(i) }
+      else
+        out[i] = { key = c, title = tostring(c) }
+      end
+    end
+    return out
+  end
+  local first = rows[1]
+  if type(first) ~= "table" then return { { key = nil, title = "" } } end
+  local keys = {}
+  for k in pairs(first) do keys[#keys + 1] = k end
+  table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+  for i, k in ipairs(keys) do out[i] = { key = k, title = tostring(k) } end
+  return out
+end
+
+widgets.table = {
+  make = function(rec, cons, parent) return miniConsole(cons, parent) end,
+  draw = function(rec)
+    local o = rec.obj
+    local rows = prop(rec, "rows")
+    rows = type(rows) == "table" and rows or {}
+    local columns = columnsOf(rec, rows)
+    local function cell(r, c, i)
+      if type(r) ~= "table" then return show(r) end
+      local v = c.key ~= nil and r[c.key]
+      if v == nil then v = r[i] end
+      return show(v)
+    end
+    local widths = {}
+    for i, c in ipairs(columns) do
+      widths[i] = ulen(c.title)
+      for _, r in ipairs(rows) do widths[i] = max(widths[i], min(ulen(cell(r, c, i)), 40)) end
+    end
+    consoleColours(o)
+    o:clear()
+    local head = {}
+    for i, c in ipairs(columns) do head[i] = pad(c.title, widths[i]) end
+    o:echo(table.concat(head, "  ") .. "\n")
+    local selectable = prop(rec, "selectable") ~= false
+    rec.links = {}
+    for n, r in ipairs(rows) do
+      local line = {}
+      for i, c in ipairs(columns) do line[i] = pad(cell(r, c, i), widths[i]) end
+      local text = table.concat(line, "  ")
+      if selectable then
+        local value = rowValue(r)
+        rec.links[n] = function() dispatch(rec, "select", value) end
+        o:echoLink(text, rec.links[n], "select", true)
+        o:echo("\n")
+      else
+        o:echo(text .. "\n")
+      end
+    end
+    rec.shown = #rows
+  end,
+}
+
+-- A text radar: the centre is "+", north is up, each contact is a numbered mark with a legend.
+widgets.radar = {
+  make = function(rec, cons, parent) return miniConsole(cons, parent) end,
+  draw = function(rec)
+    local o = rec.obj
+    local contacts = prop(rec, "contacts")
+    contacts = type(contacts) == "table" and contacts or {}
+    local range = tonumber(prop(rec, "range"))
+    if not range or range <= 0 then
+      range = 1
+      for _, c in ipairs(contacts) do range = max(range, tonumber(c.range) or 0, math.abs(tonumber(c.x) or 0), math.abs(tonumber(c.y) or 0)) end
+    end
+    local R = 6
+    local grid = {}
+    for y = -R, R do
+      grid[y] = {}
+      for x = -R * 2, R * 2 do
+        local d = math.sqrt((x / 2) ^ 2 + y * y)
+        grid[y][x] = (math.abs(d - R) < 0.5) and "." or " "
+      end
+    end
+    grid[0][0] = "+"
+    local marks = {}
+    for i, c in ipairs(contacts) do
+      local x, y = tonumber(c.x), tonumber(c.y)
+      if not x or not y then
+        local b, r = math.rad(tonumber(c.bearing) or 0), tonumber(c.range) or 0
+        x, y = math.sin(b) * r, math.cos(b) * r
+      end
+      local gx = floor(x / range * R * 2 + 0.5)
+      local gy = floor(-y / range * R + 0.5)
+      local mark = tostring(i <= 9 and i or "*")
+      if grid[gy] and grid[gy][gx] then
+        grid[gy][gx] = mark
+        marks[#marks + 1] = i
+      end
+    end
+    consoleColours(o)
+    o:clear()
+    for y = -R, R do
+      local line = {}
+      for x = -R * 2, R * 2 do line[#line + 1] = grid[y][x] end
+      o:echo(table.concat(line) .. "\n")
+    end
+    rec.links = {}
+    for i, c in ipairs(contacts) do
+      rec.links[i] = function() dispatch(rec, "pick", c) end
+      o:echoLink(string.format("%d %s", i, show(c)), rec.links[i], "pick", true)
+      o:echo("\n")
+    end
+    degraded("widget", "radar (drawn as text)", "unsupported_widget")
+  end,
+}
+
+local function imagePath(src)
+  if type(src) ~= "string" or src == "" then return nil end
+  local path = src
+  if src:sub(1, 1) ~= "/" and not src:find("^%a:[/\\]") then path = getMudletHomeDir() .. "/" .. src end
+  local f = io.open(path, "rb")
+  if not f then return nil end
+  f:close()
+  return path
+end
+
+widgets.image = {
+  make = function(rec, cons, parent)
+    cons.fillBg = 1
+    local o = Geyser.Label:new(cons, parent)
+    o:setClickCallback(function() dispatch(rec, "click") end)
+    return o
+  end,
+  draw = function(rec)
+    local o = rec.obj
+    local path = imagePath(prop(rec, "src"))
+    local alt = prop(rec, "alt")
+    if path then
+      o:setStyleSheet("border-image: url(\"" .. path:gsub("\\", "/"):gsub("\"", "") .. "\");")
+      o:echo("")
+      rec.path = path
+    else
+      o:setStyleSheet(css({ "background-color", role("panel"), "color", role("fg"), "border", "1px dashed " .. role("s") }))
+      o:echo("<center>" .. escape(alt or "picture") .. "</center>")
+      rec.path = nil
+      degraded("package", "image not found: " .. tostring(prop(rec, "src")), "unsupported_content")
+    end
+    if alt then setLabelToolTip(o.name, tostring(alt)) end
+  end,
+}
+
+widgets.scene = {
+  make = function(rec, cons, parent)
+    cons.fillBg = 1
+    degraded("widget", "scene (shows its description)", "unsupported_widget")
+    return Geyser.Label:new(cons, parent)
+  end,
+  draw = function(rec)
+    local alt = prop(rec, "alt")
+    rec.obj:setStyleSheet(css({ "background-color", role("bg"), "color", role("fg"), "border", "1px solid " .. role("s") }))
+    rec.obj:echo("<center>" .. escape((alt and alt ~= "") and alt or "[scene]") .. "</center>")
+  end,
+}
+
+widgets.map = {
+  make = function(rec, cons, parent)
+    -- A profile has one mapper widget.
+    if mapperRec and mapperRec ~= rec and mapperRec.obj then
+      degraded("widget", "second map (Mudlet has one mapper)", "unsupported_widget")
+      cons.fillBg = 1
+      return label(cons.name, parent, "[the map is already shown elsewhere]", { cons = cons })
+    end
+    mapperRec = rec
+    rec.mapper = Geyser.Mapper:new(cons, parent)
+    return rec.mapper
+  end,
+  draw = function() end,
+  release = function(rec)
+    if mapperRec == rec then mapperRec = nil end
+    -- Deleting a Geyser.Mapper leaves an embedded map on screen: it has to be hidden first.
+    if rec.mapper then rec.mapper:hide() end
+    rec.mapper = nil
+  end,
+}
+
+widgets.elbow = {
+  make = function(rec, cons, parent)
+    cons.fillBg = 1
+    return Geyser.Label:new(cons, parent)
+  end,
+  draw = function(rec)
+    local corner = tostring(prop(rec, "corner") or "top-left"):gsub("_", "-")
+    local v, h = corner:match("^(%a+)%-(%a+)$")
+    v, h = v or "top", h or "left"
+    local fill_ = style(rec, "fill") or role(prop(rec, "role") or "p")
+    -- Padding keeps the text clear of the rounded corner.
+    rec.obj:setStyleSheet(css({ "background-color", fill_, "color", role("bg"), "border-" .. v .. "-" .. h .. "-radius", "24px",
+      "padding-left", h == "left" and "26px" or "4px", "padding-right", h == "right" and "26px" or "4px" }))
+    rec.obj:echo(escape(prop(rec, "text") or prop(rec, "label") or ""))
+  end,
+}
+
+widgets.band = {
+  make = widgets.elbow.make,
+  draw = function(rec)
+    local fill_ = style(rec, "fill") or role(prop(rec, "role") or "p")
+    rec.obj:setStyleSheet(css({ "background-color", fill_, "color", role("bg"), "padding-left", "8px" }))
+    rec.obj:echo(escape(prop(rec, "text") or prop(rec, "label") or ""))
+  end,
+}
+
+local function menuItems(menu) return type(menu.items) == "table" and menu.items or {} end
+
+local function closeMenu(rec)
+  if rec.popup then
+    trash(rec.popup)
+    rec.popup = nil
+    rec.popupItems = nil
+  end
+end
+
+local function openMenu(rec, index)
+  local again = rec.popupIndex == index and rec.popup
+  closeMenu(rec)
+  if again then return end
+  local menu = rec.menus[index]
+  local items = menuItems(menu)
+  local anchor = rec.titles[index]
+  local host = rec.tree.uw
+  rec.popup = Geyser.VBox:new({ name = nextName(rec.name .. "_popup"), x = anchor.get_x(), y = anchor.get_y() + anchor.get_height(),
+    width = 200, height = max(1, #items) * ROW }, host)
+  rec.popupIndex = index
+  rec.popupItems = {}
+  for i, it in ipairs(items) do
+    local command = it.command or it.cmd
+    local text = it.sep and "──────────" or (tostring(it.label or command or "") .. ((it.key and it.key ~= "") and ("   " .. it.key) or ""))
+    local off = it.sep or (rec.disabled and rec.disabled[command])
+    local row = label(nextName(rec.name .. "_item"), rec.popup, text, {
+      cons = { height = ROW, v_policy = Geyser.Fixed }, fill = role("s"), color = off and role("panel") or role("fg") })
+    local function pick()
+      if off then return end
+      closeMenu(rec)
+      if rec.onCommand then
+        rec.onCommand(command)
+      else
+        dispatch(rec, "select", command)
+      end
+    end
+    row:setClickCallback(pick)
+    rec.popupItems[i] = pick
+  end
+  raiseWindow(rec.popup.name)
+  for _, name in ipairs(rec.popup.windows) do raiseWindow(name) end
+end
+
+widgets.menubar = {
+  make = function(rec, cons, parent) return Geyser.HBox:new(cons, parent) end,
+  draw = function(rec)
+    closeMenu(rec)
+    for _, t in ipairs(rec.titles or {}) do trash(t) end
+    rec.menus = type(prop(rec, "menus")) == "table" and prop(rec, "menus") or {}
+    rec.titles = {}
+    for i, m in ipairs(rec.menus) do
+      local title = m.label or m.title or "menu"
+      rec.titles[i] = button(part(rec, "menu"), rec.obj, title, function() openMenu(rec, i) end,
+        { cons = { width = ulen(title) * 9 + 28, h_policy = Geyser.Fixed }, square = true })
+    end
+    trash(rec.filler)
+    rec.filler = label(part(rec, "filler"), rec.obj, "", { fill = role("panel") })
+  end,
+  release = function(rec)
+    closeMenu(rec)
+    rec.titles = nil
+    rec.filler = nil
+  end,
+}
+
+widgets.statusbar = {
+  make = function(rec, cons, parent) return Geyser.HBox:new(cons, parent) end,
+  draw = function(rec)
+    for _, s in ipairs(rec.segments or {}) do trash(s) end
+    rec.segments = {}
+    local segments = prop(rec, "segments")
+    for i, s in ipairs(type(segments) == "table" and segments or {}) do
+      local seg = label(part(rec, "seg"), rec.obj, type(s) == "table" and (s.text or "") or s, { fill = role("s") })
+      local id = type(s) == "table" and s.id or i
+      seg:setClickCallback(function() dispatch(rec, "click", id) end)
+      rec.segments[i] = seg
+    end
+  end,
+  release = function(rec) rec.segments = nil end,
+}
+
+-- ---------------------------------------------------------------------------------------------
+-- Containers. fillBox(rec) creates the children inside rec.obj.
+
+local CONTAINERS = { stack = true, row = true, grid = true, split = true, tabs = true, frame = true, window = true }
+
+local function direction(rec)
+  if rec.widget == "row" then return "row" end
+  local d = rec.layout.dir or rec.props.dir
+  if d == "row" then return "row" end
+  if rec.widget == "split" and d ~= "col" and d ~= "column" then return "row" end
+  return "col"
+end
+
+local function boxOf(dir, cons, parent)
+  if dir == "row" then return Geyser.HBox:new(cons, parent) end
+  return Geyser.VBox:new(cons, parent)
+end
+
+local function visible(rec)
+  local out = {}
+  for _, c in ipairs(rec.children) do
+    if not c.layout.hidden then out[#out + 1] = c end
+  end
+  return out
+end
+
+local function template(rec, text)
+  return (tostring(text):gsub("{([%w_%.]+)}", function(n)
+    local v = vars(rec, n:match("^[^%.]+"))
+    if n:find("%.") then v = walk(v, n:match("%.(.*)$")) end
+    return v ~= nil and expr.format(v) or ""
+  end))
+end
+
+local function band(rec, name, parent, value)
+  local text = value
+  if type(value) == "table" then
+    local parts = {}
+    for i, v in ipairs(value) do parts[i] = show(v) end
+    text = table.concat(parts, "   ")
+  end
+  return label(name, parent, template(rec, text), { cons = { height = LINE, v_policy = Geyser.Fixed }, fill = role("p"), color = role("bg") })
+end
+
+local function fillBox(rec)
+  local obj = rec.obj
+  local kids = visible(rec)
+  if rec.widget == "grid" then
+    local cols = max(1, tonumber(rec.layout.cols or rec.props.cols) or 2)
+    rec.parts = {}
+    local rowBox
+    for i, c in ipairs(kids) do
+      if (i - 1) % cols == 0 then
+        rowBox = Geyser.HBox:new({ name = part(rec, "gridrow") }, obj)
+        rec.parts[#rec.parts + 1] = rowBox
+      end
+      build(c, rowBox, "row")
+    end
+    -- Pad the last row, so its cells keep the column width.
+    local rest = #kids % cols
+    if rowBox and rest > 0 then
+      for _ = rest + 1, cols do Geyser.Container:new({ name = part(rec, "gridpad") }, rowBox) end
+    end
+  elseif rec.widget == "tabs" then
+    rec.active = max(1, min(rec.active or 1, #kids))
+    local bar = Geyser.HBox:new({ name = part(rec, "tabbar"), height = LINE, v_policy = Geyser.Fixed }, obj)
+    local titles = type(rec.props.titles) == "table" and rec.props.titles or {}
+    rec.tabs = {}
+    for i, c in ipairs(kids) do
+      local title = titles[i] or c.props.title or c.props.label or ("Tab " .. i)
+      rec.tabs[i] = button(part(rec, "tab"), bar, title, function()
+        rec.active = i
+        rebuild(rec)
+        settle(rec.tree)
+        dispatch(rec, "change", i)
+        dispatch(rec, "select", i)
+      end, { fill = i == rec.active and role("a") or role("s"), square = true })
+    end
+    if kids[rec.active] then build(kids[rec.active], obj, "col") end
+  elseif rec.widget == "frame" then
+    if rec.props.top ~= nil then rec.top = band(rec, part(rec, "top"), obj, rec.props.top) end
+    local nav = rec.props.nav or rec.props.views
+    if type(nav) == "table" and #nav > 0 then
+      local bar = Geyser.HBox:new({ name = part(rec, "nav"), height = LINE, v_policy = Geyser.Fixed }, obj)
+      rec.nav = {}
+      for i, n in ipairs(nav) do
+        local target = type(n) == "table" and (n.screen or n.view or n.id or n.name) or n
+        local text = type(n) == "table" and (n.label or n.title or target) or n
+        rec.nav[i] = button(part(rec, "navb"), bar, text, function() dispatch(rec, "select", target) end,
+          { fill = target == rec.props.current and role("a") or role("s"), square = true })
+      end
+    end
+    for _, c in ipairs(kids) do build(c, obj, "col") end
+    if rec.props.bottom ~= nil then band(rec, part(rec, "bottom"), obj, rec.props.bottom) end
+  else
+    local dir = direction(rec)
+    for _, c in ipairs(kids) do build(c, obj, dir) end
+  end
+end
+
+-- Binding bookkeeping for gmcp: sources. Mudlet raises "gmcp.A" and "gmcp.A.B" when A.B arrives.
+local refreshBindings
+
+local function watchGmcp(path)
+  local at = "gmcp"
+  for part in path:gmatch("[^%.]+") do
+    at = at .. "." .. part
+    if not gmcpEvents[at] then
+      gmcpEvents[at] = true
+      registerAnonymousEventHandler(at, function() refreshBindings() end)
+    end
+  end
+end
+
+local function watch(source)
+  local path = tostring(source):match("^gmcp:(.+)$")
+  if path then watchGmcp(path) end
+end
+
+local function draw(rec)
+  if not rec.obj or CONTAINERS[rec.widget] then return end
+  local w = widgets[rec.widget]
+  if w and w.draw then w.draw(rec) end
+end
+
+build = function(rec, parent, dir, cons)
+  rec.name = nextName(rec.base .. "_v")
+  if cons then cons.name = rec.name else cons = constraints(rec, dir) end
+  if CONTAINERS[rec.widget] then
+    local boxDir = (rec.widget == "grid" or rec.widget == "tabs" or rec.widget == "frame" or rec.widget == "window") and "col" or direction(rec)
+    rec.obj = boxOf(boxDir, cons, parent)
+    fillBox(rec)
+  else
+    local w = widgets[rec.widget]
+    if w then
+      rec.obj = w.make(rec, cons, parent)
+      rec.drawn = nil
+      draw(rec)
+    else
+      degraded("widget", tostring(rec.widget), "unsupported_widget")
+      cons.fillBg = 1
+      rec.obj = label(cons.name, parent, "[widget " .. tostring(rec.widget) .. " is not supported]", { cons = cons })
+    end
+  end
+end
+
+-- Removes the Geyser objects of a node and its children, keeping what the player typed.
+destroy = function(rec, keepObject)
+  for _, c in ipairs(rec.children) do destroy(c, true) end
+  if rec.obj then
+    local w = widgets[rec.widget]
+    if w and w.keep then pcall(w.keep, rec) end
+    if w and w.release then w.release(rec) end
+    if not keepObject then trash(rec.obj) end
+    rec.obj = nil
+  end
+end
+
+-- Deletes everything inside a container and builds its children again.
+rebuild = function(rec)
+  if not rec.obj then
+    if rec.parent then rebuild(rec.parent) end
+    return
+  end
+  for _, c in ipairs(rec.children) do destroy(c, true) end
+  local names = {}
+  for _, n in ipairs(rec.obj.windows or {}) do names[#names + 1] = n end
+  for _, n in ipairs(names) do trash(rec.obj.windowList[n]) end
+  fillBox(rec)
+  if rec.obj.organize then rec.obj:organize() end
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Records.
+
+local function addRecord(tree, spec, parent, index)
   local rec = {
-    id = sub.id, name = name, widget = widget, obj = obj, parent = parent, tree = treeName,
-    container = container, children = {}, props = {}, on = sub.on, live = true,
-    inner = inner, rowObjs = {},
+    id = spec.id, widget = spec.widget, base = safeName(tree.id) .. "_" .. safeName(spec.id), name = safeName(tree.id) .. "_" .. safeName(spec.id),
+    props = {}, layout = {}, children = {}, on = spec.on, binds = {}, parent = parent, tree = tree,
   }
-  t.nodes[sub.id] = rec
-  if parent then parent.children[sub.id] = rec end
-
-  -- Click wiring: label and button, and a gauge through its front label (the Gauge class has no
-  -- click callback of its own).
-  if clickable and widget == "label" then
-    obj:setClickCallback(function() dispatch(rec, "click") end)           -- Geyser.Label
-  elseif clickable and widget == "gauge" then
-    obj.front:setClickCallback(function() dispatch(rec, "click") end)     -- front label of the gauge
-  elseif clickable and widget == "button" then
-    obj:setClickFunction(function() dispatch(rec, "click") end)           -- Geyser.Button
+  for k, v in pairs(spec.props or {}) do rec.props[k] = v end
+  for k, v in pairs(spec.layout or {}) do rec.layout[k] = v end
+  for k, v in pairs(spec.bind or {}) do
+    if v ~= "" then
+      rec.binds[k] = tostring(v)
+      watch(v)
+    end
   end
-  if widget == "input" then
-    obj:setAction(function(text) dispatch(rec, "submit", text) end)       -- Geyser.CommandLine
+  for _, source in pairs(type(rec.props.scope) == "table" and rec.props.scope or {}) do watch(source) end
+  tree.nodes[rec.id] = rec
+  if parent then
+    if index and index >= 0 and index < #parent.children then
+      table.insert(parent.children, index + 1, rec)
+    else
+      table.insert(parent.children, rec)
+    end
   end
-
-  applyProps(rec, sub.props or {})
-  for _, c in ipairs(sub.children or {}) do
-    buildNode(t, treeName, c, rec)
-  end
+  for _, c in ipairs(spec.children or {}) do addRecord(tree, c, rec) end
   return rec
 end
 
--- Removes a record and its descendants from the index, and drops their bindings.
-local function forget(t, rec)
-  rec.live = false
-  unbindAll(rec)
-  t.nodes[rec.id] = nil
-  for _, c in pairs(rec.children) do forget(t, c) end
+local stopAnimationsOf
+
+local function forget(tree, rec)
+  stopAnimationsOf(rec)
+  for _, c in ipairs(rec.children) do forget(tree, c) end
+  tree.nodes[rec.id] = nil
 end
 
--- Applies one batch of cairn patches to a tree. Operations (src/element.lua): insert, remove,
--- replace, set_prop, set_layout, bind.
-local function patch(treeName, patches)
-  local t = trees[treeName]
-  if not t then return end
-  for _, p in ipairs(patches) do
-    local op = p.op
-    if op == "insert" then
-      local parent = t.nodes[p.node]
-      -- Geyser appends the child; cairn's insert index is not honoured.
-      if parent and parent.container then buildNode(t, treeName, p.sub, parent) end
-    elseif op == "remove" then
-      local rec = t.nodes[p.node]
-      if rec then
-        forget(t, rec)
-        if rec.parent then rec.parent.children[rec.id] = nil end
-        rec.obj:delete() -- Geyser.Container:delete (deleteLabel / deleteMiniConsole [C])
-      end
-    elseif op == "replace" then
-      local rec = t.nodes[p.node]
-      if rec and rec.parent then
-        local parent = rec.parent
-        forget(t, rec)
-        parent.children[rec.id] = nil
-        rec.obj:delete()
-        buildNode(t, treeName, p.sub, parent)
-      end
-    elseif op == "set_prop" then
-      local rec = t.nodes[p.node]
-      if rec then applyProps(rec, { [p.prop] = p.value }) end
-    elseif op == "set_layout" then
-      local rec = t.nodes[p.node]
-      if rec then
-        local layout = p.layout or {}
-        if layout.hidden ~= nil then
-          if layout.hidden then rec.obj:hide() else rec.obj:show() end -- hideWindow / showWindow [C]
-        end
-        local w, h = geyserLen(layout.w), geyserLen(layout.h)
-        if w or h then rec.obj:resize(w, h) end -- Geyser.Container:resize, which calls resizeWindow [C]
-      end
-    elseif op == "bind" then
-      local rec = t.nodes[p.node]
-      if rec then
-        local value = p.value
-        if value == nil or value == "" then
-          unbindRec(rec, p.prop)
-        elseif tostring(value):sub(1, 1) == "=" then
-          warnOnce("computed", "cairn: computed bindings are not evaluated on Mudlet (skipped)")
-        else
-          unbindRec(rec, p.prop)
-          bindRec(rec, p.prop, tostring(value))
-        end
+local function detach(rec)
+  local p = rec.parent
+  if not p then return end
+  for i, c in ipairs(p.children) do
+    if c == rec then
+      table.remove(p.children, i)
+      break
+    end
+  end
+end
+
+refreshBindings = function()
+  for _, tree in pairs(trees) do
+    for _, rec in pairs(tree.nodes) do
+      if next(rec.binds) and rec.obj then
+        if CONTAINERS[rec.widget] then rebuild(rec) else draw(rec) end
       end
     end
   end
 end
 
--- ---------------------------------------------------------------------------------------------
--- Windows. Each cairn window is a Geyser.UserWindow: it has a title, floats or docks, and holds a
--- Geyser.VBox that stacks the window's children.
+-- Lists and trees size their rows once their box has its final size.
+settle = function(tree)
+  for _, rec in pairs(tree.nodes) do
+    if rec.entries and rec.obj then sizeRows(rec) end
+    -- The mapper places its own controls for the size it is given, so give it the final one.
+    if rec.mapper and rec.obj then rec.mapper:reposition() end
+  end
+end
 
--- Geyser.UserWindow dock positions (UserWindow:setDockPosition): "l", "r", "t", "b", "floating".
+-- The main console: cairn can append lines to it, not put widgets in it.
+local mainShown = 0
+local function patchMain(patches)
+  for _, p in ipairs(patches) do
+    if p.op == "set_prop" and p.prop == "lines" and type(p.value) == "table" then
+      for i = mainShown + 1, #p.value do echo(show(p.value[i]) .. "\n") end
+      mainShown = #p.value
+    else
+      degraded("feature", "widgets in the main window")
+    end
+  end
+end
+
+local function patch(treeId, patches)
+  if treeId == "cairn_main" then return patchMain(patches) end
+  local tree = trees[treeId]
+  if not tree then return end
+  local dirty, order = {}, {}
+  local redraw, redrawOrder = {}, {}
+  local function structural(rec)
+    if rec and not dirty[rec] then
+      dirty[rec] = true
+      order[#order + 1] = rec
+    end
+  end
+  local function touched(rec)
+    if not redraw[rec] then
+      redraw[rec] = true
+      redrawOrder[#redrawOrder + 1] = rec
+    end
+  end
+  for _, p in ipairs(patches) do
+    local rec = tree.nodes[p.node]
+    if p.op == "insert" then
+      if rec then
+        addRecord(tree, p.sub, rec, p.index)
+        structural(rec)
+      end
+    elseif rec and p.op == "remove" then
+      local parent = rec.parent
+      destroy(rec)
+      forget(tree, rec)
+      detach(rec)
+      structural(parent)
+    elseif rec and p.op == "replace" then
+      local parent, index = rec.parent, nil
+      if parent then
+        for i, c in ipairs(parent.children) do
+          if c == rec then index = i - 1 end
+        end
+        destroy(rec)
+        forget(tree, rec)
+        detach(rec)
+        addRecord(tree, p.sub, parent, index)
+        structural(parent)
+      end
+    elseif rec and p.op == "set_prop" then
+      rec.props[p.prop] = p.value
+      if p.prop == "value" then rec.drawn = nil end
+      if p.prop == "scope" and type(p.value) == "table" then
+        for _, source in pairs(p.value) do watch(source) end
+      end
+      if CONTAINERS[rec.widget] then structural(rec) else touched(rec) end
+    elseif rec and p.op == "set_layout" then
+      local was = rec.layout.hidden and true or false
+      rec.layout = {}
+      for k, v in pairs(p.layout or {}) do rec.layout[k] = v end
+      structural(rec.parent or rec)
+      if was ~= (rec.layout.hidden and true or false) then dispatch(rec, rec.layout.hidden and "hide" or "show") end
+    elseif rec and p.op == "bind" then
+      local source = p.value ~= nil and tostring(p.value) or ""
+      if source == "" then
+        rec.binds[p.prop] = nil
+      else
+        rec.binds[p.prop] = source
+        watch(source)
+      end
+      rec.drawn = nil
+      if CONTAINERS[rec.widget] then structural(rec) else touched(rec) end
+    end
+  end
+  for _, rec in ipairs(order) do
+    if tree.nodes[rec.id] == rec then rebuild(rec) end
+  end
+  for _, rec in ipairs(redrawOrder) do
+    if tree.nodes[rec.id] == rec then draw(rec) end
+  end
+  if #order > 0 then settle(tree) end
+end
+
+-- Builds a tree for a node spec inside a Geyser object.
+local function newTree(id, spec, uw, screen)
+  local tree = { id = id, nodes = {}, uw = uw, screen = screen }
+  trees[id] = tree
+  tree.background = Geyser.Label:new({ name = nextName(safeName(id) .. "_background"), x = 0, y = 0, width = "100%", height = "100%", fillBg = 1 }, uw)
+  tree.background:setStyleSheet(css({ "background-color", role("bg") }))
+  local rootSpec = { id = spec and spec.id or "root", widget = "window", layout = spec and spec.layout, props = spec and spec.props, children = spec and spec.children }
+  if spec and spec.widget == "frame" then rootSpec = { id = "__host_root", widget = "window", children = { spec } } end
+  tree.root = addRecord(tree, rootSpec)
+  tree.root.base = safeName(id) .. "_root"
+  build(tree.root, uw, "col", fill({}))
+  settle(tree)
+  return tree
+end
+
+local function dropTree(id)
+  local tree = trees[id]
+  if not tree then return end
+  destroy(tree.root, true)
+  forget(tree, tree.root)
+  -- A user window is kept by name after it closes, so its contents go now.
+  local names = {}
+  for _, n in ipairs(tree.uw.windows or {}) do names[#names + 1] = n end
+  for _, n in ipairs(names) do trash(tree.uw.windowList[n]) end
+  trees[id] = nil
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Windows.
+
 local dockCodes = { left = "l", right = "r", top = "t", bottom = "b" }
 
-local function closeWindow(id)
+local function closeWindow(id, quiet)
   local w = windows[id]
   if not w then return end
-  trees[id] = nil
-  w.obj:delete() -- Geyser.Container:delete (closes the user window)
+  dropTree(w.tree)
+  w.uw:delete()
   windows[id] = nil
   for i, x in ipairs(windowOrder) do
-    if x == id then table.remove(windowOrder, i) break end
+    if x == id then
+      table.remove(windowOrder, i)
+      break
+    end
   end
+  -- cairn disposes a window when its host says it closed.
+  if not quiet then emitWm({ kind = "window", detail = "close", window = id }) end
 end
 
 local function openWindow(spec, node)
   spec = spec or {}
   local id = (spec.id ~= nil and tostring(spec.id) ~= "") and tostring(spec.id) or nextName("cairn_window_")
-  if windows[id] then closeWindow(id) end
-
+  if windows[id] then closeWindow(id, true) end
   local size, at = spec.size or {}, spec.at or {}
-  local docked = spec.surface == "dock" and dockCodes[spec.dock] ~= nil
-  -- Geyser.UserWindow:new(cons). titleText sets the title; docked = false floats the window.
-  local obj = Geyser.UserWindow:new({
-    name = safeName(id),
-    titleText = spec.title,
-    x = geyserLen(at.x),
-    y = geyserLen(at.y),
-    width = geyserLen(size.w),
-    height = geyserLen(size.h),
-    docked = docked,
-    dockPosition = docked and dockCodes[spec.dock] or nil,
+  local docked = spec.surface == "dock"
+  local uw = Geyser.UserWindow:new({
+    name = safeName(id), titleText = spec.title,
+    x = length(at.x) or "15%", y = length(at.y) or "10%",
+    width = length(size.w) or "60%", height = length(size.h) or "70%",
+    docked = docked, dockPosition = docked and (dockCodes[spec.dock] or "r") or nil,
   })
-  -- The window's children stack in a VBox that fills the user window.
-  local root = Geyser.VBox:new({ name = safeName(id) .. "_root", width = "100%", height = "100%" }, obj)
-
-  local t = { nodes = {} }
-  trees[id] = t
-  local rootId = node and node.id or "root"
-  local rootRec = { id = rootId, name = safeName(id), widget = "stack", obj = root, container = true,
-    children = {}, props = {}, tree = id, live = true, rowObjs = {} }
-  t.nodes[rootId] = rootRec
-  for _, c in ipairs(node and node.children or {}) do
-    buildNode(t, id, c, rootRec)
-  end
-
+  uw:show()
+  newTree(id, node, uw, currentScreen)
   windowZ = windowZ + 1
-  windows[id] = { id = id, title = spec.title or "", surface = spec.surface or "window",
-    screen = currentScreen, z = windowZ, obj = obj }
+  windows[id] = { id = id, title = spec.title or "", surface = spec.surface or "window", screen = currentScreen, z = windowZ, uw = uw, tree = id }
   windowOrder[#windowOrder + 1] = id
+  if spec.surface == "fullscreen" then
+    uw:move("0%", "0%")
+    uw:resize("100%", "100%")
+  elseif spec.surface == "tab" then
+    degraded("feature", "tabbed windows")
+  end
+  if spec.resizable == false or spec.closable == false or spec.minimisable == false then
+    degraded("feature", "fixed windows (resizable, closable, minimisable)")
+  end
   return { id = id, tree = id }
 end
 
-local function emitWm(e)
-  for _, h in ipairs(wmHandlers) do h(e) end
+local function floatAt(w, x, y, width, height)
+  w.uw:setDockPosition("floating")
+  w.uw:move(x, y)
+  if width then w.uw:resize(width, height) end
+  if w.uw.reposition then
+    local tree = trees[w.tree]
+    if tree and tree.root.obj then tree.root.obj:reposition() end
+  end
+end
+
+local function windowOp(id, op, arg)
+  local w = windows[id]
+  if not w then return nil end
+  if op == "close" then
+    closeWindow(id)
+    return nil
+  elseif op == "title" then
+    w.title = arg
+    w.uw:setTitle(tostring(arg))
+  elseif op == "raise" then
+    windowZ = windowZ + 1
+    w.z = windowZ
+    w.uw:show()
+    w.uw:raise()
+  elseif op == "minimise" then
+    w.uw:hide()
+    w.minimised = true
+  elseif op == "restore" then
+    w.uw:show()
+    if w.maximised then floatAt(w, "15%", "10%", "60%", "70%") end
+    w.minimised, w.maximised = false, false
+  elseif op == "maximise" then
+    w.uw:show()
+    floatAt(w, "0%", "0%", "100%", "100%")
+    w.maximised = true
+  elseif op == "dock" then
+    w.surface = "dock"
+    w.uw:setDockPosition(dockCodes[arg] or "r")
+  elseif op == "float" then
+    w.surface = "float"
+    w.uw:setDockPosition("floating")
+    if type(arg) == "table" then w.uw:move(length(arg.x) or "10%", length(arg.y) or "10%") end
+  elseif op == "surface" then
+    w.surface = arg
+    if arg == "float" or arg == "overlay" or arg == "window" then
+      w.uw:setDockPosition("floating")
+      if arg == "overlay" then w.uw:raise() end
+    elseif arg == "fullscreen" then
+      floatAt(w, "0%", "0%", "100%", "100%")
+    elseif arg == "dock" then
+      w.uw:setDockPosition("r")
+    elseif arg == "tab" then
+      degraded("feature", "tabbed windows")
+    end
+  elseif op == "tab" then
+    degraded("feature", "tabbed windows")
+  elseif op == "spec" and type(arg) == "table" then
+    if arg.variants then degraded("feature", "window variants per display") end
+    if arg.title then windowOp(id, "title", arg.title) end
+  end
+  local tree = trees[w.tree]
+  if tree and tree.root.obj then tree.root.obj:reposition() end
+  return nil
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Screens.
+
+local function showScreen(name)
+  currentScreen = name
+  screens[name] = true
+  for _, w in pairs(windows) do
+    if w.screen == name and not w.minimised then w.uw:show() else w.uw:hide() end
+  end
+  for screen, f in pairs(frames) do
+    if screen == name then f.uw:show() else f.uw:hide() end
+  end
+  emitWm({ kind = "screen", detail = "show", screen = name })
+end
+
+local function setFrame(screen, node)
+  local old = frames[screen]
+  if old then
+    dropTree(old.tree)
+    old.uw:delete()
+    frames[screen] = nil
+  end
+  if node == nil then return nil end
+  screens[screen] = true
+  local id = safeName(screen) .. "_frame"
+  local uw = Geyser.UserWindow:new({ name = id, titleText = screen, docked = false, x = "0%", y = "0%", width = "100%", height = "35%" })
+  uw:show()
+  newTree(id, node, uw, screen)
+  frames[screen] = { tree = id, uw = uw }
+  if screen ~= currentScreen then uw:hide() end
+  return id
+end
+
+local function tile(screen, dir, ids)
+  local n = #ids
+  for i, id in ipairs(ids) do
+    local w = windows[id]
+    if w then
+      w.screen = screen
+      w.surface = "tile"
+      local at, share = (i - 1) * 100 / n, 100 / n
+      if dir == "row" then
+        floatAt(w, string.format("%.2f%%", at), "0%", string.format("%.2f%%", share), "100%")
+      else
+        floatAt(w, "0%", string.format("%.2f%%", at), "100%", string.format("%.2f%%", share))
+      end
+      if screen ~= currentScreen then w.uw:hide() end
+    end
+  end
+  degraded("feature", "tiled windows the player can resize together")
+end
+
+local function redrawAll()
+  for _, tree in pairs(trees) do
+    if tree.background then tree.background:setStyleSheet(css({ "background-color", role("bg") })) end
+    rebuild(tree.root)
+    settle(tree)
+  end
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Animation. Mudlet has no animation engine: numeric props are stepped with timers, and the standard
+-- effects flash the widget.
+
+local animations = {}
+local ticking = false
+local NUMERIC = { value = true, max = true, min = true, range = true }
+
+local function finish(a, jump)
+  if a.finished then return end
+  a.finished = true
+  animations[a.id] = nil
+  local rec = a.rec
+  if rec then
+    if a.kind == "effect" then
+      rec.fx = nil
+    else
+      for k, v in pairs(a.to) do
+        if rec.anim then rec.anim[k] = nil end
+        if jump then rec.props[k] = v end
+      end
+    end
+    draw(rec)
+  end
+  for _, fn in ipairs(a.done) do pcall(fn) end
+end
+
+local function step(a, now)
+  local elapsed = (now - a.start) * 1000
+  local rec = a.rec
+  if a.kind == "effect" then
+    if a.ms > 0 and elapsed >= a.ms then return finish(a, true) end
+    local on = (elapsed % a.period) < a.period / 2
+    if on ~= (rec.fx or false) then
+      rec.fx = on or nil
+      draw(rec)
+    end
+    return
+  end
+  elapsed = elapsed - a.delay
+  if elapsed < 0 then return end
+  local ms = max(a.ms, 1)
+  local run = floor(elapsed / ms)
+  if a.loop >= 0 and run > a.loop then return finish(a, true) end
+  local t = (elapsed % ms) / ms
+  if a.yoyo and run % 2 == 1 then t = 1 - t end
+  local k = a.ease(t)
+  rec.anim = rec.anim or {}
+  for name, to in pairs(a.to) do
+    if a.from[name] then rec.anim[name] = a.from[name] + (to - a.from[name]) * k end
+  end
+  draw(rec)
+end
+
+local function tick()
+  local now = getEpoch()
+  local list = {}
+  for _, a in pairs(animations) do list[#list + 1] = a end
+  for _, a in ipairs(list) do
+    if not a.paused and not a.finished then
+      local ok, err = pcall(step, a, now)
+      if not ok then
+        log("error", "animation: " .. tostring(err))
+        finish(a, true)
+      end
+    end
+  end
+  ticking = next(animations) ~= nil
+  if ticking then tempTimer(0.04, tick) end
+end
+
+local function start(a)
+  a.id = nextName("cairn_anim_")
+  a.start = getEpoch()
+  a.done = {}
+  animations[a.id] = a
+  if not ticking then
+    ticking = true
+    tempTimer(0.04, tick)
+  end
+  return a.id
+end
+
+local function recordById(id)
+  for _, tree in pairs(trees) do
+    if tree.nodes[id] then return tree.nodes[id] end
+  end
+  return nil
+end
+
+stopAnimationsOf = function(rec)
+  local list = {}
+  for _, a in pairs(animations) do
+    if a.rec == rec then list[#list + 1] = a end
+  end
+  for _, a in ipairs(list) do
+    a.rec = nil
+    finish(a, false)
+  end
+end
+
+local finished = {}
+
+abi.anim = {
+  available = true,
+  tween = function(target, to, opts)
+    local rec = recordById(target)
+    if not rec then return nil end
+    local from, goal, other = {}, {}, false
+    for k, v in pairs(to or {}) do
+      if NUMERIC[k] and tonumber(v) then
+        goal[k] = tonumber(v)
+        from[k] = tonumber(prop(rec, k)) or 0
+      else
+        other = k
+        rec.props[k] = v
+      end
+    end
+    if other then
+      degraded("feature", "animating " .. tostring(other) .. " (set at once)")
+      draw(rec)
+    end
+    local id = start({ kind = "tween", rec = rec, from = from, to = goal, ms = opts.ms or 200, delay = opts.delay or 0,
+      loop = opts.loop or 0, yoyo = opts.yoyo, ease = ease.easeFn(opts.ease) })
+    return id
+  end,
+  effect = function(target, name, opts)
+    local rec = recordById(target)
+    if not rec then return nil end
+    if name ~= "blink" and name ~= "pulse" then degraded("feature", "effect " .. name .. " (drawn as a flash)") end
+    return start({ kind = "effect", rec = rec, to = {}, ms = opts.ms or 0, period = max(opts.period or 1000, 100) })
+  end,
+  stop = function(id, opts)
+    local a = animations[id]
+    if a then finish(a, not opts or opts.finish ~= false) end
+  end,
+  pause = function(id)
+    local a = animations[id]
+    if a and not a.paused then a.paused = getEpoch() end
+  end,
+  resume = function(id)
+    local a = animations[id]
+    if a and a.paused then
+      a.start = a.start + (getEpoch() - a.paused)
+      a.paused = nil
+    end
+  end,
+  done = function(id, fn)
+    local a = animations[id]
+    if a then a.done[#a.done + 1] = fn else fn() end
+  end,
+}
+
+-- ---------------------------------------------------------------------------------------------
+-- Workspaces: one large window with a menu bar, panes, a status line and a prompt row.
+
+local KEYS = { enter = "Return", esc = "Escape", escape = "Escape", tab = "Tab", space = "Space", delete = "Delete", insert = "Insert", home = "Home", ["end"] = "End" }
+
+local function bindKey(spec, fn)
+  local modifier = 0
+  local key
+  for part in tostring(spec):gmatch("[^%+%-]+") do
+    local p = part:lower()
+    if p == "ctrl" or p == "control" then modifier = modifier + mudlet.keymodifier.Control
+    elseif p == "alt" then modifier = modifier + mudlet.keymodifier.Alt
+    elseif p == "shift" then modifier = modifier + mudlet.keymodifier.Shift
+    else key = mudlet.key[KEYS[p] or (p:match("^f%d+$") and p:upper()) or (#p == 1 and p:upper())] end
+  end
+  if not key then
+    degraded("feature", "key " .. tostring(spec))
+    return nil
+  end
+  if modifier == 0 then return tempKey(key, fn) end
+  return tempKey(modifier, key, fn)
+end
+
+local function paneSpec(pane, id)
+  if pane.node then return pane.node end
+  local children = {}
+  for i, c in ipairs(pane.children or {}) do
+    local spec = paneSpec(c, id .. "_" .. i)
+    local size = pane.sizes and pane.sizes[i]
+    local copy = {}
+    for k, v in pairs(spec) do copy[k] = v end
+    copy.layout = {}
+    for k, v in pairs(spec.layout or {}) do copy.layout[k] = v end
+    if pane.dir == "row" then copy.layout.w = size else copy.layout.h = size end
+    children[i] = copy
+  end
+  return { id = (pane.id and pane.id ~= "") and pane.id or id, widget = "stack", layout = { dir = pane.dir }, props = {}, children = children }
+end
+
+local function workspaceOpen(spec, onEvent)
+  local id = (spec.id and spec.id ~= "") and ("ws_" .. safeName(spec.id)) or nextName("cairn_ws_")
+  if workspaces[id] then abi.workspace.call(id, "close") end
+  local uw = Geyser.UserWindow:new({ name = id, titleText = spec.title or "", docked = false, x = "2%", y = "2%", width = "96%", height = "94%" })
+  uw:show()
+  local children = {}
+  if spec.menus and #spec.menus > 0 then
+    children[#children + 1] = { id = id .. "_menubar", widget = "menubar", props = { menus = spec.menus } }
+  end
+  children[#children + 1] = paneSpec(spec.panes or { children = {} }, id .. "_panes")
+  children[#children + 1] = { id = id .. "_status", widget = "statusbar", props = { segments = spec.status or {} } }
+  local tree = newTree(id, { id = "__host_root", children = children }, uw, currentScreen)
+  local ws = { id = id, uw = uw, tree = tree, onEvent = onEvent, keys = {}, disabled = {} }
+  workspaces[id] = ws
+  local function command(cmd)
+    if cmd and cmd ~= "" and not ws.disabled[cmd] then onEvent({ name = "workspace.command", value = cmd }) end
+  end
+  local menubar = tree.nodes[id .. "_menubar"]
+  if menubar then
+    menubar.onCommand = command
+    menubar.disabled = ws.disabled
+  end
+  for key, cmd in pairs(spec.keymap or {}) do
+    local h = bindKey(key, function() command(cmd) end)
+    if h then ws.keys[#ws.keys + 1] = h end
+  end
+  ws.command = command
+  return id
+end
+
+local function askRow(ws, text, parts)
+  local root = ws.tree.root
+  if ws.ask then trash(ws.ask.box) end
+  local box = Geyser.HBox:new({ name = nextName(ws.id .. "_ask"), height = LINE, v_policy = Geyser.Fixed }, root.obj)
+  local ask = { box = box }
+  label(nextName(ws.id .. "_question"), box, text, { fill = role("a"), color = role("bg") })
+  local function close(...)
+    if ws.ask ~= ask then return end
+    ws.ask = nil
+    trash(box)
+    root.obj:organize()
+    settle(ws.tree)
+    parts.answer(...)
+  end
+  if parts.input then
+    ask.input = Geyser.CommandLine:new({ name = nextName(ws.id .. "_reply") }, box)
+    if parts.input ~= "" then ask.input:print(parts.input) end
+    ask.input:setAction(function(v) close(v, true) end)
+    ask.ok = button(nextName(ws.id .. "_ok"), box, "OK", function() close(ask.input:getText(), true) end, { square = true })
+    ask.cancel = button(nextName(ws.id .. "_cancel"), box, "Cancel", function() close("", false) end, { square = true })
+  else
+    ask.ok = button(nextName(ws.id .. "_yes"), box, "Yes", function() close(true) end, { square = true })
+    ask.cancel = button(nextName(ws.id .. "_no"), box, "No", function() close(false) end, { square = true })
+  end
+  ws.ask = ask
+  root.obj:organize()
+  settle(ws.tree)
+end
+
+local function workspaceCall(id, op, a, b, c)
+  local ws = workspaces[id]
+  if not ws then return nil end
+  if op == "title" then
+    ws.uw:setTitle(tostring(a))
+  elseif op == "status" then
+    local rec = ws.tree.nodes[id .. "_status"]
+    local segments, found = {}, false
+    for i, s in ipairs(rec.props.segments or {}) do
+      segments[i] = { id = s.id, text = s.text }
+      if s.id == a then
+        segments[i].text, found = b, true
+      end
+    end
+    if not found then segments[#segments + 1] = { id = a, text = b } end
+    rec.props.segments = segments
+    draw(rec)
+  elseif op == "enable" then
+    ws.disabled[a] = (not b) or nil
+  elseif op == "focus" then
+    degraded("feature", "giving a pane the keyboard focus")
+    ws.uw:raise()
+  elseif op == "close" then
+    for _, h in ipairs(ws.keys) do killKey(h) end
+    dropTree(id)
+    ws.uw:delete()
+    workspaces[id] = nil
+    ws.onEvent({ name = "workspace.close" })
+  elseif op == "prompt" then
+    askRow(ws, tostring(a), { input = tostring(b or ""), answer = function(v, ok) c(v, ok) end })
+    return true
+  elseif op == "confirm" then
+    askRow(ws, tostring(a), { answer = function(yes) b(yes) end })
+    return true
+  end
+  return true
 end
 
 -- ---------------------------------------------------------------------------------------------
 -- The ABI.
 
-local abi = {
-  wm = {
-    -- op(windowId, op, arg): window operations.
-    op = function(id, op, arg)
+local wmEventsOn = false
+
+abi.wm = {
+  op = windowOp,
+  info = function()
+    local list = {}
+    for _, id in ipairs(windowOrder) do
       local w = windows[id]
-      if not w then return nil end
-      local o = w.obj
-      if op == "close" then
-        closeWindow(id)
-      elseif op == "raise" then
-        o:raise()                                       -- Geyser.Container:raise
-      elseif op == "minimise" then
-        o:hide()                                        -- Geyser.UserWindow:hide
-      elseif op == "restore" then
-        o:show()                                        -- Geyser.UserWindow:show
-      elseif op == "title" then
-        w.title = arg
-        o:setTitle(tostring(arg))                       -- Geyser.UserWindow:setTitle
-      elseif op == "surface" then
-        if arg == "float" then o:setDockPosition("floating") end -- Geyser.UserWindow:setDockPosition
-        -- "tile" is applied by wm.tile. Other surfaces: see the stubs below.
-      elseif op == "dock" then
-        o:setDockPosition(dockCodes[arg] or "floating") -- Geyser.UserWindow:setDockPosition
-      elseif op == "float" then
-        o:setDockPosition("floating")
-        if type(arg) == "table" then o:move(geyserLen(arg.x), geyserLen(arg.y)) end -- Geyser.UserWindow:move
-      end
-      -- [stub] maximise, tab, spec: Mudlet has no maximised or tabbed user windows, and no window
-      -- variants. The request is ignored.
-      return nil
-    end,
-
-    -- info(): windows, screens, current screen, console, heads.
-    info = function()
-      local list = {}
-      for _, id in ipairs(windowOrder) do
-        local w = windows[id]
-        if w then
-          list[#list + 1] = { id = w.id, title = w.title, surface = w.surface, z = w.z, screen = w.screen }
-        end
-      end
-      local names = {}
-      for name in pairs(screens) do names[#names + 1] = name end
-      -- [C] getMainWindowSize (engine: lang/lua/mudlet/system.go): the main window size in px.
-      local w, h = getMainWindowSize()
-      return {
-        windows = list,
-        screens = names,
-        current = currentScreen,
-        -- The Mudlet main console. cairn's patches cannot target it.
-        console = { id = "main" },
-        heads = { { name = "main", w = w, h = h } },
-        reducedMotion = false, -- Mudlet has no such setting
-      }
-    end,
-
-    -- window(spec, node): [Geyser] a Geyser.UserWindow with a VBox root.
-    window = function(spec, node) return openWindow(spec, node) end,
-
-    -- focus(windowId, head): [stub] no Mudlet function sets focus. The engine has hasFocus
-    -- (approximated) and setTextEditTabMovesFocus, and the vendored files have no setter. The
-    -- missing function is a focus setter for a label, window or command line.
-    focus = neutral(nil),
-
-    -- frame(screen, node): [Geyser] a Geyser.UserWindow titled with the screen name, holding the
-    -- frame's children in a VBox. node == nil removes the frame. Returns the tree name, so cairn
-    -- mounts the frame (src/screen.lua).
-    frame = function(screen, node)
-      local old = frames[screen]
-      if old then
-        trees[old.tree] = nil
-        old.uw:delete()
-        frames[screen] = nil
-      end
-      if node == nil then return nil end
-      local tree = safeName(screen) .. "_frame"
-      local uw = Geyser.UserWindow:new({ name = tree, titleText = screen, docked = false,
-        x = "0%", y = "0%", width = "100%", height = "100%" })
-      local root = Geyser.VBox:new({ name = tree .. "_root", width = "100%", height = "100%" }, uw)
-      local t = { nodes = {} }
-      trees[tree] = t
-      local rootRec = { id = node.id or "root", name = tree, widget = "stack", obj = root, container = true,
-        children = {}, props = {}, tree = tree, live = true, rowObjs = {} }
-      t.nodes[rootRec.id] = rootRec
-      for _, c in ipairs(node.children or {}) do buildNode(t, tree, c, rootRec) end
-      frames[screen] = { uw = uw, tree = tree }
-      return tree
-    end,
-
-    -- tile(screen, direction, windowIds): [Geyser] the windows share the screen in equal strips
-    -- (Geyser.UserWindow:move and resize, with percent sizes). The strips are not resizable by
-    -- the user: Geyser.Adjustable.Container wraps Geyser containers, and these are user windows.
-    tile = function(screen, dir, ids)
-      local n = #ids
-      if n == 0 then return end
-      for i, id in ipairs(ids) do
-        local w = windows[id]
-        if w then
-          local f, share = (i - 1) / n, 1 / n
-          if dir == "row" then
-            w.obj:move(pct(f), "0%")
-            w.obj:resize(pct(share), "100%")
-          else
-            w.obj:move("0%", pct(f))
-            w.obj:resize("100%", pct(share))
-          end
-        end
-      end
-    end,
-
-    -- show(screen, head): [Geyser] shows the windows of the screen (show) and hides the rest
-    -- (hide). The head is ignored: Mudlet has one main window.
-    show = function(name, head)
-      if name == nil then return end
-      currentScreen = name
-      screens[name] = true
-      for _, w in pairs(windows) do
-        if w.screen == name then w.obj:show() else w.obj:hide() end
-      end
-    end,
-
-    -- screen(name): [Lua] a named screen. Windows opened after this join the current screen.
-    screen = function(name)
-      if name ~= nil then screens[name] = true end
-      return nil
-    end,
-
-    -- patch(tree, patches): [Geyser] see patch() above.
-    patch = function(tree, patches) patch(tree, patches) end,
-
-    -- on(handler): [C] registerAnonymousEventHandler, for the events the engine raises:
-    -- sysWindowResizeEvent (the main window, as kind "head") and sysUserWindowResizeEvent (a user
-    -- window, as kind "window"). [stub] sysWindowMousePressEvent and sysWindowMouseReleaseEvent
-    -- are not raised by the engine (lang/lua/mudlet), so the press and release kinds never fire.
-    on = function(handler)
-      wmHandlers[#wmHandlers + 1] = handler
-      if not wmEventsOn then
-        wmEventsOn = true
-        registerAnonymousEventHandler("sysWindowResizeEvent", function(_, w, h)
-          emitWm({ kind = "head", head = "main", detail = "resize", value = { w = w, h = h } })
-        end)
-        registerAnonymousEventHandler("sysUserWindowResizeEvent", function(_, w, h, name)
-          emitWm({ kind = "window", window = name, detail = "resize", value = { w = w, h = h } })
-        end)
-      end
-    end,
-
-    data = {
-      -- get(path): [Lua] the value at a path. set(path, value): [Lua] stores it and refreshes the
-      -- elements bound to that path with "data:" or "var:" sources.
-      get = function(path) return packageData[path] end,
-      set = function(path, value)
-        packageData[path] = value
-        refreshSource("data:" .. path)
-        refreshSource("var:" .. path)
-      end,
-    },
-
-    theme = {
-      -- [Lua] Mudlet has no theme system. Themes carry empty roles and fonts, so cairn's colour
-      -- roles fall back to the widget defaults.
-      -- get(): { current, state }. get(name): that theme, or the plain one.
-      get = function(name)
-        if name == nil then return { current = currentTheme, state = themeState } end
-        return themes[name] or themes.plain
-      end,
-      set = function(name)
-        if themes[name] then currentTheme = name end
-      end,
-      register = function(spec)
-        themes[spec.name] = spec
-        return spec.name
-      end,
-      extend = function(base, name, over)
-        local t = {}
-        for k, v in pairs(themes[base] or themes.plain) do t[k] = v end
-        for k, v in pairs(over or {}) do t[k] = v end
-        t.name = name
-        themes[name] = t
-        return name
-      end,
-      state = function(s) themeState = s end,
-    },
-  },
-
-  -- anim: Mudlet has no renderer animation. available is false, so cairn never calls these and
-  -- degrades to the end state (src/anim.lua). The entries exist so the shape matches.
-  anim = {
-    available = false,
-    tween = neutral(nil),
-    effect = neutral(nil),
-    stop = neutral(nil),
-    pause = neutral(nil),
-    resume = neutral(nil),
-    done = neutral(nil),
-  },
-
-  workspace = {
-    -- [stub] workspaces (menus, panes, status line, prompts) have no Mudlet form here. cairn gets
-    -- a nil tree, and its later calls do nothing.
-    open = neutral(nil),
-    call = neutral(nil),
-  },
-
-  -- catalogue(): the events each drawable widget raises (src/core.lua eventsOf).
-  catalogue = function()
-    return {
-      label = { "click" },
-      gauge = { "click" },
-      button = { "click" },
-      input = { "submit" },
-      list = { "select" },
-      console = {},
-      frame = {},
-    }
+      list[#list + 1] = { id = w.id, title = w.title, surface = w.surface, z = w.z, screen = w.screen }
+    end
+    local names = {}
+    for name in pairs(screens) do names[#names + 1] = name end
+    table.sort(names)
+    local width, height = getMainWindowSize()
+    return { windows = list, screens = names, current = currentScreen, console = { id = "main", tree = "cairn_main" },
+      heads = { { name = "main", w = width, h = height } }, reducedMotion = false }
   end,
-
-  -- callback(fn): [Lua] stores fn and returns its id. The widget closures call it through
-  -- dispatch(), from the Geyser click and submit callbacks [Geyser] -> [C].
-  callback = function(fn)
-    local id = nextName("cairn_cb_")
-    callbacks[id] = fn
-    return id
+  window = openWindow,
+  focus = function(id)
+    -- Mudlet can raise a window; it has no call that moves the keyboard focus.
+    degraded("feature", "moving the keyboard focus (the window is raised)")
+    windowOp(id, "raise")
   end,
-
-  -- log(level, text): [C] echo, with the level prefix coloured by cecho (GUIUtils.lua).
-  log = log,
-
-  -- install(api): [Lua] publish the library as the global cairn_api.
-  install = function(api)
-    _G.cairn_api = api
+  frame = setFrame,
+  tile = tile,
+  show = function(name) if name ~= nil then showScreen(name) end end,
+  screen = function(name) if name ~= nil then screens[name] = true end end,
+  patch = patch,
+  on = function(handler)
+    wmHandlers[#wmHandlers + 1] = handler
+    if wmEventsOn then return end
+    wmEventsOn = true
+    registerAnonymousEventHandler("sysWindowResizeEvent", function(_, w, h)
+      emitWm({ kind = "head", head = "main", detail = "resize", value = { w = w, h = h } })
+    end)
+    registerAnonymousEventHandler("sysUserWindowResizeEvent", function(_, w, h, name)
+      for _, tree in pairs(trees) do
+        if tree.uw.name == name then settle(tree) end
+      end
+      for id, win in pairs(windows) do
+        if win.uw.name == name then emitWm({ kind = "window", window = id, detail = "resize", value = { w = w, h = h } }) end
+      end
+    end)
   end,
+  data = {
+    get = dataGet,
+    set = function(path, value)
+      packageData[path] = value
+      refreshBindings()
+    end,
+  },
+  theme = {
+    get = function(name)
+      if name == nil then return { current = currentTheme, state = themeState } end
+      return themes[name] or themes.plain
+    end,
+    set = function(name)
+      if not themes[name] or name == currentTheme then return end
+      currentTheme = name
+      redrawAll()
+      emitWm({ kind = "theme", detail = "set", theme = name })
+    end,
+    register = function(spec)
+      local t = { name = spec.name, roles = spec.roles or {}, fonts = spec.fonts or {}, shapes = spec.shapes or {},
+        sounds = spec.sounds or {}, states = spec.states or {} }
+      themes[spec.name] = t
+      if spec.fonts then degraded("feature", "theme fonts") end
+      if spec.sounds then degraded("feature", "theme sounds") end
+      return spec.name
+    end,
+    extend = function(base, name, over)
+      local from = themes[base] or themes.plain
+      local t = { name = name }
+      for _, key in ipairs({ "roles", "fonts", "shapes", "sounds", "states" }) do
+        local merged = {}
+        for k, v in pairs(from[key] or {}) do merged[k] = v end
+        for k, v in pairs((over or {})[key] or {}) do merged[k] = v end
+        t[key] = merged
+      end
+      themes[name] = t
+      return name
+    end,
+    state = function(s)
+      if s == themeState then return end
+      themeState = s
+      redrawAll()
+      emitWm({ kind = "theme", detail = "state", state = s })
+    end,
+  },
 }
+
+abi.workspace = { open = workspaceOpen, call = workspaceCall }
+
+-- For tests and debugging: the host's record of a node, or of a window.
+abi.inspect = {
+  node = function(tree, id) return trees[tree] and trees[tree].nodes[id] end,
+  window = function(id) return windows[id] end,
+  workspace = function(id) return workspaces[id] end,
+}
+
+-- SVG art groups cannot be addressed in Mudlet; cairn.layout then uses its own fallbacks.
+abi.art = { available = false }
+
+abi.expr = { functions = expr.FUNCTIONS }
+
+abi.gmcp = { supportReport = supportReport }
+
+abi.catalogue = function()
+  return {
+    label = { "click" }, gauge = { "click" }, button = { "click", "toggle" }, input = { "submit" }, list = { "select" },
+    tree = { "select", "toggle" }, table = { "select" }, radar = { "pick" }, image = { "click" }, editor = { "submit" },
+    menubar = { "select" }, statusbar = { "click" }, frame = { "select" }, tabs = { "select" }, console = {},
+  }
+end
+
+abi.callback = function(fn)
+  local id = nextName("cairn_cb_")
+  callbacks[id] = fn
+  return id
+end
+
+abi.log = log
+
+abi.install = function(api)
+  _G.cairn_api = api
+end
 
 return abi

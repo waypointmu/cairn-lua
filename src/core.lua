@@ -130,6 +130,8 @@ end
 local pending = {} -- tree -> list of patches
 local order = {} -- tree names, in the order they were first queued
 local batchDepth = 0
+local scheduled = false -- a flush is already waiting in `deferred`
+local deferred = {} -- functions to run when the outermost batch ends, first in first out (see `defer`)
 
 --- @internal Shared between modules; not part of the public API.
 function M.queue(tree, patches)
@@ -140,12 +142,19 @@ function M.queue(tree, patches)
     order[#order + 1] = tree
   end
   for _, p in ipairs(patches) do l[#l + 1] = p end
-  if batchDepth == 0 then M.flush() end
+  if batchDepth == 0 then
+    M.flush()
+  elseif not scheduled then
+    -- inside a batch the flush is one more step of the end-of-batch queue, as a microtask is in cairn-js
+    scheduled = true
+    deferred[#deferred + 1] = M.flush
+  end
 end
 
 --- Sends every queued patch now, one batch per tree.
 --- @usage cairn.flush()
 function M.flush()
+  scheduled = false
   if #order == 0 then return end
   local trees, lists = order, pending
   order = {}
@@ -156,7 +165,9 @@ function M.flush()
   end
 end
 
---- Runs `fn`, then sends all the changes it queued as one batch per tree. Nests safely.
+--- Runs `fn`, then sends all the changes it queued as one batch per tree. Nests safely. Work that
+--- was deferred with `cairn.layout`'s helpers (a layout's refresh, art calls after a mount) runs when
+--- the outermost batch ends, in the order it was deferred, before the last flush.
 --- @param fn function The changes to make.
 --- @usage
 --- cairn.wm:batch(function() a.text = "x"; b.text = "y" end)
@@ -164,8 +175,35 @@ function M.batch(fn)
   batchDepth = batchDepth + 1
   local ok, err = pcall(fn)
   batchDepth = batchDepth - 1
-  M.flush()
+  if batchDepth == 0 then M.drain() else M.flush() end
   if not ok then error(err, 0) end
+end
+
+--- @internal Runs `fn` after the current turn: when the outermost `batch` ends (in order, with the
+--- flush of the patches queued before it), or at once when no batch is running. This is cairn-js's
+--- `queueMicrotask`, which a runtime without an event loop does not have.
+function M.defer(fn)
+  if batchDepth > 0 then
+    deferred[#deferred + 1] = fn
+  else
+    fn()
+  end
+end
+
+--- @internal Runs the deferred functions, first in first out, then sends what is left. Called at the end
+--- of the outermost batch; patches queued by a deferred function are sent together at the end.
+function M.drain()
+  batchDepth = batchDepth + 1
+  local i = 1
+  while i <= #deferred do
+    local fn = deferred[i]
+    i = i + 1
+    local ok, err = pcall(fn)
+    if not ok then abi.log("error", "cairn: " .. tostring(err)) end
+  end
+  deferred = {}
+  batchDepth = batchDepth - 1
+  M.flush()
 end
 
 -- ---------------------------------------------------------------------------------------------

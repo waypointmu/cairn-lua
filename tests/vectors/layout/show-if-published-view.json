@@ -1,0 +1,189 @@
+{
+ "name": "show-if-published-view",
+ "layout": {
+  "format": 1,
+  "kind": "layout",
+  "id": "sif",
+  "version": "1.0.0",
+  "sourceFnv": "f53d8571",
+  "screens": [
+   {
+    "id": "s",
+    "root": [
+     {
+      "w": "vbox",
+      "id": "root",
+      "children": [
+       {
+        "w": "label",
+        "id": "a",
+        "props": {
+         "text": {
+          "bind": {
+           "pkg": "View",
+           "path": "titleA"
+          }
+         },
+         "show-if": {
+          "bind": {
+           "pkg": "View",
+           "path": "showA"
+          }
+         }
+        }
+       },
+       {
+        "w": "label",
+        "id": "b",
+        "props": {
+         "text": "B",
+         "show-if": {
+          "bind": {
+           "pkg": "UI",
+           "path": "tab"
+          }
+         }
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "steps": [
+  {
+   "publish": {
+    "View": {
+     "titleA": "Tactical",
+     "showA": true
+    }
+   }
+  },
+  {
+   "ui": {
+    "tab": "ops"
+   }
+  },
+  {
+   "publish": {
+    "View": {
+     "titleA": "Tactical",
+     "showA": false
+    }
+   }
+  }
+ ],
+ "expect": [
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "bind": {
+           "show-if": "gmcp:View.showA",
+           "text": "gmcp:View.titleA",
+           "visible": "gmcp:View.showA"
+          },
+          "id": "sif:a",
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "widget": "label"
+         },
+         {
+          "bind": {
+           "show-if": "data:UI.tab",
+           "visible": "data:UI.tab"
+          },
+          "id": "sif:b",
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "text": "B"
+          },
+          "widget": "label"
+         }
+        ],
+        "id": "sif:root",
+        "layout": {
+         "dir": "col"
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "widget": "stack"
+       }
+      ],
+      "id": "sif",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:main",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window"
+  },
+  {
+   "n": 1,
+   "op": "step"
+  },
+  {
+   "op": "data.set",
+   "path": "View",
+   "value": {
+    "showA": true,
+    "titleA": "Tactical"
+   }
+  },
+  {
+   "n": 2,
+   "op": "step"
+  },
+  {
+   "op": "data.set",
+   "path": "UI",
+   "value": {
+    "tab": "ops"
+   }
+  },
+  {
+   "n": 3,
+   "op": "step"
+  },
+  {
+   "op": "data.set",
+   "path": "View",
+   "value": {
+    "showA": false,
+    "titleA": "Tactical"
+   }
+  }
+ ]
+}

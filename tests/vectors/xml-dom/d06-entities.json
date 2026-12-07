@@ -1,0 +1,21 @@
+{
+ "name": "d06-entities",
+ "xml": "<r a=\"&lt;&amp;&#65;&#x42;\">&gt;&quot;&apos;&#x1F600;</r>",
+ "expect": {
+  "name": "r",
+  "attrs": {
+   "a": "<&AB"
+  },
+  "attrOrder": [
+   "a"
+  ],
+  "children": [
+   {
+    "text": ">\"'😀"
+   }
+  ],
+  "text": ">\"'😀",
+  "line": 1,
+  "col": 1
+ }
+}

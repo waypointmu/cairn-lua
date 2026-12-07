@@ -1,0 +1,186 @@
+{
+ "name": "palette-edge-mode",
+ "layout": {
+  "format": 1,
+  "kind": "layout",
+  "id": "pal",
+  "version": "1.0.0",
+  "sourceFnv": "cf72872e",
+  "art": "art/frame.svg",
+  "tokens": {
+   "radius": "22"
+  },
+  "palettes": {
+   "by": {
+    "pkg": "Space.Ship.Status",
+    "path": "alert"
+   },
+   "default": "green",
+   "sets": {
+    "green": {
+     "color.accent": "#ff9900",
+     "color.alert": "#ff2a1f"
+    },
+    "red": {
+     "color.accent": "#ff2a1f",
+     "color.alert": "#ff0000"
+    }
+   },
+   "edge": [
+    "color.alert"
+   ]
+  },
+  "parts": [
+   {
+    "ref": "chrome_a",
+    "fill": {
+     "token": "color.accent"
+    }
+   },
+   {
+    "ref": "alert_edge",
+    "stroke": {
+     "token": "color.alert"
+    }
+   },
+   {
+    "ref": "fixed",
+    "fill": "#123456"
+   }
+  ],
+  "screens": [
+   {
+    "id": "s",
+    "root": [
+     {
+      "w": "label",
+      "id": "t",
+      "anchor": "t1",
+      "props": {
+       "text": "TITLE",
+       "color": {
+        "token": "color.accent"
+       }
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "host": {
+  "art": true
+ },
+ "recolour": "edge",
+ "data": {
+  "Space.Ship.Status": {
+   "alert": "green"
+  }
+ },
+ "steps": [
+  {
+   "data": {
+    "Space.Ship.Status": {
+     "alert": "red"
+    }
+   }
+  }
+ ],
+ "expect": [
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "id": "pal:t",
+        "layout": {
+         "anchor": "t1"
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "props": {
+         "color": "#ff9900",
+         "text": "TITLE"
+        },
+        "widget": "label"
+       }
+      ],
+      "id": "pal",
+      "on": [
+       "change",
+       "hide",
+       "hit",
+       "show"
+      ],
+      "props": {
+       "alt": "pal",
+       "src": "art/frame.svg"
+      },
+      "widget": "art"
+     }
+    ],
+    "id": "root:main",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window"
+  },
+  {
+   "attrs": {
+    "fill": "#123456"
+   },
+   "id": "pal",
+   "op": "art.part",
+   "ref": "fixed"
+  },
+  {
+   "attrs": {
+    "fill": "#ff9900"
+   },
+   "id": "pal",
+   "op": "art.part",
+   "ref": "chrome_a"
+  },
+  {
+   "attrs": {
+    "stroke": "#ff2a1f"
+   },
+   "id": "pal",
+   "op": "art.part",
+   "ref": "alert_edge"
+  },
+  {
+   "n": 1,
+   "op": "step"
+  },
+  {
+   "op": "patch",
+   "patches": [
+    {
+     "node": "pal:t",
+     "op": "set_prop",
+     "prop": "color",
+     "value": "#ff9900"
+    }
+   ]
+  },
+  {
+   "attrs": {
+    "stroke": "#ff0000"
+   },
+   "id": "pal",
+   "op": "art.part",
+   "ref": "alert_edge"
+  }
+ ]
+}

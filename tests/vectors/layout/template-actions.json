@@ -1,0 +1,297 @@
+{
+ "name": "template-actions",
+ "layout": {
+  "format": 1,
+  "kind": "layout",
+  "id": "tact",
+  "version": "1.0.0",
+  "sourceFnv": "6cf83716",
+  "screens": [
+   {
+    "id": "s",
+    "root": [
+     {
+      "w": "button",
+      "id": "b",
+      "props": {
+       "text": {
+        "tpl": [
+         "go ",
+         {
+          "bind": {
+           "pkg": "Nav",
+           "path": "active.title"
+          },
+          "filters": [
+           "upper"
+          ]
+         }
+        ]
+       }
+      },
+      "on": [
+       {
+        "event": "click",
+        "cmd": "goto {x}",
+        "args": {
+         "where": {
+          "bind": {
+           "pkg": "Space.Ship.Status",
+           "path": "name"
+          },
+          "filters": [
+           "lower"
+          ]
+         },
+         "label": {
+          "tpl": [
+           "View ",
+           {
+            "bind": {
+             "pkg": "Space.Ship.Status",
+             "path": "name"
+            },
+            "filters": [
+             "upper"
+            ]
+           },
+           "!"
+          ]
+         },
+         "n": {
+          "bind": {
+           "pkg": "Space.Ship.Status",
+           "path": "hull.cur"
+          },
+          "filters": [
+           "%d"
+          ]
+         },
+         "list": [
+          {
+           "bind": {
+            "pkg": "Space.Ship.Status",
+            "path": "alert"
+           },
+           "filters": [
+            "upper"
+           ]
+          },
+          "plain"
+         ],
+         "si": {
+          "bind": {
+           "pkg": "Space.Power",
+           "path": "pools.total_w"
+          },
+          "filters": [
+           "si:W"
+          ]
+         },
+         "gone": {
+          "bind": {
+           "pkg": "Space.Ship.Status",
+           "path": "nope"
+          },
+          "filters": [
+           "default:?"
+          ]
+         }
+        }
+       },
+       {
+        "event": "click",
+        "set": "UI:status",
+        "to": {
+         "tpl": [
+          "SHLD ",
+          {
+           "bind": {
+            "pkg": "Space.Ship.Status",
+            "path": "hull.cur"
+           },
+           "filters": [
+            "%d"
+           ]
+          },
+          "%"
+         ]
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "host": {
+  "expr": [
+   "min",
+   "max",
+   "round",
+   "floor",
+   "ceil",
+   "abs",
+   "pct",
+   "str",
+   "upper",
+   "lower",
+   "len",
+   "fmt",
+   "si",
+   "has",
+   "coalesce",
+   "get",
+   "clamp"
+  ]
+ },
+ "data": {
+  "Space.Ship.Status": {
+   "name": "SS Booty King",
+   "alert": "green",
+   "hull": {
+    "cur": 80,
+    "max": 100
+   }
+  },
+  "Space.Power": {
+   "pools": {
+    "total_w": 6400000000,
+    "aux_w": 150
+   }
+  }
+ },
+ "steps": [
+  {
+   "event": {
+    "node": "tact:b",
+    "name": "click"
+   }
+  },
+  {
+   "data": {
+    "Space.Ship.Status": {
+     "name": "Kirk",
+     "alert": "red",
+     "hull": {
+      "cur": 12.5,
+      "max": 20
+     }
+    }
+   }
+  },
+  {
+   "event": {
+    "node": "tact:b",
+    "name": "click"
+   }
+  }
+ ],
+ "expect": [
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "bind": {
+         "text": "='go ' + upper(v1)"
+        },
+        "id": "tact:b",
+        "on": [
+         "change",
+         "click",
+         "hide",
+         "show"
+        ],
+        "props": {
+         "scope": {
+          "v1": "data:Nav.active.title"
+         }
+        },
+        "widget": "button"
+       }
+      ],
+      "id": "tact",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:main",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window"
+  },
+  {
+   "n": 1,
+   "op": "step"
+  },
+  {
+   "args": {
+    "gone": "?",
+    "label": "View SS BOOTY KING!",
+    "list": [
+     "GREEN",
+     "plain"
+    ],
+    "n": "80",
+    "si": "6.4 GW",
+    "where": "ss booty king"
+   },
+   "op": "send",
+   "verb": "goto {x}"
+  },
+  {
+   "op": "data.set",
+   "path": "UI",
+   "value": {
+    "status": "SHLD 80%"
+   }
+  },
+  {
+   "n": 2,
+   "op": "step"
+  },
+  {
+   "n": 3,
+   "op": "step"
+  },
+  {
+   "args": {
+    "gone": "?",
+    "label": "View KIRK!",
+    "list": [
+     "RED",
+     "plain"
+    ],
+    "n": "13",
+    "si": "6.4 GW",
+    "where": "kirk"
+   },
+   "op": "send",
+   "verb": "goto {x}"
+  },
+  {
+   "op": "data.set",
+   "path": "UI",
+   "value": {
+    "status": "SHLD 13%"
+   }
+  }
+ ]
+}

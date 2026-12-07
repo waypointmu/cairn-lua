@@ -1,0 +1,21 @@
+{
+ "name": "d08b-unicode-names",
+ "xml": "<é a=\"ü日本\">日本語 😀</é>",
+ "expect": {
+  "name": "é",
+  "attrs": {
+   "a": "ü日本"
+  },
+  "attrOrder": [
+   "a"
+  ],
+  "children": [
+   {
+    "text": "日本語 😀"
+   }
+  ],
+  "text": "日本語 😀",
+  "line": 1,
+  "col": 1
+ }
+}

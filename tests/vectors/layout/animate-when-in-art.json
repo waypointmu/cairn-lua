@@ -1,0 +1,142 @@
+{
+ "name": "animate-when-in-art",
+ "layout": {
+  "format": 1,
+  "kind": "layout",
+  "id": "wia",
+  "version": "1.0.0",
+  "sourceFnv": "74adbbeb",
+  "art": "art/frame.svg",
+  "animate": [
+   {
+    "ref": "alert_edge",
+    "effect": "pulse",
+    "when": {
+     "bind": {
+      "pkg": "Space.Ship.Status",
+      "path": "alert"
+     }
+    },
+    "whenIn": [
+     "yellow",
+     "red"
+    ],
+    "period": 1000
+   }
+  ],
+  "screens": [
+   {
+    "id": "s",
+    "root": [
+     {
+      "w": "label",
+      "anchor": "t1",
+      "props": {
+       "text": "x"
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "host": {
+  "art": true
+ },
+ "data": {
+  "Space.Ship.Status": {
+   "name": "SS Booty King",
+   "alert": "green",
+   "hull": {
+    "cur": 80,
+    "max": 100
+   }
+  }
+ },
+ "steps": [
+  {
+   "data": {
+    "Space.Ship.Status": {
+     "alert": "red"
+    }
+   }
+  },
+  {
+   "data": {
+    "Space.Ship.Status": {
+     "alert": "green"
+    }
+   }
+  }
+ ],
+ "expect": [
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "id": "wia:0",
+        "layout": {
+         "anchor": "t1"
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "props": {
+         "text": "x"
+        },
+        "widget": "label"
+       }
+      ],
+      "id": "wia",
+      "on": [
+       "change",
+       "hide",
+       "hit",
+       "show"
+      ],
+      "props": {
+       "alt": "wia",
+       "src": "art/frame.svg"
+      },
+      "widget": "art"
+     }
+    ],
+    "id": "root:main",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window"
+  },
+  {
+   "n": 1,
+   "op": "step"
+  },
+  {
+   "id": "wia",
+   "name": "pulse",
+   "op": "art.effect",
+   "opts": {
+    "period": 1000
+   },
+   "ref": "alert_edge"
+  },
+  {
+   "n": 2,
+   "op": "step"
+  },
+  {
+   "id": "e1",
+   "op": "art.stop"
+  }
+ ]
+}

@@ -67,6 +67,45 @@ local abi = {
     -- done(animationId, fn): call fn once the animation finishes or stops.
     done = function(...) return raw.anim.done(...) end,
   },
+  -- art: named groups of an SVG drawing (amendments A4, A5, A7). Optional, like `anim`: `available` is
+  -- false when the host has no `ui.art`, and cairn.layout degrades (docs/layout.md, "Host ABI additions").
+  art = {
+    available = type(host.ui.art) == "table" or type(host.ui.art) == "userdata",
+    -- part(name, ref, attrs): set attributes of the group `ref` of the art element `name`.
+    part = function(...) return host.ui.art.part(...) end,
+    -- repeat(name, ref, rows): clone the group `ref` once per row and apply each row's attributes.
+    ["repeat"] = function(...) return host.ui.art["repeat"](...) end,
+    -- hit(name, ref, opts, callbackId): make the group `ref` clickable; the host sends a `hit` event.
+    hit = function(...) return host.ui.art.hit(...) end,
+    -- effect(name, ref, effect, opts): play a standard effect on a group; returns an id.
+    effect = function(...) return host.ui.art.effect(...) end,
+    -- stop(id): stop an effect started with effect.
+    stop = function(...) return host.ui.art.stop(...) end,
+  },
+  -- xml: the host's own XML parser, layer 1 of the layout loader (cairn.xml.parse). Optional: nil when
+  -- the host has none, and cairn reads XML with its portable scanner. parse(text) returns the neutral DOM
+  -- { name, attrs, attrOrder, children, text, line, col } (docs/layout.md) or raises an error table with line and col.
+  xml = (type(host.xml) == "table" and type(host.xml.parse) == "function") and {
+    parse = function(...) return host.xml.parse(...) end,
+  } or nil,
+  -- layout: the host's own layout reader. Optional. parse(xml) returns the compiled layout (a table or JSON
+  -- text) exactly as the layout compiler would. It lives with the other raw primitives (ui._raw), because the
+  -- library installs its own `layout` on wpmu.ui.
+  layout = (type(raw.layout) == "table" and type(raw.layout.parse) == "function") and {
+    parse = function(...) return raw.layout.parse(...) end,
+  } or nil,
+  -- expr: which functions the host's native expression language (computed, "=<expr>") has. Optional: nil means
+  -- the base set of waypointmu/ui/expr.go (min max round floor ceil abs pct str upper lower len). A host that also
+  -- has fmt, si, has or coalesce lists them, and cairn.layout then emits them for filters (A11).
+  expr = (type(raw.expr) == "table" and type(raw.expr.functions) == "table") and {
+    functions = (function() local t = {} for i, f in ipairs(raw.expr.functions) do t[i] = f end return t end)(),
+  } or nil,
+  -- gmcp.supportReport(pkg, items): report what cairn degraded (GMCP+ 3.3.11). pkg "" is the client as a whole.
+  gmcp = {
+    supportReport = function(...)
+      if type(host.gmcp) == "table" and type(host.gmcp.supportReport) == "function" then return host.gmcp.supportReport(...) end
+    end,
+  },
   workspace = {
     -- open(spec, onEvent): open a workspace; returns its tree id.
     open = function(...) return raw.workspace.open(...) end,

@@ -1,0 +1,45 @@
+{
+ "name": "d03-whitespace-text",
+ "xml": "<r>\n  <a/>\n  <b>hi</b>\n</r>",
+ "expect": {
+  "name": "r",
+  "attrs": {},
+  "attrOrder": [],
+  "children": [
+   {
+    "text": "\n  "
+   },
+   {
+    "name": "a",
+    "attrs": {},
+    "attrOrder": [],
+    "children": [],
+    "text": "",
+    "line": 2,
+    "col": 3
+   },
+   {
+    "text": "\n  "
+   },
+   {
+    "name": "b",
+    "attrs": {},
+    "attrOrder": [],
+    "children": [
+     {
+      "text": "hi"
+     }
+    ],
+    "text": "hi",
+    "line": 3,
+    "col": 3
+   },
+   {
+    "text": "\n"
+   }
+  ],
+  "text": "\n  \n  \n",
+  "line": 1,
+  "col": 1
+ }
+}

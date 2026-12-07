@@ -1,0 +1,267 @@
+{
+ "name": "table-select-placeholders",
+ "layout": {
+  "format": 1,
+  "kind": "layout",
+  "id": "tbl",
+  "version": "1.0.0",
+  "sourceFnv": "dacedc5e",
+  "screens": [
+   {
+    "id": "s",
+    "root": [
+     {
+      "w": "vbox",
+      "id": "root",
+      "children": [
+       {
+        "w": "table",
+        "id": "mounts",
+        "props": {
+         "rows": {
+          "bind": {
+           "pkg": "Space.Weapons",
+           "path": "mounts"
+          }
+         },
+         "selectable": "true",
+         "weight": "1"
+        },
+        "columns": [
+         {
+          "key": "type",
+          "title": "TYPE"
+         },
+         {
+          "key": "state",
+          "title": "STATE"
+         }
+        ],
+        "on": [
+         {
+          "event": "select",
+          "set": "UI:cid",
+          "to": {
+           "event": "key"
+          }
+         },
+         {
+          "event": "select",
+          "cmd": "target.pick",
+          "args": {
+           "cid": {
+            "event": "key"
+           },
+           "row": {
+            "event": "value.state"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "w": "button",
+        "id": "lock",
+        "props": {
+         "text": "LOCK"
+        },
+        "on": [
+         {
+          "event": "click",
+          "cmd": "target.lock",
+          "args": {
+           "cid": {
+            "bind": {
+             "pkg": "UI",
+             "path": "cid"
+            }
+           },
+           "mode": "hard",
+           "n": 2
+          }
+         },
+         {
+          "event": "click",
+          "cmd": "target.lock2",
+          "args": {
+           "fn": "lockArgs"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "data": {
+  "Space.Weapons": {
+   "mounts": {
+    "Fore_Phaser_1": {
+     "type": "phaser",
+     "state": "ready"
+    }
+   }
+  }
+ },
+ "fns": {
+  "lockArgs": {
+   "obj": {
+    "cid": {
+     "get": "UI:cid"
+    },
+    "by": {
+     "arg": "key"
+    }
+   }
+  }
+ },
+ "steps": [
+  {
+   "event": {
+    "node": "tbl:mounts",
+    "name": "select",
+    "value": {
+     "key": "Fore_Phaser_1",
+     "state": "ready"
+    }
+   }
+  },
+  {
+   "event": {
+    "node": "tbl:lock",
+    "name": "click"
+   }
+  }
+ ],
+ "expect": [
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "bind": {
+           "rows": "gmcp:Space.Weapons.mounts"
+          },
+          "id": "tbl:mounts",
+          "layout": {
+           "weight": 1
+          },
+          "on": [
+           "change",
+           "hide",
+           "select",
+           "show"
+          ],
+          "props": {
+           "columns": [
+            {
+             "key": "type",
+             "title": "TYPE"
+            },
+            {
+             "key": "state",
+             "title": "STATE"
+            }
+           ],
+           "rows": [],
+           "selectable": true
+          },
+          "widget": "table"
+         },
+         {
+          "id": "tbl:lock",
+          "on": [
+           "change",
+           "click",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "text": "LOCK"
+          },
+          "widget": "button"
+         }
+        ],
+        "id": "tbl:root",
+        "layout": {
+         "dir": "col"
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "widget": "stack"
+       }
+      ],
+      "id": "tbl",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:main",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window"
+  },
+  {
+   "n": 1,
+   "op": "step"
+  },
+  {
+   "op": "data.set",
+   "path": "UI",
+   "value": {
+    "cid": "Fore_Phaser_1"
+   }
+  },
+  {
+   "args": {
+    "cid": "Fore_Phaser_1",
+    "row": "ready"
+   },
+   "op": "send",
+   "verb": "target.pick"
+  },
+  {
+   "n": 2,
+   "op": "step"
+  },
+  {
+   "args": {
+    "cid": "Fore_Phaser_1",
+    "mode": "hard",
+    "n": 2
+   },
+   "op": "send",
+   "verb": "target.lock"
+  },
+  {
+   "args": {
+    "cid": "Fore_Phaser_1"
+   },
+   "op": "send",
+   "verb": "target.lock2"
+  }
+ ]
+}

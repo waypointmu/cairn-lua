@@ -1,0 +1,21 @@
+{
+ "name": "d14-attr-order",
+ "xml": "<a z=\"1\" a=\"2\" m=\"3\"/>",
+ "expect": {
+  "name": "a",
+  "attrs": {
+   "z": "1",
+   "a": "2",
+   "m": "3"
+  },
+  "attrOrder": [
+   "z",
+   "a",
+   "m"
+  ],
+  "children": [],
+  "text": "",
+  "line": 1,
+  "col": 1
+ }
+}

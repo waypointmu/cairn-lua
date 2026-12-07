@@ -1,0 +1,26 @@
+{
+ "name": "d08-unicode-columns",
+ "xml": "<r>é<a/></r>",
+ "expect": {
+  "name": "r",
+  "attrs": {},
+  "attrOrder": [],
+  "children": [
+   {
+    "text": "é"
+   },
+   {
+    "name": "a",
+    "attrs": {},
+    "attrOrder": [],
+    "children": [],
+    "text": "",
+    "line": 1,
+    "col": 6
+   }
+  ],
+  "text": "é",
+  "line": 1,
+  "col": 1
+ }
+}

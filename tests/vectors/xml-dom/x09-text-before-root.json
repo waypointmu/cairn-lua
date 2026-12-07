@@ -1,0 +1,9 @@
+{
+ "name": "x09-text-before-root",
+ "xml": "text<a/>",
+ "expectError": {
+  "code": "BAD_XML",
+  "line": 1,
+  "col": 1
+ }
+}

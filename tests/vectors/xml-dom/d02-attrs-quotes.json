@@ -1,0 +1,23 @@
+{
+ "name": "d02-attrs-quotes",
+ "xml": "<a x=\"1\" y='two' z=\"a>b\" w='say \"hi\"'/>",
+ "expect": {
+  "name": "a",
+  "attrs": {
+   "x": "1",
+   "y": "two",
+   "z": "a>b",
+   "w": "say \"hi\""
+  },
+  "attrOrder": [
+   "x",
+   "y",
+   "z",
+   "w"
+  ],
+  "children": [],
+  "text": "",
+  "line": 1,
+  "col": 1
+ }
+}

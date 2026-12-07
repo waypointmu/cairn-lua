@@ -1,0 +1,497 @@
+{
+ "name": "template-degraded",
+ "layout": {
+  "format": 1,
+  "kind": "layout",
+  "id": "tpl",
+  "version": "1.0.0",
+  "sourceFnv": "f2cec0c2",
+  "screens": [
+   {
+    "id": "s",
+    "root": [
+     {
+      "w": "vbox",
+      "id": "root",
+      "children": [
+       {
+        "w": "label",
+        "id": "shld",
+        "props": {
+         "text": {
+          "tpl": [
+           "SHLD ",
+           {
+            "bind": {
+             "pkg": "Space.Ship.Status",
+             "path": "shields_pct"
+            },
+            "filters": [
+             "%d",
+             "default:-"
+            ]
+           },
+           "%"
+          ]
+         }
+        }
+       },
+       {
+        "w": "label",
+        "id": "pwr",
+        "props": {
+         "text": {
+          "bind": {
+           "pkg": "Space.Power",
+           "path": "pools.total_w"
+          },
+          "filters": [
+           "si:W"
+          ]
+         }
+        }
+       },
+       {
+        "w": "label",
+        "id": "view",
+        "props": {
+         "text": {
+          "tpl": [
+           {
+            "bind": {
+             "pkg": "Nav",
+             "path": "active.title"
+            },
+            "filters": [
+             "upper"
+            ]
+           },
+           " VIEW"
+          ]
+         }
+        }
+       },
+       {
+        "w": "label",
+        "id": "name",
+        "props": {
+         "text": {
+          "bind": {
+           "pkg": "Space.Ship.Status",
+           "path": "name"
+          },
+          "filters": [
+           "upper"
+          ]
+         }
+        }
+       },
+       {
+        "w": "label",
+        "id": "hull",
+        "props": {
+         "text": {
+          "tpl": [
+           "HULL ",
+           {
+            "bind": {
+             "pkg": "Space.Ship.Status",
+             "path": "hull.cur"
+            },
+            "filters": [
+             "%.1f"
+            ]
+           },
+           "/",
+           {
+            "bind": {
+             "pkg": "Space.Ship.Status",
+             "path": "hull.max"
+            },
+            "filters": [
+             "%d"
+            ]
+           }
+          ]
+         }
+        }
+       },
+       {
+        "w": "label",
+        "id": "core",
+        "props": {
+         "text": {
+          "bind": {
+           "pkg": "Space.Ship.Status",
+           "path": "core"
+          },
+          "filters": [
+           "default:none"
+          ]
+         }
+        }
+       },
+       {
+        "w": "label",
+        "id": "plain",
+        "props": {
+         "text": {
+          "bind": {
+           "pkg": "Space.Ship.Status",
+           "path": "name"
+          }
+         }
+        }
+       },
+       {
+        "w": "label",
+        "id": "two",
+        "props": {
+         "text": {
+          "tpl": [
+           {
+            "bind": {
+             "pkg": "Space.Ship.Status",
+             "path": "name"
+            }
+           },
+           {
+            "bind": {
+             "pkg": "Space.Ship.Status",
+             "path": "alert"
+            }
+           }
+          ]
+         }
+        }
+       },
+       {
+        "w": "label",
+        "id": "quote",
+        "props": {
+         "text": {
+          "tpl": [
+           "it's ",
+           {
+            "bind": {
+             "pkg": "Space.Ship.Status",
+             "path": "alert"
+            },
+            "filters": [
+             "default:a 'b' \\ c"
+            ]
+           },
+           "!"
+          ]
+         }
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "host": {
+  "expr": []
+ },
+ "data": {
+  "Space.Ship.Status": {
+   "name": "SS Booty King",
+   "alert": "green",
+   "hull": {
+    "cur": 80,
+    "max": 100
+   }
+  },
+  "Space.Power": {
+   "pools": {
+    "total_w": 6400000000,
+    "aux_w": 150
+   }
+  }
+ },
+ "steps": [
+  {
+   "data": {
+    "Space.Ship.Status": {
+     "name": "Other",
+     "shields_pct": 91.6,
+     "alert": "red",
+     "core": "hot",
+     "hull": {
+      "cur": 806.16,
+      "max": 875
+     }
+    }
+   }
+  },
+  {
+   "data": {
+    "Space.Ship.Status": {
+     "name": "Other",
+     "shields_pct": 0,
+     "alert": "red",
+     "hull": {
+      "cur": 806.16,
+      "max": 875
+     }
+    }
+   }
+  },
+  {
+   "data": {
+    "Space.Power": {
+     "pools": {
+      "total_w": 40000,
+      "aux_w": 150
+     }
+    }
+   }
+  }
+ ],
+ "expect": [
+  {
+   "items": [
+    {
+     "kind": "feature",
+     "name": "template",
+     "reason": "not_implemented"
+    }
+   ],
+   "op": "report",
+   "pkg": ""
+  },
+  {
+   "op": "data.set",
+   "path": "_fn.tpl._t0",
+   "value": "SHLD -%"
+  },
+  {
+   "op": "data.set",
+   "path": "_fn.tpl._t1",
+   "value": "6.4 GW"
+  },
+  {
+   "op": "data.set",
+   "path": "_fn.tpl._t2",
+   "value": " VIEW"
+  },
+  {
+   "op": "data.set",
+   "path": "_fn.tpl._t3",
+   "value": "SS BOOTY KING"
+  },
+  {
+   "op": "data.set",
+   "path": "_fn.tpl._t4",
+   "value": "HULL 80.0/100"
+  },
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "bind": {
+           "text": "data:_fn.tpl._t0"
+          },
+          "id": "tpl:shld",
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "widget": "label"
+         },
+         {
+          "bind": {
+           "text": "data:_fn.tpl._t1"
+          },
+          "id": "tpl:pwr",
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "widget": "label"
+         },
+         {
+          "bind": {
+           "text": "data:_fn.tpl._t2"
+          },
+          "id": "tpl:view",
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "widget": "label"
+         },
+         {
+          "bind": {
+           "text": "data:_fn.tpl._t3"
+          },
+          "id": "tpl:name",
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "widget": "label"
+         },
+         {
+          "bind": {
+           "text": "data:_fn.tpl._t4"
+          },
+          "id": "tpl:hull",
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "widget": "label"
+         },
+         {
+          "bind": {
+           "text": "=(v1 == null || v1 == '' ? 'none' : v1)"
+          },
+          "id": "tpl:core",
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "scope": {
+            "v1": "gmcp:Space.Ship.Status.core"
+           }
+          },
+          "widget": "label"
+         },
+         {
+          "bind": {
+           "text": "gmcp:Space.Ship.Status.name"
+          },
+          "id": "tpl:plain",
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "widget": "label"
+         },
+         {
+          "bind": {
+           "text": "='' + v1 + v2"
+          },
+          "id": "tpl:two",
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "scope": {
+            "v1": "gmcp:Space.Ship.Status.name",
+            "v2": "gmcp:Space.Ship.Status.alert"
+           }
+          },
+          "widget": "label"
+         },
+         {
+          "bind": {
+           "text": "='it\\'s ' + (v1 == null || v1 == '' ? 'a \\'b\\' \\\\ c' : v1) + '!'"
+          },
+          "id": "tpl:quote",
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "scope": {
+            "v1": "gmcp:Space.Ship.Status.alert"
+           }
+          },
+          "widget": "label"
+         }
+        ],
+        "id": "tpl:root",
+        "layout": {
+         "dir": "col"
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "widget": "stack"
+       }
+      ],
+      "id": "tpl",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:main",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window"
+  },
+  {
+   "n": 1,
+   "op": "step"
+  },
+  {
+   "op": "data.set",
+   "path": "_fn.tpl._t0",
+   "value": "SHLD 92%"
+  },
+  {
+   "op": "data.set",
+   "path": "_fn.tpl._t3",
+   "value": "OTHER"
+  },
+  {
+   "op": "data.set",
+   "path": "_fn.tpl._t4",
+   "value": "HULL 806.2/875"
+  },
+  {
+   "n": 2,
+   "op": "step"
+  },
+  {
+   "op": "data.set",
+   "path": "_fn.tpl._t0",
+   "value": "SHLD 0%"
+  },
+  {
+   "n": 3,
+   "op": "step"
+  },
+  {
+   "op": "data.set",
+   "path": "_fn.tpl._t1",
+   "value": "40 kW"
+  }
+ ]
+}

@@ -1,0 +1,17 @@
+{
+ "name": "d19-numeric-ref-in-text",
+ "xml": "<r>&#x3C;&#60;</r>",
+ "expect": {
+  "name": "r",
+  "attrs": {},
+  "attrOrder": [],
+  "children": [
+   {
+    "text": "<<"
+   }
+  ],
+  "text": "<<",
+  "line": 1,
+  "col": 1
+ }
+}

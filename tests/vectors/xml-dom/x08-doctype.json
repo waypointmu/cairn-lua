@@ -1,0 +1,9 @@
+{
+ "name": "x08-doctype",
+ "xml": "<!DOCTYPE a><a/>",
+ "expectError": {
+  "code": "BAD_XML",
+  "line": 1,
+  "col": 1
+ }
+}

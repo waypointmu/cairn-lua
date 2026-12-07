@@ -1,0 +1,9 @@
+{
+ "name": "x02-mismatch",
+ "xml": "<a></b>",
+ "expectError": {
+  "code": "BAD_XML",
+  "line": 1,
+  "col": 4
+ }
+}

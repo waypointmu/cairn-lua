@@ -1,0 +1,9 @@
+{
+ "name": "x05-duplicate-attr",
+ "xml": "<a x=\"1\" x=\"2\"/>",
+ "expectError": {
+  "code": "BAD_XML",
+  "line": 1,
+  "col": 10
+ }
+}

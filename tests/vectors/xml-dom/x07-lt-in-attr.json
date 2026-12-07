@@ -1,0 +1,9 @@
+{
+ "name": "x07-lt-in-attr",
+ "xml": "<a x=\"<\"/>",
+ "expectError": {
+  "code": "BAD_XML",
+  "line": 1,
+  "col": 7
+ }
+}

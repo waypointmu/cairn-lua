@@ -1,0 +1,9 @@
+{
+ "name": "x14-unterminated-comment",
+ "xml": "<a><!-- x</a>",
+ "expectError": {
+  "code": "BAD_XML",
+  "line": 1,
+  "col": 4
+ }
+}

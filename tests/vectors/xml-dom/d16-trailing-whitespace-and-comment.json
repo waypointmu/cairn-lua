@@ -1,0 +1,13 @@
+{
+ "name": "d16-trailing-whitespace-and-comment",
+ "xml": "<a/>\n<!-- end -->\n",
+ "expect": {
+  "name": "a",
+  "attrs": {},
+  "attrOrder": [],
+  "children": [],
+  "text": "",
+  "line": 1,
+  "col": 1
+ }
+}

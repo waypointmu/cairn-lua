@@ -1,0 +1,17 @@
+{
+ "name": "d12-attr-whitespace-kept",
+ "xml": "<a x=\"1\n2\t3\"/>",
+ "expect": {
+  "name": "a",
+  "attrs": {
+   "x": "1\n2\t3"
+  },
+  "attrOrder": [
+   "x"
+  ],
+  "children": [],
+  "text": "",
+  "line": 1,
+  "col": 1
+ }
+}

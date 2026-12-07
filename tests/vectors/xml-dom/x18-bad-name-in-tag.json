@@ -1,0 +1,9 @@
+{
+ "name": "x18-bad-name-in-tag",
+ "xml": "<a &/>",
+ "expectError": {
+  "code": "BAD_XML",
+  "line": 1,
+  "col": 4
+ }
+}
