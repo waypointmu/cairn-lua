@@ -389,13 +389,72 @@ function ArtElement:play(id)
 
 ### `ArtElement:stop`
 
-Stops an animation; what it moved goes back to what it was.
+Stops an animation; what it moved goes back to what it was. A tween stopped this way leaves the part
+where it started. Handles waiting on it are done.
 
 - `id`: string|nil The animation; omit to stop all.
 - Returns: ArtElement This element.
 
 ```lua
 function ArtElement:stop(id)
+```
+
+### `ArtElement:define`
+
+Makes an animation of the drawing, in the form a compiled file declares them. `play`, `run` and `stop`
+take its id; one with the id of a declared animation takes its place. At most 64 per drawing, with the
+tweens and effects running, and 256 keys each.
+
+- `spec`: table `id`, `target` (a part, or `tag:<name>`), `slot`, `keys` (`{ { ms, value }, ... }` in time
+order; `{ ms }` alone is the part's own value), `ease`, `loop` (or `["repeat"]`) true to run for ever, and
+`start` (`"load"` to start now, `"click"` to start when its target is clicked).
+- Returns: string The id.
+- Raises: `BAD_ART` for a definition that is not one, `LIMIT_EXCEEDED` beyond the limits.
+- **Degrades:** Reported once on a drawing cairn does not draw itself.
+```lua
+a:define({ id = "spin", target = "tag:fan", slot = "rotate", keys = { { 0, 0 }, { 800, 360 } }, loop = true })
+```
+
+```lua
+function ArtElement:define(spec)
+```
+
+### `ArtElement:undefine`
+
+Removes an animation made with `define`.
+
+- `id`: string The animation.
+- Returns: ArtElement This element.
+
+```lua
+function ArtElement:undefine(id)
+```
+
+### `ArtElement:run`
+
+Runs an animation and says when it is over: `play` as a handle, for `cairn.anim.sequence` and `parallel`.
+
+- `id`: string A declared or defined animation.
+- `opts`: table|nil `onDone`.
+- Returns: AnimHandle The handle.
+
+```lua
+function ArtElement:run(id, opts)
+```
+
+### `ArtElement:target`
+
+A part of the drawing (a group's id, or `tag:<name>`) as something to animate: it takes `animate` and
+`effect` as an element does, and `cairn.anim.tween` and `cairn.anim.effect`.
+
+- `ref`: string The part.
+- Returns: table The target.
+```lua
+a:target("needle"):animate({ rotate = 90 }, { ms = 600, ease = "outBack" })
+```
+
+```lua
+function ArtElement:target(ref)
 ```
 
 ### `ArtElement:dispose`

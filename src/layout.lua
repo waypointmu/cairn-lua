@@ -370,6 +370,8 @@ local function readArt(source)
     for _, t in ipairs(info.tags or {}) do doc.names["tag:" .. t] = true end
     for _, name in ipairs(info.states or {}) do doc.states[name] = true end
     for _, a in ipairs(info.animations or {}) do doc.animations[a.id] = a end
+    doc.cells = info.cells and #info.cells > 0 or nil
+    doc.define = info.define == true
     return doc
   end
   return reader.read(source, json.decode)
@@ -399,34 +401,60 @@ local function jsonText(v)
   return '"' .. (v:gsub('[%z\1-\31"\\]', function(c) return string.format("\\u%04x", string.byte(c)) end)) .. '"'
 end
 
--- The drawing's text with the effects added to its animations, for the host's reader.
-local function withEffects(source, fx, order)
+local function jsonValue(v)
+  if type(v) == "number" then return string.format("%.14g", v) end
+  if type(v) == "boolean" then return tostring(v) end
+  return jsonText(tostring(v))
+end
+
+-- The drawing's text with animations added to its own, for a host's reader that takes no definitions.
+local function withAdded(source, added, order)
   local list = {}
   for _, id in ipairs(order) do
-    local a, keys = fx[id], {}
-    for i, k in ipairs(a.keys) do keys[i] = string.format("[%.14g,%.14g]", k[1], k[2]) end
-    list[#list + 1] = '{"id":' .. jsonText(id) .. ',"target":' .. jsonText(a.target)
-      .. ',"slot":"opacity","repeat":true,"keys":[' .. table.concat(keys, ",") .. ']}'
+    local a, keys = added[id], {}
+    for _, k in ipairs(a.keys) do
+      if k[2] ~= nil then keys[#keys + 1] = "[" .. jsonValue(k[1]) .. "," .. jsonValue(k[2]) .. "]" end
+    end
+    list[#list + 1] = '{"id":' .. jsonText(id) .. ',"target":' .. jsonText(a.target) .. ',"slot":' .. jsonText(a.slot)
+      .. ',"repeat":' .. tostring(a.repeats == true) .. (a.ease and (',"ease":' .. jsonText(a.ease)) or "")
+      .. ',"keys":[' .. table.concat(keys, ",") .. ']}'
   end
-  local added = table.concat(list, ",")
+  local text = table.concat(list, ",")
   local _, at = source:find('"animations"%s*:%s*%[')
   if at then
     local rest = source:sub(at + 1)
-    return source:sub(1, at) .. added .. (rest:find("^%s*%]") and "" or ",") .. rest
+    return source:sub(1, at) .. text .. (rest:find("^%s*%]") and "" or ",") .. rest
   end
   -- No list: a later key wins over an earlier one.
-  return (source:gsub("}%s*$", function() return ',"animations":[' .. added .. "]}" end))
+  return (source:gsub("}%s*$", function() return ',"animations":[' .. text .. "]}" end))
 end
 
-local function artFrame(doc, state, fx, order)
+-- `added` are the animations made while the script runs (effects, tweens, `define`), in the order of `order`.
+local function artFrame(doc, state, added, order)
   local some = order and #order > 0
   if doc.source then
-    return abi.mudart.frame(some and withEffects(doc.source, fx, order) or doc.source, state)
+    local source = doc.source
+    if some and doc.define then
+      local list = {}
+      for i, id in ipairs(order) do
+        local a = added[id]
+        list[i] = { id = id, target = a.target, slot = a.slot, keys = a.keys, ["repeat"] = a.repeats == true,
+          ease = a.ease, start = a.start }
+      end
+      state.define = list
+    elseif some then
+      source = withAdded(source, added, order)
+    end
+    return abi.mudart.frame(source, state)
   end
   if some then
     local copy = core.copy(doc)
     copy.animations = core.copy(doc.animations)
-    for _, id in ipairs(order) do copy.animations[id] = fx[id] end
+    copy.animationIds = core.copy(doc.animationIds or {})
+    for _, id in ipairs(order) do
+      if not copy.animations[id] then copy.animationIds[#copy.animationIds + 1] = id end
+      copy.animations[id] = added[id]
+    end
     doc = copy
   end
   return reader.frame(doc, state)
@@ -453,10 +481,16 @@ local function easeBy(name, f)
   return f
 end
 
--- The compiled drawing <src> names, for a host that draws pictures but not parts (abi.canvas); nil when
--- there is none to be had. Art is shipped compiled only; an older name ending .svg means the one beside it.
+-- Whether this host can show a drawing that has been read: as pictures (abi.canvas), or in a terminal as the
+-- character art the drawing carries (abi.cells).
+local function showable(doc)
+  return abi.canvas == true or (abi.cells == true and doc ~= nil and doc.cells == true)
+end
+
+-- The compiled drawing <src> names, for a host that draws pictures but not parts (abi.canvas) or characters
+-- (abi.cells); nil when there is none to be had. Art is shipped compiled only; an older name ending .svg means the one beside it.
 local function compiledArt(src, read)
-  if nativeArt() or not abi.canvas or type(src) ~= "string" then return nil end
+  if nativeArt() or not (abi.canvas or abi.cells) or type(src) ~= "string" then return nil end
   local path = (src:gsub("%.svg$", ".mudart"))
   if not path:find("%.mudart$") then return nil end
   local ok, bytes = pcall(read or client.fs.read, path)
@@ -466,6 +500,7 @@ local function compiledArt(src, read)
     abi.log("error", "cairn: " .. path .. ": " .. tostring(doc))
     return nil
   end
+  if not showable(doc) then return nil end
   return doc
 end
 
@@ -473,7 +508,13 @@ function ArtElement:_init(props)
   props = props or {}
   local native = nativeArt()
   local doc = nil
-  if not native and abi.canvas then doc = props.doc or compiledArt(props.src, props.read) end
+  if not native then
+    if props.doc then
+      if showable(props.doc) then doc = props.doc end
+    else
+      doc = compiledArt(props.src, props.read)
+    end
+  end
   local p = core.omit(props, "src", "doc", "read")
   -- The engine refuses an `alt` on the stack that stands where a drawing cannot be shown.
   if not native and not doc and abi.strictProps then p.alt = nil end
@@ -488,8 +529,12 @@ function ArtElement:_init(props)
   self._playing = {}
   self._stopped = {} -- animations that start with the drawing and were stopped
   self._playOn = {} -- click area to the animations a click on it starts
-  self._fx = {} -- effects playing on the drawing's parts, as animations
+  self._fx = {} -- effects and tweens on the drawing's parts, as animations
   self._fxOrder = {}
+  self._own = {} -- animations the script defined, kept until `undefine`
+  self._ownOrder = {}
+  self._tweens = {} -- the tween of each moving slot, by its id
+  self._waiting = {} -- animation id to the handles that finish with it
   self._doc = doc
   Container._init(self, "art", native and "art" or (doc and "canvas" or "stack"), p)
   self.native = native
@@ -519,14 +564,29 @@ function ArtElement:_redraw()
     local playing = {}
     for _, p in ipairs(self._playing) do playing[#playing + 1] = { id = p.id, at = p.at, play = p.play } end
     for id in pairs(self._stopped) do playing[#playing + 1] = { id = id, stop = true } end
+    local added, order = {}, {}
+    for _, list in ipairs({ { self._own, self._ownOrder }, { self._fx, self._fxOrder } }) do
+      for _, id in ipairs(list[2]) do
+        added[id] = list[1][id]
+        order[#order + 1] = id
+      end
+    end
     local frame = artFrame(self._doc, { parts = self._parts, rows = self._rows, hits = hits, states = self._states,
-      animations = playing, ease = (not self._doc.source) and easeBy or nil, draws = abi.draws }, self._fx, self._fxOrder)
+      animations = playing, ease = (not self._doc.source) and easeBy or nil, draws = abi.draws }, added, order)
     for _, what in ipairs(frame.skipped or {}) do report.reportDegraded("feature", "art " .. what, "not_implemented") end
     self._playOn = {}
     for _, h in ipairs(frame.hits or {}) do
       if h.play then self._playOn[tostring(h.ref) .. "\0" .. tostring(h.key)] = h.play end
     end
     core.batch(function()
+      if not abi.canvas then
+        -- A terminal: the character grids, and where the parts are for the widgets anchored to them. With no
+        -- grid (a change characters cannot show) or none that fits, the children are drawn instead.
+        self:_set("viewBox", frame.viewBox)
+        self:_set("boxes", frame.boxes)
+        self:_set("cells", frame.cells or {})
+        return
+      end
       if not self._fonts and frame.fonts and #frame.fonts > 0 then
         self._fonts = true
         self:_set("fonts", frame.fonts)
@@ -765,7 +825,7 @@ function ArtElement:_tick()
   for _, p in ipairs(self._playing) do
     if not p.done then
       p.at = p.at + TICK
-      local _, done = reader.sample(self._fx[p.id] or self._doc.animations[p.id], p.at)
+      local _, done = reader.sample(self:_animationOf(p.id), p.at)
       p.done = done
       running = running or not done
     end
@@ -786,7 +846,7 @@ function ArtElement:play(id)
     report.reportDegraded("feature", "art animation", "not_implemented")
     return stop
   end
-  if not (self._fx[id] or self._doc.animations[id]) then
+  if not self:_animationOf(id) then
     abi.log("warn", "cairn: the drawing has no animation " .. tostring(id))
     return stop
   end
@@ -809,7 +869,8 @@ function ArtElement:play(id)
   return stop
 end
 
---- Stops an animation; what it moved goes back to what it was.
+--- Stops an animation; what it moved goes back to what it was. A tween stopped this way leaves the part
+--- where it started. Handles waiting on it are done.
 --- @param id string|nil The animation; omit to stop all.
 --- @return ArtElement This element.
 function ArtElement:stop(id)
@@ -824,6 +885,7 @@ function ArtElement:stop(id)
     if id == nil or id == name then
       table.remove(self._fxOrder, i)
       self._fx[name] = nil
+      changed = true
     end
   end
   for i = #self._playing, 1, -1 do
@@ -835,13 +897,305 @@ function ArtElement:stop(id)
     end
   end
   if not running then self:_stopClock() end
-  if changed then self:_redraw() end
+  if changed and self.compiled then self:_redraw() end
+  local done = {}
+  for name, handles in pairs(self._waiting or {}) do
+    if id == nil or id == name then done[#done + 1] = name end
+  end
+  table.sort(done)
+  for _, name in ipairs(done) do
+    local handles = self._waiting[name]
+    self._waiting[name] = nil
+    if self._tweens[name] then
+      if self._tweens[name].timer ~= nil then client.timer.cancel(self._tweens[name].timer) end
+      self._tweens[name] = nil
+    end
+    for _, h in ipairs(handles) do h:_finish() end
+  end
   return self
+end
+
+-- --- animations a script makes (gmcpkg standard document 14, section 3) ---
+
+local MAX_DEFINED, MAX_DEFINED_KEYS, MAX_LOOPS = 64, 256, 50
+
+function ArtElement:_animationOf(id)
+  return self._fx[id] or self._own[id] or (self._doc and self._doc.animations[id])
+end
+
+-- The value a part's slot has with nothing moving it, for a drawing cairn reads itself (a host that reads the
+-- drawing works this out itself, from a key that has only a time).
+local DEFAULTS = { x = 0, y = 0, rotate = 0, skewX = 0, skewY = 0, scale = 1, scaleX = 1, scaleY = 1, opacity = 1, visible = true }
+function ArtElement:_resting(ref, slot)
+  local set = self._parts[ref]
+  if set and set[slot] ~= nil then return set[slot] end
+  for _, l in ipairs(self._doc.layers or {}) do
+    local mine = l.id == ref
+    for _, t in ipairs(l.tags or {}) do mine = mine or "tag:" .. t == ref end
+    if mine then
+      local tagged
+      for _, t in ipairs(l.tags or {}) do
+        local p = self._parts["tag:" .. t]
+        if p and p[slot] ~= nil then tagged = p[slot] end
+      end
+      local own = l.id and self._parts[l.id]
+      if own and own[slot] ~= nil then return own[slot] end
+      if tagged ~= nil then return tagged end
+      if l.slots and l.slots[slot] ~= nil then return l.slots[slot] end
+      break
+    end
+  end
+  return DEFAULTS[slot]
+end
+
+-- Keys as they are kept: for a host that reads the drawing as written; else with each key that has no value
+-- given the part's value now.
+function ArtElement:_keys(target, slot, keys)
+  if self._doc.source then return keys end
+  local rest = self:_resting(target, slot)
+  local out = {}
+  for i, k in ipairs(keys) do
+    local v = k[2]
+    if v == nil then
+      v = rest
+      if v == nil then
+        for _, other in ipairs(keys) do
+          if other[2] ~= nil then v = other[2]; break end
+        end
+      end
+    end
+    if type(v) == "string" and tonumber(v) then v = tonumber(v) end
+    out[i] = { k[1], v }
+  end
+  return out
+end
+
+local function room(self)
+  return #self._ownOrder + #self._fxOrder < MAX_DEFINED
+end
+
+--- Makes an animation of the drawing, in the form a compiled file declares them. `play`, `run` and `stop`
+--- take its id; one with the id of a declared animation takes its place. At most 64 per drawing, with the
+--- tweens and effects running, and 256 keys each.
+--- @param spec table `id`, `target` (a part, or `tag:<name>`), `slot`, `keys` (`{ { ms, value }, ... }` in time
+--- order; `{ ms }` alone is the part's own value), `ease`, `loop` (or `["repeat"]`) true to run for ever, and
+--- `start` (`"load"` to start now, `"click"` to start when its target is clicked).
+--- @return string The id.
+--- @raise `BAD_ART` for a definition that is not one, `LIMIT_EXCEEDED` beyond the limits.
+--- @degrades Reported once on a drawing cairn does not draw itself.
+--- @usage a:define({ id = "spin", target = "tag:fan", slot = "rotate", keys = { { 0, 0 }, { 800, 360 } }, loop = true })
+function ArtElement:define(spec)
+  local function bad(why) error(errors.CairnError("BAD_ART", "animation: " .. why), 0) end
+  if type(spec) ~= "table" or type(spec.id) ~= "string" or spec.id == "" then bad("it needs an id") end
+  if type(spec.target) ~= "string" or type(spec.slot) ~= "string" then bad("it needs a target and a slot") end
+  if not spec.slot:find("^[A-Za-z_][A-Za-z0-9_.-]*$") then bad("not a slot: " .. spec.slot) end
+  if type(spec.keys) ~= "table" or #spec.keys == 0 then bad("it needs keys") end
+  if #spec.keys > MAX_DEFINED_KEYS then error(errors.CairnError("LIMIT_EXCEEDED", "more than 256 keys"), 0) end
+  local keys, last = {}, 0
+  for i, k in ipairs(spec.keys) do
+    local t = type(k) == "table" and k[1]
+    local kind = type(t) == "number" and type(k[2])
+    if not t or type(t) ~= "number" or t < last or t > 3600000 or not (kind == "nil" or kind == "number" or kind == "string" or kind == "boolean") then
+      bad("key " .. i .. " is not { milliseconds, value } in time order")
+    end
+    last = t
+    keys[i] = { t, k[2] }
+  end
+  if spec.ease ~= nil and not pcall(ease.ease, spec.ease, 0) then bad("unknown easing " .. tostring(spec.ease)) end
+  if not self.compiled then
+    report.reportDegraded("feature", "art animation", "not_implemented")
+    return spec.id
+  end
+  if not hasName(self._doc, spec.target) then report.note("EFFECT_NO_TARGET", spec.target) end
+  if not self._own[spec.id] then
+    if not room(self) then error(errors.CairnError("LIMIT_EXCEEDED", "more than 64 animations on one drawing"), 0) end
+    self._ownOrder[#self._ownOrder + 1] = spec.id
+  end
+  local start = (spec.start == "load" or spec.start == "click") and spec.start or "script"
+  self._own[spec.id] = { target = spec.target, slot = spec.slot, keys = self:_keys(spec.target, spec.slot, keys),
+    repeats = spec.loop == true or spec["repeat"] == true, ease = spec.ease, start = start }
+  if start == "load" then self:play(spec.id) else self:_redraw() end
+  return spec.id
+end
+
+--- Removes an animation made with `define`.
+--- @param id string The animation.
+--- @return ArtElement This element.
+function ArtElement:undefine(id)
+  if not self._own[id] then return self end
+  self:stop(id)
+  self._own[id] = nil
+  for i, name in ipairs(self._ownOrder) do
+    if name == id then
+      table.remove(self._ownOrder, i)
+      break
+    end
+  end
+  self:_redraw()
+  return self
+end
+
+-- Plays `id` and finishes `h` when it has played through (a repeating one: when stopped).
+function ArtElement:_run(id, h)
+  local a = self.compiled and self:_animationOf(id)
+  self:play(id)
+  if not a then return h:_finish() end
+  local list = self._waiting[id] or {}
+  self._waiting[id] = list
+  list[#list + 1] = h
+  h._stopper = function() self:stop(id) end
+  local repeats = a.repeats or a["repeat"] == true
+  if repeats then return end
+  local ms = a.duration or (a.keys and a.keys[#a.keys][1]) or 0
+  local function over()
+    local waiting = self._waiting[id]
+    if not waiting then return end
+    for i, other in ipairs(waiting) do
+      if other == h then
+        table.remove(waiting, i)
+        h:_finish()
+        break
+      end
+    end
+  end
+  if not client.client.can("timers") then return over() end
+  client.timer.after(ms, over)
+end
+
+--- Runs an animation and says when it is over: `play` as a handle, for `cairn.anim.sequence` and `parallel`.
+--- @param id string A declared or defined animation.
+--- @param opts table|nil `onDone`.
+--- @return AnimHandle The handle.
+function ArtElement:run(id, opts)
+  return anim.play(self, id, opts)
+end
+
+-- The tween keys of one slot: `{ ms }` is where the part is. Returns the keys and whether they end at `value`.
+local function tweenKeys(value, o)
+  local keys, t = { { 0 } }, o.delay
+  if t > 0 then keys[#keys + 1] = { t } end
+  local passes = o.loop < 0 and (o.yoyo and 2 or 1) or o.loop + 1
+  local there = false
+  for pass = 1, passes do
+    local back = o.yoyo and pass % 2 == 0
+    if pass > 1 and not o.yoyo then keys[#keys + 1] = { t } end
+    t = t + o.ms
+    keys[#keys + 1] = back and { t } or { t, value }
+    there = not back
+  end
+  return keys, there, t
+end
+
+-- A tween of a part: each slot an animation from where it is to its new value, run by the drawing. One timer
+-- ends it and leaves the part there.
+function ArtElement:_tween(ref, to, opts, h)
+  local o = { ms = opts.ms, ease = opts.ease, yoyo = opts.yoyo and true or false,
+    delay = math.max(0, math.min(60000, tonumber(opts.delay) or 0)),
+    loop = opts.loop == true and -1 or math.floor(tonumber(opts.loop) or 0) }
+  if o.loop > MAX_LOOPS then error(errors.CairnError("LIMIT_EXCEEDED", "tween loop is at most 50, or -1 for ever"), 0) end
+  local function jump()
+    self:part(ref, to)
+    h:_finish()
+  end
+  if not self.compiled then return jump() end
+  if not hasName(self._doc, ref) then
+    report.note("EFFECT_NO_TARGET", tostring(ref))
+    return h:_finish()
+  end
+  if not client.client.can("timers") or (self._doc.source and not self._doc.define) then
+    report.reportDegraded("feature", "art animation", "not_implemented")
+    return jump()
+  end
+  local slots = {}
+  for k in pairs(to) do slots[#slots + 1] = k end
+  table.sort(slots)
+  local ids, ends, total = {}, {}, 0
+  for _, slot in ipairs(slots) do
+    local id = "cairn-tween:" .. ref .. ":" .. slot
+    self:_settle(id)
+    if not self._fx[id] then
+      if not room(self) then error(errors.CairnError("LIMIT_EXCEEDED", "more than 64 animations on one drawing"), 0) end
+      self._fxOrder[#self._fxOrder + 1] = id
+    end
+    local keys, there, over = tweenKeys(to[slot], o)
+    self._fx[id] = { target = ref, slot = slot, keys = self:_keys(ref, slot, keys), repeats = o.loop < 0, ease = o.ease }
+    if there then ends[slot] = to[slot] end
+    ids[#ids + 1] = id
+    total = over
+  end
+  local left = #ids
+  local function one() -- a slot's tween is over, or gave way to another
+    left = left - 1
+    if left == 0 then h:_finish() end
+  end
+  local waiter = { _finish = one }
+  for _, id in ipairs(ids) do
+    self._tweens[id] = { ref = ref, slot = self._fx[id].slot, to = ends[self._fx[id].slot] }
+    self._waiting[id] = { waiter }
+    self:play(id)
+  end
+  h._stopper = function(s)
+    if s and s.finish then self:part(ref, to) end
+    for _, id in ipairs(ids) do
+      if self._waiting[id] and self._waiting[id][1] == waiter then self:stop(id) end
+    end
+  end
+  if o.loop >= 0 then
+    client.timer.after(total, function()
+      for _, id in ipairs(ids) do
+        if self._waiting[id] and self._waiting[id][1] == waiter then
+          local t = self._tweens[id]
+          if t.to ~= nil then self:part(t.ref, { [t.slot] = t.to }) end
+          self:stop(id)
+        end
+      end
+    end)
+  end
+end
+
+-- Before a slot's tween is replaced, the part is left where it is now (exactly where cairn runs the frames,
+-- else where it was going), so the next one starts from there.
+function ArtElement:_settle(id)
+  local t = self._tweens[id]
+  if not t then return end
+  local value = t.to
+  if not self._doc.source then
+    for _, p in ipairs(self._playing) do
+      if p.id == id and p.at then value = (reader.sample(self._fx[id], p.at, easeBy)) end
+    end
+  end
+  if value ~= nil then self:part(t.ref, { [t.slot] = value }) end
+  self:stop(id)
+end
+
+--- A part of the drawing (a group's id, or `tag:<name>`) as something to animate: it takes `animate` and
+--- `effect` as an element does, and `cairn.anim.tween` and `cairn.anim.effect`.
+--- @param ref string The part.
+--- @return table The target.
+--- @usage a:target("needle"):animate({ rotate = 90 }, { ms = 600, ease = "outBack" })
+function ArtElement:target(ref)
+  local art = self
+  local t = { ref = ref, art = art }
+  function t:animate(to, opts) return anim.tween(self, to, opts or {}) end
+  function t:effect(name, opts) return anim.effect(self, name, opts or {}) end
+  function t:_artTween(to, opts, h) art:_tween(ref, to, opts, h) end
+  function t:_artEffect(name, opts, h)
+    local stop = art:groupEffect(ref, name, opts)
+    h._stopper = function() stop() end
+    local ms = tonumber(opts.ms) or 0
+    if not art.compiled and not art.native then return h:_finish() end
+    if ms > 0 and client.client.can("timers") then
+      client.timer.after(ms, function() if not h.done then h:stop() end end)
+    end
+  end
+  function t:_tweenFallback(to) art:part(ref, to) end
+  return t
 end
 
 --- Removes the drawing, and stops its animations.
 function ArtElement:dispose()
   self:_stopClock()
+  self._waiting, self._tweens = {}, {} -- what is still timed finds nothing to do
   return Container.dispose(self)
 end
 
@@ -1352,6 +1706,16 @@ function Layout:_init(spec, opts)
     end
   end
   self._byId[rootId] = self.root
+  -- WaypointMU draws a tone in the colour of its theme: the layout's own colours for the tones are given to
+  -- its subtree, so that a toned button is the colour the design names.
+  if abi.strictProps then
+    local tones = {}
+    for _, name in ipairs({ "color.accent", "color.ok", "color.warn", "color.alert" }) do
+      local v = spec.tokens and spec.tokens[name]
+      if type(v) == "string" then tones[name] = v end
+    end
+    if next(tones) ~= nil then self.root:set({ style = tones }) end
+  end
   self:_wireArt()
   liveList[#liveList + 1] = self
   liveSet[self] = true
@@ -1525,21 +1889,31 @@ function Layout:_build(n, path, parentDir, onArt)
   local el = nil
   local kids = {}
   local doc = nil
-  if def and not nativeArt() and abi.canvas then
+  if def and not nativeArt() and (abi.canvas or abi.cells) then
     if self._art[def.art] == nil then self._art[def.art] = compiledArt(def.art, self._opts.read) or false end
     doc = self._art[def.art] or nil
   end
+  local art, own = nil, id
   if def and (nativeArt() or doc) then
     -- A package-drawn widget is an art element; its props are read by the layout (DefInstance), not sent to the host.
     local dp = { id = id }
     if props.layout then dp.layout = props.layout end
     if props.visible == false then dp.visible = false end
-    el = self:_buildDefInstance(def, n, dp, doc)
+    art = self:_buildDefInstance(def, n, dp, doc)
+  end
+  -- In a terminal the fallback widget is made too, inside the drawing: the host draws it when no grid fits.
+  local both = art ~= nil and doc ~= nil and not abi.canvas
+  if art and not both then
+    el = art
     for i = #binds, 1, -1 do
       if binds[i][1] ~= "visible" then table.remove(binds, i) end
     end
     follows = {}
   else
+    if both then
+      own = id .. ":fallback"
+      props.id, props.layout = own, nil
+    end
     local names
     if def then
       names = fallbackNames(def.fallback)
@@ -1547,7 +1921,7 @@ function Layout:_build(n, path, parentDir, onArt)
       names = { n.w }
       for _, f in ipairs(fallback) do names[#names + 1] = f end
     end
-    if def then report.reportDegraded("widget", def.id, "unsupported_widget") end
+    if def and not both then report.reportDegraded("widget", def.id, "unsupported_widget") end
     local mk = makers()
     local w = nil
     for _, x in ipairs(names) do
@@ -1570,15 +1944,15 @@ function Layout:_build(n, path, parentDir, onArt)
     end
     if not w then
       report.reportDegraded("widget", n.w, "unsupported_widget")
-      local own = { id = id, layout = props.layout }
+      local lp = { id = own, layout = props.layout }
       for _, p in ipairs(def and def.props or {}) do
-        if p.name == "text" or p.name == "label" then own.text = own.text or p.default end
+        if p.name == "text" or p.name == "label" then lp.text = lp.text or p.default end
       end
-      if type(raw.label) == "string" then own.text = raw.label elseif type(raw.text) == "string" then own.text = raw.text end
-      binds, follows = standIn(n, nil, "label", own, binds, follows)
-      if own.text == nil then own.text = n.w end
-      own.layout = nil
-      el = mk.label(own, {})
+      if type(raw.label) == "string" then lp.text = raw.label elseif type(raw.text) == "string" then lp.text = raw.text end
+      binds, follows = standIn(n, nil, "label", lp, binds, follows)
+      if lp.text == nil then lp.text = n.w end
+      lp.layout = nil
+      el = mk.label(lp, {})
     else
       if w ~= n.w and not def and not box then report.reportDegraded("widget", n.w, "unsupported_widget") end
       if CONTAINERS[w] then
@@ -1594,6 +1968,20 @@ function Layout:_build(n, path, parentDir, onArt)
       el = self:_make(n, w, props, kids, binds)
       if w == "slot" then self._slots[#self._slots + 1] = el end
     end
+  end
+  if both then
+    if el then
+      if abi.strictProps then el._as = n.w end
+      -- what is bound feeds the fallback; only whether it shows is the drawing's. Its events reach the drawing.
+      local mine = {}
+      for _, b in ipairs(binds) do
+        if b[1] == "visible" then mine[#mine + 1] = b else self:_bindProp(el, own, b[1], b[2]) end
+      end
+      for _, f in ipairs(follows) do self:_followToken(el, f[1], f[2]) end
+      art:add(el)
+      binds, follows = mine, {}
+    end
+    el = art
   end
   if not el then return nil end
   if abi.strictProps then el._as = n.w end

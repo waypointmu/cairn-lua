@@ -2,7 +2,7 @@
 
 Generated from the LDoc-style comments in `src/` by `tools/apidoc.py`.
 
-- [anim](anim.md): 10 exported names
+- [anim](anim.md): 11 exported names
 - [client](client.md): 8 exported names
 - [containers](containers.md): 5 exported names
 - [core](core.md): 2 exported names

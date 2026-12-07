@@ -22,7 +22,12 @@ ids. `load` reads with `cairn.fs.read` unless `opts.read` is given (a contained 
 2. Otherwise a host with `abi.canvas = true` gets a `canvas` node. Its content is worked out by the host's own
    reader when it has one (`abi.mudart`), else by `src/mudart.lua`. WaypointMU (API version 20) has its own, and
    both readers are held to `tests/vectors/mudart`. See "A host's own reader" below.
-3. Otherwise the element is a plain stack, a package-drawn widget uses its fallback, and it is reported.
+3. A terminal that draws character art (`abi.cells`, WaypointMU) gets a `canvas` node with the frame's `cells`,
+   `viewBox` and `boxes`, for a drawing that carries grids (`info().cells`). The terminal picks the largest grid
+   that fits, puts widgets anchored to a part in that part's cells, and draws the node's other children instead
+   when none fits: so a package-drawn widget carries its fallback inside. No grids are used without UTF-8 or with
+   fewer than 256 colours.
+4. Otherwise the element is a plain stack, a package-drawn widget uses its fallback, and it is reported.
 
 ## The 0.2 additions
 
@@ -46,18 +51,41 @@ The standard's document 14 describes the file. What cairn does with it:
   not, and this is reported once.
 - A file is never refused for one of these.
 
+## Animations a script makes
+
+The same calls move a part of a drawing as move an element:
+
+    local needle = a:target("needle")                       -- a group, or "tag:<name>"
+    needle:animate({ rotate = 90 }, { ms = 600, ease = "outBack", delay = 100, loop = 1, yoyo = true })
+    cairn.anim.effect(needle, "pulse", { ms = 2000 })
+    a:define({ id = "spin", target = "tag:fan", slot = "rotate", keys = { { 0, 0 }, { 800, 360 } }, loop = true })
+    cairn.anim.sequence(
+      function() return needle:animate({ x = 40 }) end,     -- a function starts when its turn comes
+      function() return a:run("spin") end)                  -- run is play with a handle
+
+- A tween goes from where the part is to the value given and leaves it there. `loop` counts extra passes (-1 for
+  ever), and with `yoyo` every other pass goes back. `ms` is 0 to 5000.
+- A key of only a time (`{ ms }`) in `define` is the part's own value.
+- Replacing a running tween of the same slot starts from where it is when cairn runs the frames, and from where it
+  was going when the host does.
+- At most 64 animations (defined, tweens and effects) on a drawing, 256 keys each, 50 loops.
+- The host runs them where it reads the drawing (no script per frame); elsewhere cairn does, on its timers.
+  Without timers, or on a host that takes no definitions, a tween jumps to its end.
+- `stop(id)` leaves the part as it was; a handle's `stop({ finish = true })` leaves it at the end.
+
 ## A host's own reader
 
 Optional, `abi.mudart`, both functions or none:
 
 | Function | |
 |---|---|
-| `info(text)` | `{ viewBox, ids, tags, states, animations = { { id, target, slot, duration, repeat } }, fonts }`; raises for what is not a drawing |
+| `info(text)` | `{ viewBox, ids, tags, states, animations = { { id, target, slot, duration, repeat } }, fonts, cells, define }`; raises for what is not a drawing |
 | `frame(text, state)` | What `reader.frame` gives for the same `state`, and `fonts` |
 
 In `state.animations`, `{ id, play = n }` is run by the host for as long as it is listed (a new `n` starts it again),
 `{ id, at = ms }` is a sample, `{ id }` is the last key and `{ id, stop = true }` is not run. A `"load"` animation
-that is not listed runs by itself. A hit with `play` names the animations a click there starts; cairn plays them. A layer may then carry `anim` and `hidden`; cairn hands
+that is not listed runs by itself. Where `info().define` is true, `state.define` is a list of the script's own
+animations (`id, target, slot, keys, ease, repeat, start`; a key of only a time is the part's own value). A hit with `play` names the animations a click there starts; cairn plays them. A layer may then carry `anim` and `hidden`; cairn hands
 layers and hits to the canvas as they are. `frame.fonts` becomes the canvas's `fonts` prop, once, with the first
 drawing. Reduced motion is the host's business. A drawing given to `load` as a table is read by `src/mudart.lua`.
 

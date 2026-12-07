@@ -241,6 +241,8 @@ abi.canvas = type(raw.canvas) == "function" and raw.canvas() == true or nil
 -- no mudart.info reads only the first form of the format, so cairn's reader is used there instead.
 if type(raw.mudart) == "table" and type(raw.mudart.frame) == "function" and type(raw.mudart.info) == "function" then
   abi.mudart = { frame = raw.mudart.frame, info = raw.mudart.info }
+  -- cells: a terminal whose engine draws a drawing's character art (a canvas given the frame's `cells`).
+  if type(raw.canvas) == "function" and raw.canvas() ~= true then abi.cells = true end
 end
 if type(raw.read) == "function" then
   abi.fs = { read = function(path) local bytes = raw.read(path); if bytes == nil then error("no file " .. tostring(path), 0) end; return bytes end }

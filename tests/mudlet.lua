@@ -443,6 +443,30 @@ return function(finish)
     handle = buttonEl:effect("blink", { period = 200 })
     ok(not handle.done, "an effect runs until stopped")
   end)
+  -- a script's own animation of compiled art: a tween, then a definition, chained, on cairn's timers
+  local art, artSeq, artMid, defined = nil, nil, nil, nil
+  local function drawn()
+    local rec = node(aw, art)
+    local layer = rec and rec.canvas and rec.canvas.layers.dot
+    local f = layer and layer.file and io.open(layer.file, "rb")
+    if not f then return "" end
+    local text = f:read("*a")
+    f:close()
+    return text
+  end
+  try("art animation", function()
+    art = cairn.mudart.load('{"format":1,"viewBox":[0,0,100,40],"layers":[{"id":"dot","box":[0,0,10,10],"svg":"<rect width=\\"10\\" height=\\"10\\" fill=\\"{{fill}}\\"/>","slots":{"fill":"#000000"}}]}',
+      { id = "an_art", layout = { size = { h = 4 } } })
+    aw:add(art)
+    artSeq = cairn.anim.sequence(
+      function() return art:target("dot"):animate({ x = 60 }, { ms = 500, ease = "linear" }) end,
+      function()
+        art:define({ id = "tint", target = "dot", slot = "fill", keys = { { 0 }, { 200, "#ff0000" } } })
+        defined = art:run("tint")
+        return defined
+      end)
+  end)
+  tempTimer(0.25, function() try("art middle", function() artMid = drawn() end) end)
   tempTimer(0.3, function()
     try("middle", function()
       mid = obj(aw, "an_g").value
@@ -457,6 +481,11 @@ return function(finish)
       ok(flashed, "the effect flashes")
       handle:stop()
       ok(handle.done and not node(aw, "an_b").fx, "stop ends the effect")
+      local x = tonumber((tostring(artMid):match("translate%((%d+%.?%d*) ")))
+      note("art tween half way: translate " .. tostring(x) .. "; at the end: " .. tostring(drawn():match("translate%([^)]*%)")) .. " " .. tostring(drawn():match("#%x%x%x%x%x%x")))
+      ok(x and x > 5 and x < 55, "the part moves: " .. tostring(x))
+      ok(artSeq.done and defined and defined.done, "the chain runs to the end")
+      ok(drawn():find("translate(60 0)", 1, true) ~= nil and drawn():find("#ff0000", 1, true) ~= nil, "and stays: " .. drawn())
       aw:close()
     end)
 

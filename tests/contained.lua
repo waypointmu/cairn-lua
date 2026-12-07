@@ -571,6 +571,22 @@ for _, o in ipairs(M.of("Label")) do if o.name:find("_hit_", 1, true) and o.clic
 ok(#areas == 2, "two click areas: " .. #areas)
 for _, o in ipairs(areas) do o.click({ x = 2, y = 3 }) end
 ok(rart.hit and rart.hit.ref == "nav2" and rart.hit.key == "engineering" and rart.hit.x > 20, "a click on a part reaches its handler")
+-- a contained package animates its own drawing, within the same limits; what is still running goes with it
+local ranim = run(art, [[
+  local win = cairn.wm:window({ title = "moving" })
+  local a = cairn.mudart.load("art/bridge.mudart"):show(win)
+  report.tween = a:target("st1"):animate({ x = 5 }, { ms = 100 })
+  a:define({ id = "own", target = "st1", slot = "opacity", keys = { { 0 }, { 100, 0.5 } }, loop = true })
+  a:play("own")
+  local n = 0
+  for i = 1, 80 do
+    if pcall(a.define, a, { id = "n" .. i, target = "st1", slot = "x", keys = { { 0, 1 } } }) then n = n + 1 end
+  end
+  report.defined = n
+  report.a = a
+]])
+ok(ranim.tween and not ranim.tween.done and ranim.defined < 64, "a contained package tweens and defines, bounded: " .. tostring(ranim.defined))
+ranim.a:remove()
 local layersBefore = M.size()
 rart.a:remove()
 ok(M.size() < layersBefore and #artFiles() == 0, "remove takes the drawing and its files: " .. #artFiles())

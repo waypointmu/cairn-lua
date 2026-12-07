@@ -55,6 +55,7 @@ end
 --- @param opts table|nil `{ finish = true }`, passed to the host.
 function AnimHandle:stop(opts)
   if self.done then return end
+  if self._stopper then self._stopper(opts or {}) end
   if self._hostId ~= nil and abi.anim.available then abi.anim.stop(self._hostId, opts or {}) end
   self:_finish()
 end
@@ -129,6 +130,13 @@ end
 function M.tween(target, to, opts)
   opts = opts or {}
   local ms, ease = checkTween(opts)
+  -- A part of a compiled drawing (`art:target(ref)`) is moved by the drawing itself.
+  if target._artTween then
+    local h = AnimHandle.new("tween")
+    if opts.onDone then h:onDone(opts.onDone) end
+    target:_artTween(to, { ms = ms, ease = ease, delay = opts.delay, loop = opts.loop, yoyo = opts.yoyo }, h)
+    return h
+  end
   if not abi.anim.available then
     report.reportDegraded("feature", "animation", "not_implemented")
     target:_tweenFallback(to)
@@ -164,6 +172,12 @@ function M.effect(target, name, opts)
   opts = opts or {}
   if not EFFECT_SET[name] then
     error(errors.CairnError("UNKNOWN_EFFECT", "unknown effect: " .. tostring(name)))
+  end
+  if target._artEffect then
+    local h = AnimHandle.new("effect")
+    if opts.onDone then h:onDone(opts.onDone) end
+    target:_artEffect(name, opts, h)
+    return h
   end
   if not abi.anim.available then
     report.reportDegraded("feature", "animation", "not_implemented")
@@ -203,30 +217,66 @@ function M.resume(handle)
   handle:resume()
 end
 
---- Returns a handle that finishes when every given handle has finished, one after another in the
---- order given.
---- @param ... AnimHandle The handles, in order.
+--- Runs one of a compiled drawing's animations, declared or made with `art:define`, as a handle: the same
+--- as `art:run(id, opts)`.
+--- @param art ArtElement The drawing.
+--- @param id string The animation.
+--- @param opts table|nil `onDone`.
+--- @return AnimHandle Done when it has played through; one that repeats is done when stopped.
+function M.play(art, id, opts)
+  local h = AnimHandle.new("animation")
+  if opts and opts.onDone then h:onDone(opts.onDone) end
+  art:_run(id, h)
+  return h
+end
+
+--- Returns a handle that finishes when every given step has finished, one after another in the order given.
+--- A step is a handle, or a function that starts something and returns its handle: a function is called
+--- only when its turn comes, which is how animations are chained. Stopping the sequence stops the step
+--- that runs and starts no more.
+--- @param ... AnimHandle|function The steps, in order.
 --- @return AnimHandle The combined handle.
+--- @usage cairn.anim.sequence(function() return a:target("lid"):animate({ y = -20 }) end,
+---   function() return a:run("glow") end)
 function M.sequence(...)
-  local handles = { ... }
+  local steps = { ... }
   local out = AnimHandle.new("sequence")
+  local current = nil
+  out._stopper = function(opts)
+    out._halted = true
+    if current then current:stop(opts) end
+  end
   local function step(i)
-    if i > #handles then
+    if out._halted then return end
+    if i > #steps then
       out:_finish()
       return
     end
-    handles[i]:onDone(function() step(i + 1) end)
+    local h = steps[i]
+    if type(h) == "function" then h = h() end
+    if not h then return step(i + 1) end
+    current = h
+    h:onDone(function() step(i + 1) end)
   end
   step(1)
   return out
 end
 
---- Returns a handle that finishes when every given handle has finished.
---- @param ... AnimHandle The handles.
+--- Returns a handle that finishes when every given handle has finished. A step may also be a function that
+--- starts something and returns its handle, as for `sequence`. Stopping it stops them all.
+--- @param ... AnimHandle|function The handles.
 --- @return AnimHandle The combined handle.
 function M.parallel(...)
-  local handles = { ... }
+  local handles = {}
+  for i = 1, select("#", ...) do
+    local h = select(i, ...)
+    if type(h) == "function" then h = h() end
+    handles[#handles + 1] = h
+  end
   local out = AnimHandle.new("parallel")
+  out._stopper = function(opts)
+    for _, h in ipairs(handles) do h:stop(opts) end
+  end
   local left = #handles
   if left == 0 then out:_finish() end
   for _, h in ipairs(handles) do

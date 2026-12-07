@@ -146,15 +146,37 @@ Resumes a paused animation: the namespace form of `handle:resume()`.
 function M.resume(handle)
 ```
 
+## `play`
+
+*function*
+
+Runs one of a compiled drawing's animations, declared or made with `art:define`, as a handle: the same
+as `art:run(id, opts)`.
+
+- `art`: ArtElement The drawing.
+- `id`: string The animation.
+- `opts`: table|nil `onDone`.
+- Returns: AnimHandle Done when it has played through; one that repeats is done when stopped.
+
+```lua
+function M.play(art, id, opts)
+```
+
 ## `sequence`
 
 *function*
 
-Returns a handle that finishes when every given handle has finished, one after another in the
-order given.
+Returns a handle that finishes when every given step has finished, one after another in the order given.
+A step is a handle, or a function that starts something and returns its handle: a function is called
+only when its turn comes, which is how animations are chained. Stopping the sequence stops the step
+that runs and starts no more.
 
-- `...`: AnimHandle The handles, in order.
+- `...`: AnimHandle|function The steps, in order.
 - Returns: AnimHandle The combined handle.
+```lua
+cairn.anim.sequence(function() return a:target("lid"):animate({ y = -20 }) end,
+  function() return a:run("glow") end)
+```
 
 ```lua
 function M.sequence(...)
@@ -164,9 +186,10 @@ function M.sequence(...)
 
 *function*
 
-Returns a handle that finishes when every given handle has finished.
+Returns a handle that finishes when every given handle has finished. A step may also be a function that
+starts something and returns its handle, as for `sequence`. Stopping it stops them all.
 
-- `...`: AnimHandle The handles.
+- `...`: AnimHandle|function The handles.
 - Returns: AnimHandle The combined handle.
 
 ```lua

@@ -45,7 +45,7 @@ local WIDGETS = {
   tree = "nodes:l expanded:a",
   input = "value:a placeholder:s secret:b",
   image = "src:a alt:s* fit:s animate:b",
-  canvas = "ops:l alt:s viewBox:l layers:l hits:l boxes:a fonts:l",
+  canvas = "ops:l alt:s viewBox:l layers:l hits:l boxes:a fonts:l cells:l",
   editor = "value:s lang:s grammar:o completions:l diagnostics:l readonly:b wrap:b tabsize:n",
   menubar = "menus:l", statusbar = "segments:l",
   elbow = "corner:=tl|tr|bl|br color:s text:a thickness:n",
