@@ -375,7 +375,8 @@ function ArtElement:states()
 ### `ArtElement:play`
 
 Runs one of the drawing's own animations (compiled art, `animations`) from its start. One that does not
-repeat stays on its last key until `stop`. On a client without timers it is shown on its last key.
+repeat stays on its last key until `stop`. A host with its own reader of compiled art runs it; elsewhere it
+moves on the client's timers, and on a client without timers it is shown on its last key.
 
 - `id`: string The animation.
 - Returns: function A function that stops it.

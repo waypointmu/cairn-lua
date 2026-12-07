@@ -192,9 +192,10 @@ end
 abi.strictProps = type(raw.canvas) == "function" or nil
 -- canvas: whether pictures at places can be shown (the graphical client): compiled art is then drawn.
 abi.canvas = type(raw.canvas) == "function" and raw.canvas() == true or nil
--- mudart.frame(source, state): the host's own reader of compiled art.
-if type(raw.mudart) == "table" and type(raw.mudart.frame) == "function" then
-  abi.mudart = { frame = raw.mudart.frame }
+-- mudart: the host's own reader of compiled art, which runs its animations (API version 20). A host that has
+-- no mudart.info reads only the first form of the format, so cairn's reader is used there instead.
+if type(raw.mudart) == "table" and type(raw.mudart.frame) == "function" and type(raw.mudart.info) == "function" then
+  abi.mudart = { frame = raw.mudart.frame, info = raw.mudart.info }
 end
 if type(raw.read) == "function" then
   abi.fs = { read = function(path) local bytes = raw.read(path); if bytes == nil then error("no file " .. tostring(path), 0) end; return bytes end }

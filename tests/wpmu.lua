@@ -18,7 +18,23 @@ local function engine(draws, timers)
   local raw = {
     canvas = function() return draws end,
     read = function(path) if path == "a.mudart" then return ART end return nil end,
-    mudart = { frame = function(source) assert(source == ART) seen.frames = seen.frames + 1 return { viewBox = { 0, 0, 1, 1 }, layers = {}, hits = {}, boxes = {} } end },
+    mudart = {
+      info = function(source)
+        if source == ART then return { states = {}, animations = {}, fonts = {} } end
+        return { states = { "red" }, animations = { { id = "go", target = "a", slot = "fill", duration = 100 } },
+          fonts = { { family = "F", file = "f.woff2" } } }
+      end,
+      frame = function(source, state)
+        seen.frames, seen.state = seen.frames + 1, state
+        local f = { viewBox = { 0, 0, 1, 1 }, layers = {}, hits = {}, boxes = {} }
+        if source ~= ART then
+          f.layers = { { key = "a", svg = "<svg/>", hidden = true, anim = { tracks = {} } } }
+          f.hits = { { ref = "a", path = "M0 0Z", transform = "scale(2)" } }
+          f.fonts = { { family = "F", file = "f.woff2" } }
+        end
+        return f
+      end,
+    },
     catalogue = function() return {} end,
     callback = function() return "cb" end,
     wm = {
@@ -34,6 +50,7 @@ local function engine(draws, timers)
     },
     workspace = { open = function() return "w" end, call = function() end },
   }
+  if draws == "old" then raw.canvas, raw.mudart.info = function() return true end, nil end
   _G.gnext = { package = { id = "demo/test" } }
   local host = { ui = { _raw = raw }, log = H.quietLog,
     gmcp = { supportReport = function(_, items) seen.reports[#seen.reports + 1] = items[1].name end } }
@@ -70,20 +87,49 @@ ok(e.widget == "label" and e._props.text == "Emblem", "a stand-in gets the defin
 ok(v._bind.text == "gmcp:D.v" and v._bind.value == nil and v._props.max == nil, "value is shown as text, max left out")
 ok(g._props.value == 2 and g._props.range == nil, "a prop the gauge lacks is left out")
 ok(table.concat(seen.reports, ","):find("d.val max", 1, true) ~= nil, "and reported")
--- Compiled art 0.2 through cairn.mudart: read here (the engine's reader is of the first format), states,
--- animations on the client's timers, and what a simpler renderer is given.
+-- Compiled art 0.2 on a host with its own reader: states and animations are handed to it, no timer runs, the
+-- fonts go to the canvas once.
 local NEW = '{"format":1,"viewBox":[0,0,10,10],"fonts":[{"family":"F","file":"f.woff2"}],"layers":['
   .. '{"id":"a","box":[0,0,1,1],"tags":["z"],"svg":"<a f=\'{{fill}}\'/>","slots":{"fill":"#000000"},"filter":"g"},'
   .. '{"id":"b","box":[1,0,1,1],"svg":"<b/>"}],"states":{"red":{"tag:z":{"fill":"#ff0000"}}},'
   .. '"animations":[{"id":"go","target":"a","slot":"fill","keys":[[0,"#000000"],[100,"#0000ff"]]}]}'
 local ticks, cancelled
-cairn, seen = engine(true, { after = function() end, cancel = function() cancelled = true end,
-  timer = function(spec) ticks = spec.fn return 7 end })
-local function layer(a, i) return a._props.layers[i].svg end
+local TIMERS = { after = function() end, cancel = function() cancelled = true end,
+  timer = function(spec) ticks = spec.fn return 7 end }
+cairn, seen = engine(true, TIMERS)
 local a = cairn.mudart.load(NEW)
 a:show(cairn.wm:window({ id = "n" }))
 cairn.flush()
-ok(seen.frames == 0 and layer(a, 1):find("#000000", 1, true) and layer(a, 1):find("url(#g)", 1, true), "a 0.2 drawing is read by cairn")
+ok(seen.frames == 1 and a._props.fonts[1].file == "f.woff2", "the host reads a 0.2 drawing and is given its fonts")
+ok(a._props.layers[1].anim and a._props.layers[1].hidden and a._props.hits[1].path and a._props.hits[1].transform,
+  "layers and click areas are passed on as they are")
+ok(not table.concat(seen.reports, ","):find("art fonts", 1, true), "no fonts report")
+a._props.fonts = nil
+a:setState("red")
+a:play("go")
+cairn.flush()
+ok(a._props.fonts == nil, "fonts are set with the first drawing only")
+ok(seen.state.states[1] == "red", "states are handed to the host")
+local run = seen.state.animations[1]
+ok(run.id == "go" and run.play == 1 and run.at == nil and not ticks, "the host runs the animation; no timer")
+a:part("tag:z", { fill = "#111111" })
+cairn.flush()
+ok(seen.state.animations[1].play == 1 and seen.state.parts["tag:z"], "it stays listed, with the same number")
+a:play("go")
+cairn.flush()
+ok(#seen.state.animations == 1 and seen.state.animations[1].play == 2, "playing again is a new number")
+a:stop("go")
+a:clearState("red")
+cairn.flush()
+ok(#seen.state.animations == 0 and #seen.state.states == 0, "stop and clearState take them off")
+
+-- A host without mudart.info reads only the first form: cairn reads, and runs animations on its timers.
+cairn, seen = engine("old", TIMERS)
+local function layer(el, i) return el._props.layers[i].svg end
+a = cairn.mudart.load(NEW)
+a:show(cairn.wm:window({ id = "o" }))
+cairn.flush()
+ok(seen.frames == 0 and layer(a, 1):find("#000000", 1, true) and layer(a, 1):find("url(#g)", 1, true), "an older host: read by cairn")
 ok(table.concat(seen.reports, ","):find("art fonts", 1, true) ~= nil, "fonts it cannot load are reported")
 local other = layer(a, 2)
 a:setState("red")
@@ -98,7 +144,7 @@ ok(layer(a, 1):find("#0000ff", 1, true) and cancelled, "it ends on its last key 
 a:stop("go")
 ok(layer(a, 1):find("#000000", 1, true) ~= nil, "stopping puts it back")
 
-cairn, seen = engine(true)
+cairn, seen = engine("old")
 require("cairn.host").draws = "simple"
 a = cairn.mudart.load(NEW)
 a:play("go")

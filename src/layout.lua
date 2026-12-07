@@ -357,14 +357,17 @@ local function nativeArt()
 end
 
 -- Compiled art is worked out by the host's own reader (abi.mudart) when it has one, else by cairn.mudart's.
--- The host's takes the document's text and reads format 1 as first written, so a drawing that uses the 0.2
--- additions is read here.
+-- The host's takes the document's text; a document given as a table is read here. For a host-read drawing only
+-- its text and the names it declares are kept (`source` marks it).
 local function readArt(source)
-  local doc = reader.read(source, json.decode)
-  if abi.mudart and not doc.extended and type(source) == "string" and find(source, "^%s*{") then
-    return { source = source, states = {}, animations = {}, animationIds = {}, fonts = doc.fonts }
+  if abi.mudart and type(source) == "string" and find(source, "^%s*{") then
+    local info = abi.mudart.info(source)
+    local doc = { source = source, states = {}, animations = {} }
+    for _, name in ipairs(info.states or {}) do doc.states[name] = true end
+    for _, a in ipairs(info.animations or {}) do doc.animations[a.id] = a end
+    return doc
   end
-  return doc
+  return reader.read(source, json.decode)
 end
 
 local function artFrame(doc, state)
@@ -418,6 +421,7 @@ function ArtElement:_init(props)
   self.compiled = doc ~= nil
   if not native and not doc then self._layout.dir = "col" end
   if doc then
+    -- A host that reads the drawing loads its fonts too (`_redraw`).
     if doc.fonts and #doc.fonts > 0 then report.reportDegraded("feature", "art fonts", "not_implemented") end
     self:_redraw()
   end
@@ -437,11 +441,15 @@ function ArtElement:_redraw()
     local hits = {}
     for ref, h in pairs(self._hits) do hits[ref] = { value = h.opts.value, name = h.opts.name } end
     local playing = {}
-    for _, p in ipairs(self._playing) do playing[#playing + 1] = { id = p.id, at = p.at } end
+    for _, p in ipairs(self._playing) do playing[#playing + 1] = { id = p.id, at = p.at, play = p.play } end
     local frame = artFrame(self._doc, { parts = self._parts, rows = self._rows, hits = hits, states = self._states,
       animations = playing, ease = (not self._doc.source) and easeBy or nil, draws = abi.draws })
     for _, what in ipairs(frame.skipped or {}) do report.reportDegraded("feature", "art " .. what, "not_implemented") end
     core.batch(function()
+      if not self._fonts and frame.fonts and #frame.fonts > 0 then
+        self._fonts = true
+        self:_set("fonts", frame.fonts)
+      end
       self:_set("viewBox", frame.viewBox)
       self:_set("layers", frame.layers)
       self:_set("hits", frame.hits)
@@ -653,7 +661,8 @@ function ArtElement:_tick()
 end
 
 --- Runs one of the drawing's own animations (compiled art, `animations`) from its start. One that does not
---- repeat stays on its last key until `stop`. On a client without timers it is shown on its last key.
+--- repeat stays on its last key until `stop`. A host with its own reader of compiled art runs it; elsewhere it
+--- moves on the client's timers, and on a client without timers it is shown on its last key.
 --- @param id string The animation.
 --- @return function A function that stops it.
 --- @degrades Reported once on a drawing cairn does not draw itself.
@@ -670,7 +679,11 @@ function ArtElement:play(id)
   local i = indexOf(self._playing, id, "id")
   if i then table.remove(self._playing, i) end
   local p = { id = id, at = 0 }
-  if not client.client.can("timers") then
+  if self._doc.source then
+    -- The host runs it for as long as it is listed; a new number starts it again.
+    self._runs = (self._runs or 0) + 1
+    p.at, p.play = nil, self._runs
+  elseif not client.client.can("timers") then
     report.reportDegraded("feature", "art animation", "not_implemented")
     p.at, p.done = nil, true
   elseif self._clock == nil then

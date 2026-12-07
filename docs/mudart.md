@@ -20,9 +20,8 @@ ids. `load` reads with `cairn.fs.read` unless `opts.read` is given (a contained 
 1. A host that draws art itself (`abi.art.available`) gets the `.mudart` path as the `src` of an `art` node and
    the `abi.art.part/repeat/hit` calls. cairn's reader is not used.
 2. Otherwise a host with `abi.canvas = true` gets a `canvas` node. Its content is worked out by the host's own
-   reader when it has one (`abi.mudart.frame(text, state)`, the result `reader.frame` gives), else by
-   `src/mudart.lua`. WaypointMU has its own reader; it is used for drawings of the first format, and both readers are held to
-   `tests/vectors/mudart/index.txt`. A drawing that uses a 0.2 addition is read by `src/mudart.lua`.
+   reader when it has one (`abi.mudart`), else by `src/mudart.lua`. WaypointMU (API version 20) has its own, and
+   both readers are held to `tests/vectors/mudart`. See "A host's own reader" below.
 3. Otherwise the element is a plain stack, a package-drawn widget uses its fallback, and it is reported.
 
 ## The 0.2 additions
@@ -32,17 +31,33 @@ The standard's document 14 describes the file. What cairn does with it:
 - **Tags and slots.** `part("tag:<name>", ...)` and `hit("tag:<name>", ...)` reach every layer with the tag. Slot
   names are free.
 - **Order of values**, later ones winning: the layer's `slots`, `part`, a row of `repeatGroup`, states in the order
-  they were set, running animations. In each, what names a tag comes before what names the layer. The standard does
-  not fix this order; `tests/vectors/mudart/index-0.2.txt` holds cairn's.
+  they were set, running animations (the standard's order). In each, what names a tag comes before what names the
+  layer.
 - **States.** `setState(name)`, `clearState(name)`, `states()`.
-- **Animations.** `play(id)` and `stop(id)`, 20 frames a second on the client's timers. Numbers and `#` colours
-  move; anything else holds a key until the next. Without timers the last key is shown. None starts by itself.
+- **Animations.** `play(id)` and `stop(id)`. Numbers and `#` colours move; anything else holds a key until the
+  next. None starts by itself. With a host's own reader the host runs them; otherwise cairn does, 20 frames a second
+  on the client's timers, and without timers the last key is shown.
 - **What a host draws** is `abi.draws`: nil or `"full"`, `"simple"` (Mudlet) or `"pictures"`. A simple host gets
   `basic`, else `png`, else `svg` bare; path clips, masks, filters and click paths it has to leave out are reported
   once. A click path is passed to a full host as `path` (with `transform`) beside the box; a canvas that knows only
   boxes uses the box.
-- **Fonts** listed in a drawing are not loaded by either host; this is reported once.
+- **Fonts** listed in a drawing are loaded by a host with its own reader (WaypointMU). Elsewhere (Mudlet) they are
+  not, and this is reported once.
 - A file is never refused for one of these.
+
+## A host's own reader
+
+Optional, `abi.mudart`, both functions or none:
+
+| Function | |
+|---|---|
+| `info(text)` | `{ viewBox, ids, tags, states, animations = { { id, target, slot, duration, repeat } }, fonts }`; raises for what is not a drawing |
+| `frame(text, state)` | What `reader.frame` gives for the same `state`, and `fonts` |
+
+In `state.animations`, `{ id, play = n }` is run by the host for as long as it is listed (a new `n` starts it again),
+`{ id, at = ms }` is a sample and `{ id }` is the last key. A layer may then carry `anim` and `hidden`; cairn hands
+layers and hits to the canvas as they are. `frame.fonts` becomes the canvas's `fonts` prop, once, with the first
+drawing. Reduced motion is the host's business. A drawing given to `load` as a table is read by `src/mudart.lua`.
 
 ## The reader
 
@@ -84,6 +99,7 @@ A node with `widget = "canvas"`, which is also a container. `abi.catalogue().can
 | `layers` | painted in order; each `{ key, x, y, w, h, svg = <whole SVG document> \| png = <package path> }`, the rectangle in drawing units. The SVG's viewBox is that rectangle |
 | `hits` | transparent click areas above the layers; each `{ ref, key, value, name, rows, x, y, w, h }`. Later is on top. `name` is a tooltip |
 | `boxes` | id to `{ x, y, w, h }`: a child whose layout has `anchor = id` fills that box |
+| `fonts` | only from a host's own reader: `{ family, file }`, files in the package |
 
 A click raises the node's `hit` event with value `{ ref, key, value, x, y, repeat = rows }`, `x` and `y` in
 drawing units. Children are above layers and click areas; children without an anchor stack over the whole

@@ -14,10 +14,6 @@ local M = {}
 --- Limits on one drawing.
 M.MAX_LAYERS, M.MAX_ROWS, M.MAX_KEYS = 2000, 200, 1000
 
--- The slots every 0.1 document is limited to.
-local ATTRS = { fill = true, stroke = true, opacity = true, text = true, x = true, y = true, rotate = true, scale = true,
-  visible = true, width = true, height = true }
-
 local function slotName(k) return type(k) == "string" and k:find("^%a[%w_%.%-]*$") ~= nil end
 
 -- A string member that says something, else nil.
@@ -111,14 +107,6 @@ function M.read(source, decode)
   end
   for _, font in ipairs(type(doc.fonts) == "table" and doc.fonts or {}) do
     if type(font) == "table" and given(font.family) and given(font.file) then out.fonts[#out.fonts + 1] = font end
-  end
-  -- Whether it uses anything a reader of 0.1 would not understand.
-  out.extended = next(out.states) ~= nil or #out.animationIds > 0
-  for _, l in ipairs(layers) do
-    if #l.tags > 0 or l.basic or l.clipPath or l.mask or l.filter or l.hitPath then out.extended = true end
-    for name in pairs(l.slots) do
-      if not ATTRS[name] then out.extended = true end
-    end
   end
   return out
 end

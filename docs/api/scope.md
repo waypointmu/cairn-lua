@@ -10,7 +10,7 @@ The version of cairn.
 
 
 ```lua
-M.VERSION = "0.9.2"
+M.VERSION = "0.9.3"
 ```
 
 ## `Scope`
