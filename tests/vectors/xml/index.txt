@@ -1,6 +1,7 @@
 defs-edge.json
 defs-real-bridge.json
 defs-real-skin.json
+defs-short-names.json
 e01-minimal.json
 e02-entities-quotes.json
 e03-comments-cdata-pi.json

@@ -1945,7 +1945,9 @@ function Layout:_runAnimations()
     else
       on = truthy(self:resolve(an.when))
     end
-    if on and an.stop == nil then
+    -- An element not yet on screen is not there for the host to animate: `mount` runs this again.
+    local waits = an.target ~= "" and abi.anim.available and not self._byId[an.target]._tree
+    if on and an.stop == nil and not waits then
       if not KNOWN_EFFECTS[an.effect] then
         report.note("EFFECT_UNKNOWN", tostring(an.effect))
         an.stop = function() end
@@ -2081,6 +2083,9 @@ function Layout:mount(target)
   target:add(self.root)
   self._mounted = true
   core.flush()
+  core.defer(function()
+    if not self._dead then self:_runAnimations() end
+  end)
   return self
 end
 

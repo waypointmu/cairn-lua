@@ -228,7 +228,7 @@ end
 function M.parseDefValue(s)
   local t = trim(s)
   local n = #t
-  if n > 8 and byte(t, 1) == 123 and byte(t, n) == 125 then
+  if n > 7 and byte(t, 1) == 123 and byte(t, n) == 125 then
     local inner = sub(t, 2, n - 1)
     if sub(inner, 1, 6) == "@prop:" and #inner > 6 and not find(inner, "}", 1, true) then return { prop = sub(inner, 7) } end
     if sub(inner, 1, 5) == "@row:" and #inner > 5 and not find(inner, "}", 1, true) then return { row = sub(inner, 6) } end
