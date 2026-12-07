@@ -19,7 +19,9 @@ ids. `load` reads with `cairn.fs.read` unless `opts.read` is given (a contained 
 
 1. A host that draws art itself (`abi.art.available`) gets the `.mudart` path as the `src` of an `art` node and
    the `abi.art.part/repeat/hit` calls. cairn's reader is not used.
-2. Otherwise a host with `abi.canvas = true` gets a `canvas` node, filled by `src/mudart.lua`.
+2. Otherwise a host with `abi.canvas = true` gets a `canvas` node. Its content is worked out by the host's own
+   reader when it has one (`abi.mudart.frame(text, state)`, the result `reader.frame` gives), else by
+   `src/mudart.lua`. WaypointMU has its own reader; both are held to `tests/vectors/mudart`.
 3. Otherwise the element is a plain stack, a package-drawn widget uses its fallback, and it is reported.
 
 ## The reader

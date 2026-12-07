@@ -76,6 +76,7 @@ filter leaves the attribute a fixed string (the reference compiler), not a load 
 | `fill` on an element | a property | an accessor, as before. |
 | Element events | every element listens for `change`, `show`, `hide` | the same (added to `Element:_node`). |
 | Gauge | `label` is shown as `text`; orientation checked | the same (`UNKNOWN_ORIENTATION`). |
+| A widget standing in for another | gets the node's props | also gets the definition's prop defaults; a label or button without `text` shows `value`, else `label`. On a host with `abi.strictProps` (WaypointMU) props the widget lacks are left out and reported. |
 
 ## Timings (gopher-lua, the interpreter in WaypointMU)
 

@@ -3,6 +3,7 @@
 -- Image, Scene, Editor, Menubar, Statusbar, Elbow, Band; and the spec's core and optional widgets
 -- (Bar, Toggle, Log, Textport, Graph, Slider, Joystick, Lights, Viewscreen).
 
+local abi = require("cairn.host")
 local core = require("cairn.core")
 local data = require("cairn.data")
 local element = require("cairn.element")
@@ -243,7 +244,9 @@ end
 function M.Toggle(p)
   p = p or {}
   local on = p.value ~= nil and p.value ~= false and p.value ~= 0 and p.value ~= ""
-  local q = core.merge({ text = core.nullish(p.text, ""), toggle = true, state = on and "down" or "up" }, core.omit(p, "text", "value"))
+  local q = core.merge({ text = core.nullish(p.text, ""), state = on and "down" or "up" }, core.omit(p, "text", "value"))
+  -- A host that refuses props it does not know has no toggle flag; the state shows which way it is.
+  if not abi.strictProps then q.toggle = true end
   return M.Button(q)
 end
 

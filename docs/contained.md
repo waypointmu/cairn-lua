@@ -73,7 +73,10 @@ code the services alone and reports it. `hosts/cairn.mudlet.lua` has it; `hosts/
 ## The same script on WaypointMU and Mudlet
 
 The names and their meanings are the same. WaypointMU's engine draws the widgets natively and is the reference;
-**the WaypointMU column has not been checked by these tests**. Mudlet differences:
+**these tests do not run its engine**. An installed package's windows follow the same rules there: titled
+`[package <name>]`, at most four, no `fullscreen` or `overlay` surface. `hosts/cairn.wpmu.lua` applies them (the
+engine keeps packages apart but does not enforce these three); there is no limit on how often one opens.
+Mudlet differences:
 
 | Thing | Mudlet |
 |---|---|
@@ -89,7 +92,7 @@ The names and their meanings are the same. WaypointMU's engine draws the widgets
 | Textport | a console of its own, not the game's text |
 | Map | not available to contained code |
 | Art | `.mudart` drawn on a canvas ([mudart.md](mudart.md)); no art effects |
-| Package-drawn widgets | drawn from their `.mudart`; without one, their `fallback`. A fallback gets only the props it knows: a list fallback of a widget whose rows prop has another name (`contacts`) is empty |
+| Package-drawn widgets | drawn from their `.mudart`; without one, their `fallback`. A fallback gets the definition's prop defaults and the props it knows; a label or button without `text` shows `value`, else `label`. A list fallback of a widget whose rows prop has another name (`contacts`) is empty |
 | Animation | `value`, `min`, `max`, `range` step; other properties jump |
 
 A portable script uses only `require("cairn")` and the package API: read files with `api.read`, ship art as

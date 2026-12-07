@@ -52,7 +52,7 @@ end
 local function abilities()
   local code = abi.code
   return {
-    files = abi.fs ~= nil,
+    files = abi.fs ~= nil and abi.fs.write ~= nil,
     timers = abi.timer ~= nil,
     lines = events().line == true,
     prompt = events().prompt == true,
@@ -201,7 +201,7 @@ end
 M.fs = {}
 
 local function fs(name)
-  if not abi.fs then unsupported("fs." .. name, "files") end
+  if not (abi.fs and abi.fs[name]) then unsupported("fs." .. name, "files") end
   return abi.fs
 end
 

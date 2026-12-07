@@ -355,6 +355,21 @@ local function nativeArt()
   return abi.art ~= nil and abi.art.available == true
 end
 
+-- Compiled art is worked out by the host's own reader (abi.mudart) when it has one, else by cairn.mudart's.
+-- The host's takes the document's text, so that is what is kept; a decoded table is always read here.
+local function readArt(source)
+  if abi.mudart and type(source) == "string" and find(source, "^%s*{") then
+    abi.mudart.frame(source, {}) -- raises for what is not a drawing
+    return { source = source }
+  end
+  return reader.read(source, json.decode)
+end
+
+local function artFrame(doc, state)
+  if doc.source then return abi.mudart.frame(doc.source, state) end
+  return reader.frame(doc, state)
+end
+
 -- The compiled drawing <src> names, for a host that draws pictures but not parts (abi.canvas); nil when
 -- there is none to be had. Art is shipped compiled only; an older name ending .svg means the one beside it.
 local function compiledArt(src, read)
@@ -363,7 +378,7 @@ local function compiledArt(src, read)
   if not path:find("%.mudart$") then return nil end
   local ok, bytes = pcall(read or client.fs.read, path)
   if not ok or type(bytes) ~= "string" then return nil end
-  local good, doc = pcall(reader.read, bytes, json.decode)
+  local good, doc = pcall(readArt, bytes)
   if not good then
     abi.log("error", "cairn: " .. path .. ": " .. tostring(doc))
     return nil
@@ -405,7 +420,7 @@ function ArtElement:_redraw()
     self._dirty = false
     local hits = {}
     for ref, h in pairs(self._hits) do hits[ref] = { value = h.opts.value, name = h.opts.name } end
-    local frame = reader.frame(self._doc, { parts = self._parts, rows = self._rows, hits = hits })
+    local frame = artFrame(self._doc, { parts = self._parts, rows = self._rows, hits = hits })
     core.batch(function()
       self:_set("viewBox", frame.viewBox)
       self:_set("layers", frame.layers)
@@ -616,7 +631,7 @@ function M.mudart.load(source, opts)
     end
     source = bytes
   end
-  local ok, doc = pcall(reader.read, source, json.decode)
+  local ok, doc = pcall(readArt, source)
   if not ok then error(errors.CairnError("BAD_ART", tostring(doc)), 0) end
   props.doc = doc
   return ArtElement.new(props)
@@ -833,6 +848,91 @@ local function fallbackNames(f)
   if not f or f == "" then return { "label" } end
   if type(f) == "table" then return f end
   return split(tostring(f))
+end
+
+-- A widget standing in for another is given what it can use. These are the props each maker takes and,
+-- where that differs, those that can be bound on what it makes. A host with `abi.strictProps` refuses a whole
+-- window for one prop a widget lacks, so there nothing else is passed on. A widget not listed gets everything.
+local function set(names)
+  local t = {}
+  for _, n in ipairs(split(names)) do t[n] = true end
+  return t
+end
+local LABEL, GAUGE, ROWS = "text image align hover click", "value max text orientation vertical gradient fill", "rows items columns selectable sort"
+local CONSOLE = "lines wrap max font follow scrollback"
+local TAKES = {
+  label = set(LABEL), button = set("text enabled hold_ms key state"), gauge = set(GAUGE), bar = set(GAUGE .. " min"),
+  list = set(ROWS), table = set(ROWS), tree = set("nodes items expanded"), input = set("value placeholder secret"),
+  console = set(CONSOLE), log = set(CONSOLE), textport = set(CONSOLE), editor = set("value lang language readonly wrap tabsize"),
+  image = set("src alt fit animate"), vbox = set(""), hbox = set(""), stack = set(""), grid = set(""), tabs = set("selected"),
+  graph = set("samples min max"), slider = set("value min max step"), toggle = set("text value enabled"),
+  joystick = set(""), lights = set("names"),
+}
+local BINDABLE = {
+  graph = set(LABEL), joystick = set(LABEL), lights = set(LABEL), slider = set(""), toggle = set("text enabled"),
+}
+local ANY = set("label tone tip live a11y visible")
+local KEPT = set("id layout role")
+
+local function degradedProp(widget, w, prop, how)
+  if not abi.strictProps then return end
+  report.reportDegraded("feature", widget .. " " .. prop, "not_implemented")
+  abi.log("warn", "cairn.layout: " .. widget .. " is drawn as a " .. w .. ", which has no " .. prop .. ": " .. how)
+end
+
+-- Fits the props, bindings and followed tokens of node `n` to the widget `w` that stands in for it. `def`
+-- gives the defaults of a package-drawn widget's props. Returns the bindings and tokens to wire.
+local function standIn(n, def, w, props, binds, follows)
+  local raw = n.props or {}
+  local defaults = {}
+  for _, p in ipairs(def and def.props or {}) do
+    if p.default ~= nil and raw[p.name] == nil then
+      defaults[p.name] = true
+      props[p.name] = coerce(p.name, tostring(p.default))
+    end
+  end
+  -- A label or a button shows text: without one of its own it shows the value, else the label.
+  local shows = w == "label" or w == "button"
+  if shows and raw.text == nil then
+    local from
+    if raw.value ~= nil then from = "value"
+    elseif raw.label ~= nil then from = "label"
+    elseif not defaults.text then from = (defaults.value and "value") or (defaults.label and "label") or nil end
+    if from then
+      if props[from] ~= nil then props.text = props[from] end
+      if from == "value" then
+        props.value = nil
+        if raw.value ~= nil then degradedProp(n.w, w, from, "shown as its text") end
+      end
+      for _, list in ipairs({ binds, follows }) do
+        for i = #list, 1, -1 do
+          if list[i][1] == from then
+            if from == "value" then list[i][1] = "text" else table.insert(list, { "text", list[i][2] }) end
+          end
+        end
+      end
+    end
+  end
+  local takes = TAKES[w]
+  if not takes or not abi.strictProps then return binds, follows end
+  local gone = {}
+  for _, k in ipairs(sortedKeys(props)) do
+    if not (KEPT[k] or ANY[k] or takes[k]) then
+      props[k] = nil
+      if not defaults[k] then gone[k] = true end
+    end
+  end
+  local bindable = BINDABLE[w] or takes
+  local function fit(list)
+    local out = {}
+    for _, b in ipairs(list) do
+      if ANY[b[1]] or bindable[b[1]] then out[#out + 1] = b else gone[b[1]] = true end
+    end
+    return out
+  end
+  binds, follows = fit(binds), fit(follows)
+  for _, k in ipairs(sortedKeys(gone)) do degradedProp(n.w, w, k, "left out") end
+  return binds, follows
 end
 
 local function defaultSend(verb, args)
@@ -1147,9 +1247,15 @@ function Layout:_build(n, path, parentDir, onArt)
     end
     if not w then
       report.reportDegraded("widget", n.w, "unsupported_widget")
-      local text = n.w
-      if type(raw.label) == "string" then text = raw.label elseif type(raw.text) == "string" then text = raw.text end
-      el = mk.label({ id = id, text = text }, {})
+      local own = { id = id, layout = props.layout }
+      for _, p in ipairs(def and def.props or {}) do
+        if p.name == "text" or p.name == "label" then own.text = own.text or p.default end
+      end
+      if type(raw.label) == "string" then own.text = raw.label elseif type(raw.text) == "string" then own.text = raw.text end
+      binds, follows = standIn(n, nil, "label", own, binds, follows)
+      if own.text == nil then own.text = n.w end
+      own.layout = nil
+      el = mk.label(own, {})
     else
       if w ~= n.w and not def then report.reportDegraded("widget", n.w, "unsupported_widget") end
       if w == "vbox" or w == "hbox" or w == "stack" or w == "grid" or w == "tabs" or w == "frame" then
@@ -1159,6 +1265,7 @@ function Layout:_build(n, path, parentDir, onArt)
           if k then kids[#kids + 1] = k end
         end
       end
+      if def or w ~= n.w then binds, follows = standIn(n, def, w, props, binds, follows) end
       el = mk[w](props, kids)
       if w == "slot" then self._slots[#self._slots + 1] = el end
     end

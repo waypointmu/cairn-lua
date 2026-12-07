@@ -131,9 +131,9 @@ local abi = {
 }
 
 -- Host services (docs/services.md). Each group is set only when the host has its functions; the
--- library reports the rest as missing abilities. WaypointMU scripts have no files and cannot give
--- other code an environment of its own, so `fs`, `code` (and with it containment) and a native
--- `overlay` are absent: cairn.overlay degrades to a window.
+-- library reports the rest as missing abilities. WaypointMU scripts cannot give other code an environment
+-- of its own, so `code` (and with it containment) and a native `overlay` are absent: cairn.overlay degrades
+-- to a window. The only files are an installed package's own, which it may read.
 do
   -- The graphical client and the engine in a terminal are different platforms.
   local version = type(host.version) == "string" and host.version or nil
@@ -186,6 +186,85 @@ if host.alias and host.cancel then
     end,
     remove = function(id) host.cancel(id) end,
   }
+end
+
+-- strictProps: the engine refuses a whole window for one prop that a widget does not have.
+abi.strictProps = type(raw.canvas) == "function" or nil
+-- canvas: whether pictures at places can be shown (the graphical client): compiled art is then drawn.
+abi.canvas = type(raw.canvas) == "function" and raw.canvas() == true or nil
+-- mudart.frame(source, state): the host's own reader of compiled art.
+if type(raw.mudart) == "table" and type(raw.mudart.frame) == "function" then
+  abi.mudart = { frame = raw.mudart.frame }
+end
+if type(raw.read) == "function" then
+  abi.fs = { read = function(path) local bytes = raw.read(path); if bytes == nil then error("no file " .. tostring(path), 0) end; return bytes end }
+end
+
+-- An installed package (it is the one with files of its own) is already held apart by the engine: its own
+-- environment and its own windows. The rules a contained package's windows have elsewhere in cairn
+-- (docs/contained.md) are added here, so that it looks the same: each window says whose it is, there are at
+-- most four, and none covers the screen. This is the library's own manners, not a barrier.
+if type(raw.read) == "function" then
+  local MAX_WINDOWS = 4
+  local SURFACES = { tile = true, dock = true, float = true, tab = true, window = true }
+
+  local function title(t)
+    local g = rawget(_G, "gnext")
+    local id = type(g) == "table" and type(g.package) == "table" and g.package.id or nil
+    local mark = id and ("[package " .. tostring(id) .. "] ") or "[package] "
+    t = t ~= nil and tostring(t) or ""
+    if t:sub(1, #mark) == mark then return t end
+    return mark .. t
+  end
+
+  local function surface(s)
+    if s == nil or SURFACES[s] then return s end
+    abi.gmcp.supportReport("", { { kind = "feature", name = "surface " .. tostring(s) .. " in a package", reason = "denied" } })
+    return "float"
+  end
+
+  local function windowSpec(s)
+    local out = {}
+    for k, v in pairs(s or {}) do out[k] = v end
+    out.title = title(out.title)
+    out.surface = surface(out.surface)
+    out.variants = nil
+    return out
+  end
+
+  local function mayOpen(id)
+    local info = raw.wm.info()
+    local count = 0
+    for _, w in ipairs(type(info) == "table" and info.windows or {}) do
+      if w.mine then
+        if id ~= nil and w.id == id then return end -- replaces one
+        count = count + 1
+      end
+    end
+    if count >= MAX_WINDOWS then error("a package may have " .. MAX_WINDOWS .. " windows at once", 0) end
+  end
+
+  abi.wm.window = function(spec, node)
+    spec = windowSpec(spec)
+    mayOpen(spec.id)
+    return raw.wm.window(spec, node)
+  end
+  abi.wm.op = function(id, op, arg)
+    if op == "title" then arg = title(arg)
+    elseif op == "surface" then arg = surface(arg)
+    elseif op == "spec" then arg = windowSpec(arg) end
+    return raw.wm.op(id, op, arg)
+  end
+  abi.workspace.open = function(spec, onEvent)
+    local out = {}
+    for k, v in pairs(spec or {}) do out[k] = v end
+    out.title = title(out.title)
+    return raw.workspace.open(out, onEvent)
+  end
+  abi.workspace.call = function(tree, operation, ...)
+    if operation == "title" then return raw.workspace.call(tree, operation, title((...))) end
+    return raw.workspace.call(tree, operation, ...)
+  end
 end
 
 return abi

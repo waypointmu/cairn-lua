@@ -1,6 +1,6 @@
 # cairn-lua
 
-Version 0.9.0 (`cairn.version`).
+Version 0.9.1 (`cairn.version`).
 
 The cairn UI library for Lua: windows, screens, themes, widgets, containers and workspaces, for a
 host that provides the cairn ABI. It is the Lua twin of cairn-js, with the same public names, plus
@@ -17,6 +17,7 @@ host that provides the cairn ABI. It is the Lua twin of cairn-js, with the same 
   WaypointMU's. A port adds a file here and changes the one line in `src/host.lua`.
 - `tests/behaviour.lua` runs the behaviour tests against a recording host. `tests/xmldom.lua`, `tests/xml.lua` and `tests/layout.lua` run the layout loader against the vectors shared with cairn-js (`docs/layout.md`).
 - `tests/contained.lua` (the cairn a contained script gets, with hostile cases) and `tests/mudart.lua` (compiled art, with the shared vectors).
+- `tests/wpmu.lua` (the WaypointMU host file as an installed package sees it).
 - `tools/apidoc.py` generates `docs/api/` from the `---` comments.
 - `docs/` is the documentation set. Start at `docs/README.md`. The Lua target and every
   divergence from cairn-js and from GMCP+ 3.3.12 are in `docs/conformance.md`.
