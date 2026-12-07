@@ -341,7 +341,8 @@ end
 -- Art, parts and hit regions (amendments A4, A5, A7).
 
 --- The attributes a part takes (version 1).
-M.PART_ATTRS = { "fill", "stroke", "opacity", "text", "x", "y", "rotate", "scale", "visible", "width", "height" }
+M.PART_ATTRS = { "fill", "stroke", "opacity", "text", "x", "y", "rotate", "scale", "scaleX", "scaleY", "skewX", "skewY",
+  "visible", "width", "height" }
 
 --- An SVG drawing, a container: its children are placed on the drawing's named groups (a child with an
 --- `anchor` takes that group's bounds). On a host that draws art (`abi.art.available`) its groups can be
@@ -415,6 +416,8 @@ function ArtElement:_init(props)
   self._rows = {}
   self._states = {}
   self._playing = {}
+  self._stopped = {} -- animations that start with the drawing and were stopped
+  self._playOn = {} -- click area to the animations a click on it starts
   self._doc = doc
   Container._init(self, "art", native and "art" or (doc and "canvas" or "stack"), p)
   self.native = native
@@ -427,6 +430,7 @@ function ArtElement:_init(props)
   end
   self:on("hit", function(e)
     local v = e.value or {}
+    for _, id in ipairs(self._playOn[tostring(v.ref) .. "\0" .. tostring(v.key)] or {}) do self:play(id) end
     local h = self._hits[v.ref]
     if h then h.handler(e) end
   end)
@@ -442,9 +446,14 @@ function ArtElement:_redraw()
     for ref, h in pairs(self._hits) do hits[ref] = { value = h.opts.value, name = h.opts.name } end
     local playing = {}
     for _, p in ipairs(self._playing) do playing[#playing + 1] = { id = p.id, at = p.at, play = p.play } end
+    for id in pairs(self._stopped) do playing[#playing + 1] = { id = id, stop = true } end
     local frame = artFrame(self._doc, { parts = self._parts, rows = self._rows, hits = hits, states = self._states,
       animations = playing, ease = (not self._doc.source) and easeBy or nil, draws = abi.draws })
     for _, what in ipairs(frame.skipped or {}) do report.reportDegraded("feature", "art " .. what, "not_implemented") end
+    self._playOn = {}
+    for _, h in ipairs(frame.hits or {}) do
+      if h.play then self._playOn[tostring(h.ref) .. "\0" .. tostring(h.key)] = h.play end
+    end
     core.batch(function()
       if not self._fonts and frame.fonts and #frame.fonts > 0 then
         self._fonts = true
@@ -466,6 +475,15 @@ end
 
 function ArtElement:_mount(tree)
   Container._mount(self, tree)
+  if not self._wasMounted and self.compiled then
+    -- What the drawing says starts when it is shown.
+    local onLoad = {}
+    for id, a in pairs(self._doc.animations or {}) do
+      if a.start == "load" and not self._stopped[id] then onLoad[#onLoad + 1] = id end
+    end
+    table.sort(onLoad)
+    for _, id in ipairs(onLoad) do self:play(id) end
+  end
   self._wasMounted = true
   -- At mount: every part set so far, merged per group, then the other calls in the order they were made.
   local refs = self._pendingList
@@ -676,6 +694,7 @@ function ArtElement:play(id)
     abi.log("warn", "cairn: the drawing has no animation " .. tostring(id))
     return stop
   end
+  self._stopped[id] = nil
   local i = indexOf(self._playing, id, "id")
   if i then table.remove(self._playing, i) end
   local p = { id = id, at = 0 }
@@ -699,6 +718,11 @@ end
 --- @return ArtElement This element.
 function ArtElement:stop(id)
   local changed, running = false, false
+  for name, a in pairs(self._doc and self._doc.animations or {}) do
+    if a.start == "load" and (id == nil or id == name) and not self._stopped[name] then
+      self._stopped[name], changed = true, true
+    end
+  end
   for i = #self._playing, 1, -1 do
     if id == nil or self._playing[i].id == id then
       table.remove(self._playing, i)

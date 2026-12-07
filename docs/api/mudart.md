@@ -55,11 +55,12 @@ What to draw now.
 - `state`: table|nil `parts` (id or `tag:<name>` to slot values), `rows` (template id to rows `{ key, value,
 self, parts = { { ref, attrs } }, clickable }`), `hits` (id or `tag:<name>` to `{ value, name }`, the parts
 that can be clicked), `states` (names of the document's states, in the order they were set), `animations`
-(`{ id, at }`, `at` in milliseconds, nil for the last key), `ease` (see `sample`) and `draws` ("full", the
+(`{ id, at }`, `at` in milliseconds, nil for the last key, or `{ id, stop = true }`; one that starts on load is
+shown without being listed, at its last key), `ease` (see `sample`) and `draws` ("full", the
 default, "simple" or "pictures").
 - Returns: table `viewBox`; `layers` in painting order, each `{ key, x, y, w, h, svg | png }` in drawing units;
 `hits` in the same order, each `{ ref, key, x, y, w, h, value, name, rows }`, with `path` and `transform` where
-the click area is a shape and the host draws full SVG; `boxes`, id to `{ x, y, w, h }`; `skipped`, only when
+the click area is a shape and the host draws full SVG, and `play` where a click starts animations; `boxes`, id to `{ x, y, w, h }`; `skipped`, only when
 something could not be drawn, the sorted names of what was left out.
 
 ```lua

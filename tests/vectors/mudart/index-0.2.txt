@@ -5,3 +5,6 @@ animation-last
 effects-full
 effects-simple
 effects-pictures
+png-box
+scale-skew
+start

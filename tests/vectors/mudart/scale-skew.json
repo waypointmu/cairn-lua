@@ -1,0 +1,150 @@
+{
+ "expect": {
+  "boxes": {
+   "a": [
+    0,
+    15,
+    40,
+    10
+   ],
+   "b": [
+    -17.0531,
+    10,
+    67.0531,
+    107.0531
+   ],
+   "c": [
+    70,
+    -10,
+    60,
+    60
+   ],
+   "d": [
+    85,
+    5,
+    30,
+    30
+   ]
+  },
+  "hits": [],
+  "layers": [
+   {
+    "h": 100,
+    "key": "a",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 200 100\"><g transform=\"translate(20 20) scale(2 0.5) translate(-20 -20)\"><rect/></g></svg>",
+    "w": 200,
+    "x": 0,
+    "y": 0
+   },
+   {
+    "h": 100,
+    "key": "b",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 200 100\"><g transform=\"translate(50 10) rotate(90) skewX(45) skewY(10) scale(2 3) translate(-50 -10)\"><rect/></g></svg>",
+    "w": 200,
+    "x": 0,
+    "y": 0
+   },
+   {
+    "h": 100,
+    "key": "c",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 200 100\"><g transform=\"translate(100 20) scale(3) translate(-100 -20)\"><rect/></g></svg>",
+    "w": 200,
+    "x": 0,
+    "y": 0
+   },
+   {
+    "h": 100,
+    "key": "d",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 200 100\"><g transform=\"translate(100 20) scale(3) translate(-100 -20)\"><rect/></g></svg>",
+    "w": 200,
+    "x": 0,
+    "y": 0
+   }
+  ],
+  "viewBox": [
+   0,
+   0,
+   200,
+   100
+  ]
+ },
+ "mudart": {
+  "format": 1,
+  "layers": [
+   {
+    "box": [
+     10,
+     10,
+     20,
+     20
+    ],
+    "id": "a",
+    "slots": {
+     "scaleX": 1,
+     "skewX": 0
+    },
+    "svg": "<rect/>"
+   },
+   {
+    "box": [
+     50,
+     10,
+     20,
+     20
+    ],
+    "id": "b",
+    "origin": [
+     50,
+     10
+    ],
+    "svg": "<rect/>"
+   },
+   {
+    "box": [
+     90,
+     10,
+     20,
+     20
+    ],
+    "id": "c",
+    "svg": "<rect/>"
+   },
+   {
+    "box": [
+     95,
+     15,
+     10,
+     10
+    ],
+    "id": "d",
+    "parent": "c",
+    "svg": "<rect/>"
+   }
+  ],
+  "viewBox": [
+   0,
+   0,
+   200,
+   100
+  ]
+ },
+ "state": {
+  "parts": {
+   "a": {
+    "scaleX": 2,
+    "scaleY": 0.5
+   },
+   "b": {
+    "rotate": 90,
+    "scale": 2,
+    "scaleY": 1.5,
+    "skewX": 45,
+    "skewY": 10
+   },
+   "c": {
+    "scaleX": 3,
+    "scaleY": 3
+   }
+  }
+ }
+}

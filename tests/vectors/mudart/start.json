@@ -1,0 +1,233 @@
+{
+ "expect": {
+  "boxes": {
+   "door": [
+    50,
+    10,
+    20,
+    20
+   ],
+   "lamp": [
+    10,
+    10,
+    20,
+    20
+   ],
+   "off": [
+    90,
+    10,
+    20,
+    20
+   ]
+  },
+  "hits": [
+   {
+    "h": 20,
+    "key": "L",
+    "name": "Lamp",
+    "play": [
+     "all"
+    ],
+    "ref": "lamp",
+    "w": 20,
+    "x": 10,
+    "y": 10
+   },
+   {
+    "h": 20,
+    "key": "door",
+    "play": [
+     "open",
+     "all"
+    ],
+    "ref": "door",
+    "w": 20,
+    "x": 50,
+    "y": 10
+   }
+  ],
+  "layers": [
+   {
+    "h": 100,
+    "key": "lamp",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 200 100\"><rect opacity=\"0.5\"/></svg>",
+    "w": 200,
+    "x": 0,
+    "y": 0
+   },
+   {
+    "h": 100,
+    "key": "door",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 200 100\"><rect fill=\"#000\"/></svg>",
+    "w": 200,
+    "x": 0,
+    "y": 0
+   },
+   {
+    "h": 100,
+    "key": "off",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 200 100\"><rect w=\"1\"/></svg>",
+    "w": 200,
+    "x": 0,
+    "y": 0
+   }
+  ],
+  "viewBox": [
+   0,
+   0,
+   200,
+   100
+  ]
+ },
+ "mudart": {
+  "animations": [
+   {
+    "id": "fade",
+    "keys": [
+     [
+      0,
+      1
+     ],
+     [
+      100,
+      0.5
+     ]
+    ],
+    "slot": "o",
+    "start": "load",
+    "target": "lamp"
+   },
+   {
+    "id": "stopped",
+    "keys": [
+     [
+      0,
+      1
+     ],
+     [
+      100,
+      9
+     ]
+    ],
+    "slot": "w",
+    "start": "load",
+    "target": "off"
+   },
+   {
+    "id": "open",
+    "keys": [
+     [
+      0,
+      "#000"
+     ],
+     [
+      100,
+      "#fff"
+     ]
+    ],
+    "slot": "f",
+    "start": "click",
+    "target": "door"
+   },
+   {
+    "id": "all",
+    "keys": [
+     [
+      0,
+      0
+     ],
+     [
+      100,
+      4
+     ]
+    ],
+    "slot": "x",
+    "start": "click",
+    "target": "tag:z"
+   },
+   {
+    "id": "later",
+    "keys": [
+     [
+      0,
+      1
+     ],
+     [
+      100,
+      7
+     ]
+    ],
+    "slot": "w",
+    "target": "off"
+   }
+  ],
+  "format": 1,
+  "layers": [
+   {
+    "box": [
+     10,
+     10,
+     20,
+     20
+    ],
+    "id": "lamp",
+    "slots": {
+     "o": 1
+    },
+    "svg": "<rect opacity=\"{{o}}\"/>",
+    "tags": [
+     "z"
+    ]
+   },
+   {
+    "box": [
+     50,
+     10,
+     20,
+     20
+    ],
+    "id": "door",
+    "slots": {
+     "f": "#000"
+    },
+    "svg": "<rect fill=\"{{f}}\"/>",
+    "tags": [
+     "z"
+    ]
+   },
+   {
+    "box": [
+     90,
+     10,
+     20,
+     20
+    ],
+    "id": "off",
+    "slots": {
+     "w": 1
+    },
+    "svg": "<rect w=\"{{w}}\"/>"
+   }
+  ],
+  "viewBox": [
+   0,
+   0,
+   200,
+   100
+  ]
+ },
+ "state": {
+  "animations": [
+   {
+    "id": "stopped",
+    "stop": true
+   }
+  ],
+  "hits": {
+   "lamp": {
+    "name": "Lamp",
+    "value": "L"
+   }
+  }
+ }
+}

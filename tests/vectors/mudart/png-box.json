@@ -1,0 +1,110 @@
+{
+ "expect": {
+  "boxes": {
+   "both": [
+    100,
+    10,
+    40,
+    20
+   ],
+   "glow": [
+    -5,
+    0,
+    80,
+    40
+   ]
+  },
+  "hits": [
+   {
+    "h": 40,
+    "key": "g",
+    "ref": "glow",
+    "w": 80,
+    "x": -5,
+    "y": 0
+   }
+  ],
+  "layers": [
+   {
+    "h": 80,
+    "key": "glow",
+    "png": "art/glow.png",
+    "w": 120,
+    "x": -25,
+    "y": -20
+   },
+   {
+    "h": 40,
+    "key": "both",
+    "png": "art/both.png",
+    "w": 60,
+    "x": 90,
+    "y": 0
+   }
+  ],
+  "viewBox": [
+   0,
+   0,
+   200,
+   100
+  ]
+ },
+ "mudart": {
+  "format": 1,
+  "layers": [
+   {
+    "box": [
+     10,
+     10,
+     40,
+     20
+    ],
+    "id": "glow",
+    "png": "art/glow.png",
+    "png_box": [
+     0,
+     0,
+     60,
+     40
+    ]
+   },
+   {
+    "box": [
+     100,
+     10,
+     40,
+     20
+    ],
+    "id": "both",
+    "png": "art/both.png",
+    "png_box": [
+     90,
+     0,
+     60,
+     40
+    ],
+    "svg": "<rect width=\"40\" height=\"20\"/>"
+   }
+  ],
+  "viewBox": [
+   0,
+   0,
+   200,
+   100
+  ]
+ },
+ "state": {
+  "draws": "pictures",
+  "hits": {
+   "glow": {
+    "value": "g"
+   }
+  },
+  "parts": {
+   "glow": {
+    "scale": 2,
+    "x": 5
+   }
+  }
+ }
+}

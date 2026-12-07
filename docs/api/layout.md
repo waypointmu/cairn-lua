@@ -233,7 +233,7 @@ The attributes a part takes (version 1).
 
 
 ```lua
-M.PART_ATTRS = { "fill", "stroke", "opacity", "text", "x", "y", "rotate", "scale", "visible", "width", "height" }
+M.PART_ATTRS = { "fill", "stroke", "opacity", "text", "x", "y", "rotate", "scale", "scaleX", "scaleY", "skewX", "skewY",
 ```
 
 ## `ArtElement`

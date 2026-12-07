@@ -152,6 +152,31 @@ cairn.flush()
 ok(layer(a, 1):find("#0000ff", 1, true) ~= nil, "without timers: the last key")
 ok(not layer(a, 1):find("url(", 1, true) and table.concat(seen.reports, ","):find("art filter", 1, true) ~= nil,
   "a simple renderer gets no filter, and it is reported")
+
+-- An animation that starts with the drawing, and one a click starts, which can be stopped and played again.
+local START = '{"format":1,"viewBox":[0,0,10,10],"layers":[{"id":"a","box":[0,0,5,5],"svg":"<a f=\'{{fill}}\'/>",'
+  .. '"slots":{"fill":"#000000"}},{"id":"b","box":[5,0,5,5],"svg":"<b w=\'{{w}}\'/>","slots":{"w":1}}],"animations":['
+  .. '{"id":"in","target":"a","slot":"fill","keys":[[0,"#000000"],[100,"#0000ff"]],"start":"load"},'
+  .. '{"id":"press","target":"b","slot":"w","keys":[[0,1],[100,9]],"start":"click"}]}'
+cairn, seen = engine("old", TIMERS)
+ticks = nil
+a = cairn.mudart.load(START)
+cairn.flush()
+ok(not ticks, "nothing runs before the drawing is shown")
+a:show(cairn.wm:window({ id = "s" }))
+cairn.flush()
+ok(ticks and layer(a, 1):find("#000000", 1, true), "a load animation starts when shown")
+ticks() ticks()
+ok(layer(a, 1):find("#0000ff", 1, true) and layer(a, 2):find("w='1'", 1, true), "it runs; a click one does not")
+local hit = a._props.hits[1]
+ok(hit.ref == "b" and hit.play[1] == "press", "its target can be clicked")
+a:_emit({ type = "hit", value = { ref = hit.ref, key = hit.key } })
+cairn.flush()
+ticks() ticks()
+ok(layer(a, 2):find("w='9'", 1, true) ~= nil, "a click plays it")
+a:stop()
+cairn.flush()
+ok(layer(a, 1):find("#000000", 1, true) and layer(a, 2):find("w='1'", 1, true), "stop puts both back")
 _G.gnext = nil
 
 print(string.format("cairn wpmu host: %d passed, %d failed", passed, failed))

@@ -68,7 +68,7 @@ function M.read(source, decode)
       parent = type(l.parent) == "string" and l.parent or nil, repeated = l["repeat"] == true,
       clip = numbers(l.clip, 4) and l.clip or nil, visible = l.visible ~= false,
       clipPath = type(l.clip) == "table" and given(l.clip.path) or nil, basic = given(l.basic), mask = given(l.mask),
-      filter = given(l.filter), hitPath = type(l.hit) == "table" and given(l.hit.path) or nil, tags = {} }
+      filter = given(l.filter), pngBox = numbers(l.png_box, 4) and l.png_box or nil, hitPath = type(l.hit) == "table" and given(l.hit.path) or nil, tags = {} }
     for _, t in ipairs(type(l.tags) == "table" and l.tags or {}) do
       if type(t) == "string" then layer.tags[#layer.tags + 1] = t end
     end
@@ -100,7 +100,8 @@ function M.read(source, decode)
         if type(k) == "table" and type(k[1]) == "number" and k[2] ~= nil then keys[#keys + 1] = { k[1], k[2] } end
       end
       if #keys > 0 and not out.animations[a.id] then
-        out.animations[a.id] = { target = a.target, slot = a.slot, keys = keys, repeats = a["repeat"] == true, ease = given(a.ease) }
+        out.animations[a.id] = { target = a.target, slot = a.slot, keys = keys, repeats = a["repeat"] == true, ease = given(a.ease),
+          start = (a.start == "load" or a.start == "click") and a.start or "script" }
         out.animationIds[#out.animationIds + 1] = a.id
       end
     end
@@ -225,7 +226,9 @@ local function placed(layer, ctx, extra)
       now = times(now, { 1, 0, 0, 1, x, y })
     end
     local turn, scale = number(v.rotate, 0), number(v.scale, 1)
-    if turn ~= 0 or scale ~= 1 then
+    local sx, sy = scale * number(v.scaleX, 1), scale * number(v.scaleY, 1)
+    local kx, ky = number(v.skewX, 0), number(v.skewY, 0)
+    if turn ~= 0 or sx ~= 1 or sy ~= 1 or kx ~= 0 or ky ~= 0 then
       local o = l.origin
       if not o then
         -- Without one, the centre of the box taken back into the parent's coordinates.
@@ -240,9 +243,17 @@ local function placed(layer, ctx, extra)
         local c, s = math.cos(math.rad(turn)), math.sin(math.rad(turn))
         now = times(now, { c, s, -s, c, 0, 0 })
       end
-      if scale ~= 1 then
-        parts_[#parts_ + 1] = "scale(" .. text(scale) .. ")"
-        now = times(now, { scale, 0, 0, scale, 0, 0 })
+      if kx ~= 0 then
+        parts_[#parts_ + 1] = "skewX(" .. text(kx) .. ")"
+        now = times(now, { 1, 0, math.tan(math.rad(kx)), 1, 0, 0 })
+      end
+      if ky ~= 0 then
+        parts_[#parts_ + 1] = "skewY(" .. text(ky) .. ")"
+        now = times(now, { 1, math.tan(math.rad(ky)), 0, 1, 0, 0 })
+      end
+      if sx ~= 1 or sy ~= 1 then
+        parts_[#parts_ + 1] = "scale(" .. text(sx) .. (sy ~= sx and " " .. text(sy) or "") .. ")"
+        now = times(now, { sx, 0, 0, sy, 0, 0 })
       end
       parts_[#parts_ + 1] = "translate(" .. text(-o[1]) .. " " .. text(-o[2]) .. ")"
       now = times(now, { 1, 0, 0, 1, -o[1], -o[2] })
@@ -251,18 +262,22 @@ local function placed(layer, ctx, extra)
   end
   -- The authored box, moved by the difference between the transforms now and as authored.
   local d = times(now, inverse(authored))
-  local b = layer.box
-  local xs, ys = {}, {}
-  for _, c in ipairs({ { b[1], b[2] }, { b[1] + b[3], b[2] }, { b[1], b[2] + b[4] }, { b[1] + b[3], b[2] + b[4] } }) do
-    xs[#xs + 1] = d[1] * c[1] + d[3] * c[2] + d[5]
-    ys[#ys + 1] = d[2] * c[1] + d[4] * c[2] + d[6]
+  local function moved(b)
+    local xs, ys = {}, {}
+    for _, c in ipairs({ { b[1], b[2] }, { b[1] + b[3], b[2] }, { b[1], b[2] + b[4] }, { b[1] + b[3], b[2] + b[4] } }) do
+      xs[#xs + 1] = d[1] * c[1] + d[3] * c[2] + d[5]
+      ys[#ys + 1] = d[2] * c[1] + d[4] * c[2] + d[6]
+    end
+    local x1, y1 = math.min(xs[1], xs[2], xs[3], xs[4]), math.min(ys[1], ys[2], ys[3], ys[4])
+    local x2, y2 = math.max(xs[1], xs[2], xs[3], xs[4]), math.max(ys[1], ys[2], ys[3], ys[4])
+    return { round(x1), round(y1), round(x2 - x1), round(y2 - y1) }
   end
-  local x1, y1 = math.min(xs[1], xs[2], xs[3], xs[4]), math.min(ys[1], ys[2], ys[3], ys[4])
-  local x2, y2 = math.max(xs[1], xs[2], xs[3], xs[4]), math.max(ys[1], ys[2], ys[3], ys[4])
+  local box = moved(layer.box)
   return {
     transform = table.concat(transforms, " "),
     opacity = opacity,
-    box = { round(x1), round(y1), round(x2 - x1), round(y2 - y1) },
+    box = box,
+    picture = layer.pngBox and moved(layer.pngBox) or box,
   }
 end
 
@@ -294,7 +309,7 @@ local function compose(doc, layer, ctx, extra, where, draws, skipped)
   end
   if not source then
     if not layer.png then return nil end
-    local b = where.box
+    local b = where.picture
     return { png = layer.png, x = b[1], y = b[2], w = b[3], h = b[4] }
   end
   local v, set = valuesOf(layer, ctx, extra)
@@ -355,11 +370,12 @@ end
 --- @param state table|nil `parts` (id or `tag:<name>` to slot values), `rows` (template id to rows `{ key, value,
 --- self, parts = { { ref, attrs } }, clickable }`), `hits` (id or `tag:<name>` to `{ value, name }`, the parts
 --- that can be clicked), `states` (names of the document's states, in the order they were set), `animations`
---- (`{ id, at }`, `at` in milliseconds, nil for the last key), `ease` (see `sample`) and `draws` ("full", the
+--- (`{ id, at }`, `at` in milliseconds, nil for the last key, or `{ id, stop = true }`; one that starts on load is
+--- shown without being listed, at its last key), `ease` (see `sample`) and `draws` ("full", the
 --- default, "simple" or "pictures").
 --- @return table `viewBox`; `layers` in painting order, each `{ key, x, y, w, h, svg | png }` in drawing units;
 --- `hits` in the same order, each `{ ref, key, x, y, w, h, value, name, rows }`, with `path` and `transform` where
---- the click area is a shape and the host draws full SVG; `boxes`, id to `{ x, y, w, h }`; `skipped`, only when
+--- the click area is a shape and the host draws full SVG, and `play` where a click starts animations; `boxes`, id to `{ x, y, w, h }`; `skipped`, only when
 --- something could not be drawn, the sorted names of what was left out.
 function M.frame(doc, state)
   state = state or {}
@@ -368,9 +384,15 @@ function M.frame(doc, state)
   for _, name in ipairs(state.states or {}) do
     if doc.states[name] then ctx.states[#ctx.states + 1] = doc.states[name] end
   end
-  for _, run in ipairs(state.animations or {}) do
+  local runs, listed = {}, {}
+  for _, run in ipairs(state.animations or {}) do listed[run.id or ""] = true end
+  for _, id in ipairs(doc.animationIds) do
+    if doc.animations[id].start == "load" and not listed[id] then runs[#runs + 1] = { id = id } end
+  end
+  for _, run in ipairs(state.animations or {}) do runs[#runs + 1] = run end
+  for _, run in ipairs(runs) do
     local a = doc.animations[run.id]
-    if a then
+    if a and not run.stop then
       ctx.animated[a.target] = ctx.animated[a.target] or {}
       ctx.animated[a.target][a.slot] = (M.sample(a, run.at, state.ease))
     end
@@ -406,12 +428,28 @@ function M.frame(doc, state)
     for _, t in ipairs(layer.tags) do
       if not h and hits["tag:" .. t] then h, ref = hits["tag:" .. t], "tag:" .. t end
     end
-    if row and layer == template then
-      if row.clickable then
-        hit(layer, template.id, row.key, where, { value = row.value, rows = template.id, name = h and h.name })
+    -- What a click on it starts.
+    local play, clicked = {}, nil
+    for _, id in ipairs(doc.animationIds) do
+      local a = doc.animations[id]
+      local mine = a.target == layer.id
+      for _, t in ipairs(layer.tags) do mine = mine or a.target == "tag:" .. t end
+      if a.start == "click" and mine then
+        play[#play + 1] = id
+        if not clicked or a.target == layer.id then clicked = a.target end
       end
-    elseif h then
-      hit(layer, ref, row and row.key or (h.value ~= nil and h.value or layer.id or ref), where, { name = h.name, rows = row and template.id })
+    end
+    if #play == 0 then play = nil end
+    if row and layer == template and row.clickable then
+      hit(layer, template.id, row.key, where, { value = row.value, rows = template.id, name = h and h.name, play = play })
+    elseif row and layer == template and not play then
+      return
+    elseif h or clicked then
+      if not h then ref = clicked end
+      local value = nil
+      if h then value = h.value end
+      hit(layer, ref, row and row.key or (value ~= nil and value or layer.id or ref), where,
+        { name = h and h.name, rows = row and template.id, play = play })
     end
   end
 

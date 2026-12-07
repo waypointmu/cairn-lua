@@ -35,7 +35,8 @@ The standard's document 14 describes the file. What cairn does with it:
   layer.
 - **States.** `setState(name)`, `clearState(name)`, `states()`.
 - **Animations.** `play(id)` and `stop(id)`. Numbers and `#` colours move; anything else holds a key until the
-  next. None starts by itself. With a host's own reader the host runs them; otherwise cairn does, 20 frames a second
+  next. One whose `start` is `"load"` is played when the drawing is first shown, one whose `start` is `"click"`
+  when its target is clicked (the reader makes a click area for it); either can be stopped or played again. With a host's own reader the host runs them; otherwise cairn does, 20 frames a second
   on the client's timers, and without timers the last key is shown.
 - **What a host draws** is `abi.draws`: nil or `"full"`, `"simple"` (Mudlet) or `"pictures"`. A simple host gets
   `basic`, else `png`, else `svg` bare; path clips, masks, filters and click paths it has to leave out are reported
@@ -55,7 +56,8 @@ Optional, `abi.mudart`, both functions or none:
 | `frame(text, state)` | What `reader.frame` gives for the same `state`, and `fonts` |
 
 In `state.animations`, `{ id, play = n }` is run by the host for as long as it is listed (a new `n` starts it again),
-`{ id, at = ms }` is a sample and `{ id }` is the last key. A layer may then carry `anim` and `hidden`; cairn hands
+`{ id, at = ms }` is a sample, `{ id }` is the last key and `{ id, stop = true }` is not run. A `"load"` animation
+that is not listed runs by itself. A hit with `play` names the animations a click there starts; cairn plays them. A layer may then carry `anim` and `hidden`; cairn hands
 layers and hits to the canvas as they are. `frame.fonts` becomes the canvas's `fonts` prop, once, with the first
 drawing. Reduced motion is the host's business. A drawing given to `load` as a table is read by `src/mudart.lua`.
 
@@ -76,18 +78,22 @@ hand-made fixture from the GMCP+ bridge example.
   200): the template first, then what is inside it, in file order. Keys are the id (`#<n>` for fixed art), with
   `@<row key>` for rows.
 - A layer's values are its `slots`, then what `part` set for its id, then the row's.
+- `png_box`, where given, is where the picture goes (moved as `box` is); clicks and `boxes` still use `box`.
 - It is hidden when it or any enclosing part is not visible. Opacity is the product along the chain.
 - Transforms, for each part from the outermost: `matrix(transform)`, `translate(x y)`,
-  `translate(origin) rotate() scale() translate(-origin)`; only those that do something, joined by a space, on
-  one `<g>`. Without `origin`, the centre of `box` taken back through the matrices.
+  `translate(origin) rotate() skewX() skewY() scale() translate(-origin)`; only those that do something, joined
+  by a space, on one `<g>`. `scaleX` and `scaleY` multiply with `scale`; `scale` is written with one number when
+  both directions are the same, else two. Without `origin`, the centre of `box` taken back through the matrices.
 - **A part's `transform` is relative to its dynamic parent's own coordinates** (document 14 does not say; a
   compiler must put into it every fixed transform between the two, the parent's own included).
 - `{{name}}` is replaced with the escaped value (`& < > " '`), numbers as `%.14g`. `fill` or `stroke` set on a
   part with no placeholder for it goes on the `<g>`.
 - An SVG layer is `<svg xmlns xmlns:xlink viewBox="R">` + `defs` + body, where R is `clip` or else the
-  drawing's viewBox, and its rectangle is R. A PNG layer's rectangle is its box as moved.
+  drawing's viewBox, and its rectangle is R. A PNG layer's rectangle is its `png_box` (else its box) as moved.
 - `boxes` and `hits` are the authored box moved by the same transforms (the surrounding rectangle), to 4
-  decimals. Hits exist for the ids given in `state.hits` and for `clickable` rows.
+  decimals. Hits exist for the ids given in `state.hits`, for `clickable` rows and for the targets of `"click"`
+  animations, which carry `play`, the ids in file order. Its `ref` is the script's if there is one, else the
+  animation's target (the part's id before a tag).
 
 ## The canvas (what a host implements)
 
@@ -97,7 +103,7 @@ A node with `widget = "canvas"`, which is also a container. `abi.catalogue().can
 |---|---|
 | `viewBox` | `{ x, y, width, height }`. The drawing is fitted into the node keeping its proportions, centred |
 | `layers` | painted in order; each `{ key, x, y, w, h, svg = <whole SVG document> \| png = <package path> }`, the rectangle in drawing units. The SVG's viewBox is that rectangle |
-| `hits` | transparent click areas above the layers; each `{ ref, key, value, name, rows, x, y, w, h }`. Later is on top. `name` is a tooltip |
+| `hits` | transparent click areas above the layers; each `{ ref, key, value, name, rows, x, y, w, h, play }`. Later is on top. `name` is a tooltip |
 | `boxes` | id to `{ x, y, w, h }`: a child whose layout has `anchor = id` fills that box |
 | `fonts` | only from a host's own reader: `{ family, file }`, files in the package |
 
