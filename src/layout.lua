@@ -24,6 +24,7 @@ local lx = require("cairn.layoutxml")
 local json = require("cairn.json")
 local tpl = require("cairn.template")
 local reader = require("cairn.mudart")
+local ease = require("cairn.ease")
 local client = require("cairn.client")
 
 local M = {}
@@ -356,18 +357,28 @@ local function nativeArt()
 end
 
 -- Compiled art is worked out by the host's own reader (abi.mudart) when it has one, else by cairn.mudart's.
--- The host's takes the document's text, so that is what is kept; a decoded table is always read here.
+-- The host's takes the document's text and reads format 1 as first written, so a drawing that uses the 0.2
+-- additions is read here.
 local function readArt(source)
-  if abi.mudart and type(source) == "string" and find(source, "^%s*{") then
-    abi.mudart.frame(source, {}) -- raises for what is not a drawing
-    return { source = source }
+  local doc = reader.read(source, json.decode)
+  if abi.mudart and not doc.extended and type(source) == "string" and find(source, "^%s*{") then
+    return { source = source, states = {}, animations = {}, animationIds = {}, fonts = doc.fonts }
   end
-  return reader.read(source, json.decode)
+  return doc
 end
 
 local function artFrame(doc, state)
   if doc.source then return abi.mudart.frame(doc.source, state) end
   return reader.frame(doc, state)
+end
+
+-- Milliseconds between the frames of an animation cairn runs.
+local TICK = 50
+
+local function easeBy(name, f)
+  local ok, v = pcall(ease.ease, name, f)
+  if ok and type(v) == "number" then return v end
+  return f
 end
 
 -- The compiled drawing <src> names, for a host that draws pictures but not parts (abi.canvas); nil when
@@ -399,12 +410,17 @@ function ArtElement:_init(props)
   self._hits = {}
   self._deferred = {}
   self._rows = {}
+  self._states = {}
+  self._playing = {}
   self._doc = doc
   Container._init(self, "art", native and "art" or (doc and "canvas" or "stack"), p)
   self.native = native
   self.compiled = doc ~= nil
   if not native and not doc then self._layout.dir = "col" end
-  if doc then self:_redraw() end
+  if doc then
+    if doc.fonts and #doc.fonts > 0 then report.reportDegraded("feature", "art fonts", "not_implemented") end
+    self:_redraw()
+  end
   self:on("hit", function(e)
     local v = e.value or {}
     local h = self._hits[v.ref]
@@ -420,7 +436,11 @@ function ArtElement:_redraw()
     self._dirty = false
     local hits = {}
     for ref, h in pairs(self._hits) do hits[ref] = { value = h.opts.value, name = h.opts.name } end
-    local frame = artFrame(self._doc, { parts = self._parts, rows = self._rows, hits = hits })
+    local playing = {}
+    for _, p in ipairs(self._playing) do playing[#playing + 1] = { id = p.id, at = p.at } end
+    local frame = artFrame(self._doc, { parts = self._parts, rows = self._rows, hits = hits, states = self._states,
+      animations = playing, ease = (not self._doc.source) and easeBy or nil, draws = abi.draws })
+    for _, what in ipairs(frame.skipped or {}) do report.reportDegraded("feature", "art " .. what, "not_implemented") end
     core.batch(function()
       self:_set("viewBox", frame.viewBox)
       self:_set("layers", frame.layers)
@@ -438,6 +458,7 @@ end
 
 function ArtElement:_mount(tree)
   Container._mount(self, tree)
+  self._wasMounted = true
   -- At mount: every part set so far, merged per group, then the other calls in the order they were made.
   local refs = self._pendingList
   self._pendingList = {}
@@ -567,6 +588,123 @@ function ArtElement:groupEffect(ref, name, opts)
   end
 end
 
+local function indexOf(list, value, key)
+  for i, v in ipairs(list) do
+    if (key and v[key] or v) == value then return i end
+  end
+end
+
+--- Sets one of the drawing's own states (compiled art, `states`): all its changes at once. States apply over
+--- what `part` set, in the order they were set; a layer whose picture does not change is not drawn again.
+--- @param name string The state.
+--- @param on boolean|nil False clears it instead.
+--- @return ArtElement This element.
+--- @degrades Reported once on a drawing cairn does not draw itself.
+function ArtElement:setState(name, on)
+  if not self.compiled then
+    report.reportDegraded("feature", "art states", "not_implemented")
+    return self
+  end
+  local i = indexOf(self._states, name)
+  if on == false then
+    if not i then return self end
+    table.remove(self._states, i)
+  else
+    if i then return self end
+    if not self._doc.states[name] then abi.log("warn", "cairn: the drawing has no state " .. tostring(name)) end
+    self._states[#self._states + 1] = name
+  end
+  self:_redraw()
+  return self
+end
+
+--- Clears a state.
+--- @param name string The state.
+--- @return ArtElement This element.
+function ArtElement:clearState(name)
+  return self:setState(name, false)
+end
+
+--- The states that are set, in the order they were set.
+--- @return table The names.
+function ArtElement:states()
+  return core.copy(self._states)
+end
+
+function ArtElement:_stopClock()
+  if self._clock ~= nil then client.timer.cancel(self._clock) end
+  self._clock = nil
+end
+
+function ArtElement:_tick()
+  -- A drawing that has been taken off the screen stops counting.
+  if self._wasMounted and not self._tree then return self:_stopClock() end
+  local running = false
+  for _, p in ipairs(self._playing) do
+    if not p.done then
+      p.at = p.at + TICK
+      local _, done = reader.sample(self._doc.animations[p.id], p.at)
+      p.done = done
+      running = running or not done
+    end
+  end
+  if not running then self:_stopClock() end
+  self:_redraw()
+end
+
+--- Runs one of the drawing's own animations (compiled art, `animations`) from its start. One that does not
+--- repeat stays on its last key until `stop`. On a client without timers it is shown on its last key.
+--- @param id string The animation.
+--- @return function A function that stops it.
+--- @degrades Reported once on a drawing cairn does not draw itself.
+function ArtElement:play(id)
+  local function stop() self:stop(id) end
+  if not self.compiled then
+    report.reportDegraded("feature", "art animation", "not_implemented")
+    return stop
+  end
+  if not self._doc.animations[id] then
+    abi.log("warn", "cairn: the drawing has no animation " .. tostring(id))
+    return stop
+  end
+  local i = indexOf(self._playing, id, "id")
+  if i then table.remove(self._playing, i) end
+  local p = { id = id, at = 0 }
+  if not client.client.can("timers") then
+    report.reportDegraded("feature", "art animation", "not_implemented")
+    p.at, p.done = nil, true
+  elseif self._clock == nil then
+    self._clock = client.timer.every(TICK, function() self:_tick() end)
+  end
+  self._playing[#self._playing + 1] = p
+  self:_redraw()
+  return stop
+end
+
+--- Stops an animation; what it moved goes back to what it was.
+--- @param id string|nil The animation; omit to stop all.
+--- @return ArtElement This element.
+function ArtElement:stop(id)
+  local changed, running = false, false
+  for i = #self._playing, 1, -1 do
+    if id == nil or self._playing[i].id == id then
+      table.remove(self._playing, i)
+      changed = true
+    elseif not self._playing[i].done then
+      running = true
+    end
+  end
+  if not running then self:_stopClock() end
+  if changed then self:_redraw() end
+  return self
+end
+
+--- Removes the drawing, and stops its animations.
+function ArtElement:dispose()
+  self:_stopClock()
+  return Container.dispose(self)
+end
+
 --- Adds the drawing to a container.
 --- @param target Container A window, container or slot.
 --- @return ArtElement This element.
@@ -605,7 +743,8 @@ end
 -- ---------------------------------------------------------------------------------------------
 -- Compiled art on its own (gmcpkg standard document 14), the namespace `cairn.mudart`.
 
---- Compiled art: `load`, `show`, and on what they return `part`, `repeatGroup` (also `["repeat"]`), `hit`,
+--- Compiled art: `load`, `show`, and on what they return `part` (a group, or `tag:<name>` for every layer with
+--- that tag), `repeatGroup` (also `["repeat"]`), `hit`, `setState`, `clearState`, `states`, `play`, `stop`,
 --- `show` and `remove`.
 M.mudart = {}
 

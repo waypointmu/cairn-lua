@@ -13,7 +13,7 @@ end
 
 local ART = '{"format":1,"viewBox":[0,0,1,1],"layers":[]}'
 
-local function engine(draws)
+local function engine(draws, timers)
   local seen = { windows = {}, frames = 0, reports = {} }
   local raw = {
     canvas = function() return draws end,
@@ -35,8 +35,10 @@ local function engine(draws)
     workspace = { open = function() return "w" end, call = function() end },
   }
   _G.gnext = { package = { id = "demo/test" } }
-  local cairn = H.load({ ui = { _raw = raw }, log = H.quietLog,
-    gmcp = { supportReport = function(_, items) seen.reports[#seen.reports + 1] = items[1].name end } })
+  local host = { ui = { _raw = raw }, log = H.quietLog,
+    gmcp = { supportReport = function(_, items) seen.reports[#seen.reports + 1] = items[1].name end } }
+  for k, v in pairs(timers or {}) do host[k] = v end
+  local cairn = H.load(host)
   return cairn, seen
 end
 
@@ -48,7 +50,7 @@ local art = cairn.mudart.load("a.mudart")
 local w = cairn.wm:window({ id = "w1", title = "One", surface = "fullscreen" })
 art:show(w)
 cairn.flush()
-ok(art.compiled and seen.frames >= 2, "the engine's art reader is used")
+ok(art.compiled and seen.frames >= 1, "the engine's art reader is used")
 ok(seen.windows.w1.title == "[package demo/test] One" and seen.windows.w1.surface == "float", "title says whose; no fullscreen")
 w.title = "Two"
 cairn.flush()
@@ -68,6 +70,42 @@ ok(e.widget == "label" and e._props.text == "Emblem", "a stand-in gets the defin
 ok(v._bind.text == "gmcp:D.v" and v._bind.value == nil and v._props.max == nil, "value is shown as text, max left out")
 ok(g._props.value == 2 and g._props.range == nil, "a prop the gauge lacks is left out")
 ok(table.concat(seen.reports, ","):find("d.val max", 1, true) ~= nil, "and reported")
+-- Compiled art 0.2 through cairn.mudart: read here (the engine's reader is of the first format), states,
+-- animations on the client's timers, and what a simpler renderer is given.
+local NEW = '{"format":1,"viewBox":[0,0,10,10],"fonts":[{"family":"F","file":"f.woff2"}],"layers":['
+  .. '{"id":"a","box":[0,0,1,1],"tags":["z"],"svg":"<a f=\'{{fill}}\'/>","slots":{"fill":"#000000"},"filter":"g"},'
+  .. '{"id":"b","box":[1,0,1,1],"svg":"<b/>"}],"states":{"red":{"tag:z":{"fill":"#ff0000"}}},'
+  .. '"animations":[{"id":"go","target":"a","slot":"fill","keys":[[0,"#000000"],[100,"#0000ff"]]}]}'
+local ticks, cancelled
+cairn, seen = engine(true, { after = function() end, cancel = function() cancelled = true end,
+  timer = function(spec) ticks = spec.fn return 7 end })
+local function layer(a, i) return a._props.layers[i].svg end
+local a = cairn.mudart.load(NEW)
+a:show(cairn.wm:window({ id = "n" }))
+cairn.flush()
+ok(seen.frames == 0 and layer(a, 1):find("#000000", 1, true) and layer(a, 1):find("url(#g)", 1, true), "a 0.2 drawing is read by cairn")
+ok(table.concat(seen.reports, ","):find("art fonts", 1, true) ~= nil, "fonts it cannot load are reported")
+local other = layer(a, 2)
+a:setState("red")
+cairn.flush()
+ok(layer(a, 1):find("#ff0000", 1, true) and layer(a, 2) == other and a:states()[1] == "red", "a state changes only what it names")
+a:clearState("red")
+a:play("go")
+ticks()
+ok(layer(a, 1):find("#000080", 1, true) ~= nil, "an animation moves on the client's timer")
+ticks()
+ok(layer(a, 1):find("#0000ff", 1, true) and cancelled, "it ends on its last key and stops the timer")
+a:stop("go")
+ok(layer(a, 1):find("#000000", 1, true) ~= nil, "stopping puts it back")
+
+cairn, seen = engine(true)
+require("cairn.host").draws = "simple"
+a = cairn.mudart.load(NEW)
+a:play("go")
+cairn.flush()
+ok(layer(a, 1):find("#0000ff", 1, true) ~= nil, "without timers: the last key")
+ok(not layer(a, 1):find("url(", 1, true) and table.concat(seen.reports, ","):find("art filter", 1, true) ~= nil,
+  "a simple renderer gets no filter, and it is reported")
 _G.gnext = nil
 
 print(string.format("cairn wpmu host: %d passed, %d failed", passed, failed))

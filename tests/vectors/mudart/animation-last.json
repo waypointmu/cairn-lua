@@ -1,0 +1,203 @@
+{
+ "expect": {
+  "boxes": {
+   "alert_edge": [
+    40,
+    0,
+    10,
+    10
+   ],
+   "hull_a": [
+    0,
+    0,
+    10,
+    10
+   ],
+   "hull_b": [
+    20,
+    0,
+    10,
+    10
+   ]
+  },
+  "hits": [],
+  "layers": [
+   {
+    "h": 50,
+    "key": "hull_a",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 100 50\"><rect width=\"10\" height=\"10\" fill=\"#ff8040\"/></svg>",
+    "w": 100,
+    "x": 0,
+    "y": 0
+   },
+   {
+    "h": 50,
+    "key": "#2",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 100 50\"><rect width=\"100\" height=\"50\"/></svg>",
+    "w": 100,
+    "x": 0,
+    "y": 0
+   },
+   {
+    "h": 50,
+    "key": "hull_b",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 100 50\"><rect x=\"20\" width=\"10\" height=\"10\" fill=\"#ff8040\" stroke=\"blue\" data-w=\"2\"/></svg>",
+    "w": 100,
+    "x": 0,
+    "y": 0
+   },
+   {
+    "h": 50,
+    "key": "alert_edge",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 100 50\"><rect x=\"40\" width=\"10\" height=\"10\"/></svg>",
+    "w": 100,
+    "x": 0,
+    "y": 0
+   }
+  ],
+  "viewBox": [
+   0,
+   0,
+   100,
+   50
+  ]
+ },
+ "mudart": {
+  "animations": [
+   {
+    "id": "pulse",
+    "keys": [
+     [
+      0,
+      1
+     ],
+     [
+      500,
+      0.2
+     ],
+     [
+      1000,
+      1
+     ]
+    ],
+    "repeat": true,
+    "slot": "opacity",
+    "target": "alert_edge"
+   },
+   {
+    "id": "warm",
+    "keys": [
+     [
+      0,
+      "#000000"
+     ],
+     [
+      100,
+      "#ff8040"
+     ]
+    ],
+    "slot": "fill",
+    "target": "tag:zone:hull"
+   },
+   {
+    "id": "word",
+    "keys": [
+     [
+      0,
+      "red"
+     ],
+     [
+      100,
+      "blue"
+     ]
+    ],
+    "slot": "edge",
+    "target": "hull_b"
+   }
+  ],
+  "format": 1,
+  "layers": [
+   {
+    "box": [
+     0,
+     0,
+     10,
+     10
+    ],
+    "id": "hull_a",
+    "slots": {
+     "fill": "#889999"
+    },
+    "svg": "<rect width=\"10\" height=\"10\" fill=\"{{fill}}\"/>",
+    "tags": [
+     "zone:hull"
+    ]
+   },
+   {
+    "box": [
+     0,
+     0,
+     100,
+     50
+    ],
+    "svg": "<rect width=\"100\" height=\"50\"/>"
+   },
+   {
+    "box": [
+     20,
+     0,
+     10,
+     10
+    ],
+    "id": "hull_b",
+    "slots": {
+     "edge": "#ffffff",
+     "fill": "#889999",
+     "line.width": 2
+    },
+    "svg": "<rect x=\"20\" width=\"10\" height=\"10\" fill=\"{{fill}}\" stroke=\"{{edge}}\" data-w=\"{{line.width}}\"/>",
+    "tags": [
+     "zone:hull"
+    ]
+   },
+   {
+    "box": [
+     40,
+     0,
+     10,
+     10
+    ],
+    "id": "alert_edge",
+    "svg": "<rect x=\"40\" width=\"10\" height=\"10\"/>",
+    "visible": false
+   }
+  ],
+  "source": "art/x.svg",
+  "source_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "viewBox": [
+   0,
+   0,
+   100,
+   50
+  ]
+ },
+ "state": {
+  "animations": [
+   {
+    "id": "pulse"
+   },
+   {
+    "id": "warm"
+   },
+   {
+    "id": "word"
+   }
+  ],
+  "parts": {
+   "alert_edge": {
+    "opacity": 0.5,
+    "visible": true
+   }
+  }
+ }
+}

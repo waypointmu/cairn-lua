@@ -16,7 +16,7 @@ Generated from the LDoc-style comments in `src/` by `tools/apidoc.py`.
 - [json](json.md): 6 exported names
 - [layout](layout.md): 23 exported names
 - [layoutxml](layoutxml.md): 8 exported names
-- [mudart](mudart.md): 3 exported names
+- [mudart](mudart.md): 4 exported names
 - [scope](scope.md): 3 exported names
 - [screen](screen.md): 1 exported names
 - [theme](theme.md): 2 exported names

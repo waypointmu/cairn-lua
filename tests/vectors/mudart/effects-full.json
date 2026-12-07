@@ -1,0 +1,148 @@
+{
+ "expect": {
+  "boxes": {
+   "glow": [
+    12,
+    10,
+    20,
+    20
+   ],
+   "shot": [
+    70,
+    10,
+    20,
+    20
+   ],
+   "soft": [
+    40,
+    10,
+    20,
+    20
+   ]
+  },
+  "hits": [
+   {
+    "h": 20,
+    "key": "glow",
+    "name": "Glow",
+    "path": "M10 10H30L20 30Z",
+    "ref": "glow",
+    "transform": "translate(2 0)",
+    "w": 20,
+    "x": 12,
+    "y": 10
+   }
+  ],
+  "layers": [
+   {
+    "h": 50,
+    "key": "glow",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 100 50\"><filter id=\"mudart-filter\"><feGaussianBlur stdDeviation=\"2\"/></filter><clipPath id=\"mudart-clip\"><path d=\"M10 10H30V30Z\"/></clipPath><g clip-path=\"url(#mudart-clip)\"><g transform=\"translate(2 0)\"><g filter=\"url(#mudart-filter)\"><g mask=\"url(#m)\"><circle cx=\"20\" cy=\"20\" r=\"10\" fill=\"#00ff00\"/></g></g></g></g></svg>",
+    "w": 100,
+    "x": 0,
+    "y": 0
+   },
+   {
+    "h": 50,
+    "key": "soft",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 100 50\"><g filter=\"url(#f)\"><circle r=\"9\" filter=\"url(#f)\"/></g></svg>",
+    "w": 100,
+    "x": 0,
+    "y": 0
+   },
+   {
+    "h": 50,
+    "key": "shot",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 100 50\"><g mask=\"url(#m)\"><circle r=\"7\"/></g></svg>",
+    "w": 100,
+    "x": 0,
+    "y": 0
+   }
+  ],
+  "viewBox": [
+   0,
+   0,
+   100,
+   50
+  ]
+ },
+ "mudart": {
+  "fonts": [
+   {
+    "family": "Antonio",
+    "file": "art/antonio.woff2"
+   }
+  ],
+  "format": 1,
+  "layers": [
+   {
+    "box": [
+     10,
+     10,
+     20,
+     20
+    ],
+    "clip": {
+     "path": "M10 10H30V30Z"
+    },
+    "filter": "<filter><feGaussianBlur stdDeviation=\"2\"/></filter>",
+    "hit": {
+     "path": "M10 10H30L20 30Z"
+    },
+    "id": "glow",
+    "mask": "url(#m)",
+    "slots": {
+     "fill": "#00ff00"
+    },
+    "svg": "<circle cx=\"20\" cy=\"20\" r=\"10\" fill=\"{{fill}}\"/>"
+   },
+   {
+    "basic": "<circle r=\"8\" fill=\"{{fill}}\"/>",
+    "box": [
+     40,
+     10,
+     20,
+     20
+    ],
+    "filter": "f",
+    "id": "soft",
+    "slots": {
+     "fill": "#123456"
+    },
+    "svg": "<circle r=\"9\" filter=\"url(#f)\"/>"
+   },
+   {
+    "box": [
+     70,
+     10,
+     20,
+     20
+    ],
+    "id": "shot",
+    "mask": "#m",
+    "png": "art/x.shot.png",
+    "svg": "<circle r=\"7\"/>"
+   }
+  ],
+  "source": "art/x.svg",
+  "source_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "viewBox": [
+   0,
+   0,
+   100,
+   50
+  ]
+ },
+ "state": {
+  "hits": {
+   "glow": {
+    "name": "Glow"
+   }
+  },
+  "parts": {
+   "glow": {
+    "x": 2
+   }
+  }
+ }
+}

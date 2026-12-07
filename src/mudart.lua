@@ -5,15 +5,23 @@
 -- shipped, on its own. It draws nothing. `frame` turns a document and the changes made to its parts into a
 -- list of layers (complete SVG documents or pictures, each with a rectangle), the click areas and the places
 -- of the named groups. Whoever shows them needs only to put a picture in a rectangle and report clicks.
+-- It reads the 0.2 additions (tags, free slot names, `basic`, clip paths, masks, filters, click paths, states,
+-- animations); a document is never refused for one of them.
 -- The exact rules are in docs/mudart.md, and tests/vectors/mudart holds the expected results.
 
 local M = {}
 
 --- Limits on one drawing.
-M.MAX_LAYERS, M.MAX_ROWS = 2000, 200
+M.MAX_LAYERS, M.MAX_ROWS, M.MAX_KEYS = 2000, 200, 1000
 
+-- The slots every 0.1 document is limited to.
 local ATTRS = { fill = true, stroke = true, opacity = true, text = true, x = true, y = true, rotate = true, scale = true,
   visible = true, width = true, height = true }
+
+local function slotName(k) return type(k) == "string" and k:find("^%a[%w_%.%-]*$") ~= nil end
+
+-- A string member that says something, else nil.
+local function given(v) return type(v) == "string" and v ~= "" and v or nil end
 
 --- A value as it is written into SVG: numbers as %.14g.
 local function text(v)
@@ -62,7 +70,12 @@ function M.read(source, decode)
       png = type(l.png) == "string" and l.png or nil, slots = type(l.slots) == "table" and l.slots or {},
       origin = numbers(l.origin, 2) and l.origin or nil, transform = numbers(l.transform, 6) and l.transform or nil,
       parent = type(l.parent) == "string" and l.parent or nil, repeated = l["repeat"] == true,
-      clip = numbers(l.clip, 4) and l.clip or nil, visible = l.visible ~= false }
+      clip = numbers(l.clip, 4) and l.clip or nil, visible = l.visible ~= false,
+      clipPath = type(l.clip) == "table" and given(l.clip.path) or nil, basic = given(l.basic), mask = given(l.mask),
+      filter = given(l.filter), hitPath = type(l.hit) == "table" and given(l.hit.path) or nil, tags = {} }
+    for _, t in ipairs(type(l.tags) == "table" and l.tags or {}) do
+      if type(t) == "string" then layer.tags[#layer.tags + 1] = t end
+    end
     layers[i] = layer
     if layer.id and not byId[layer.id] then byId[layer.id] = layer end
   end
@@ -81,7 +94,33 @@ function M.read(source, decode)
       if l.repeated then layer.template = l break end
     end
   end
-  return { viewBox = doc.viewBox, defs = type(doc.defs) == "string" and doc.defs or "", layers = layers, byId = byId }
+  local out = { viewBox = doc.viewBox, defs = type(doc.defs) == "string" and doc.defs or "", layers = layers, byId = byId,
+    states = type(doc.states) == "table" and doc.states or {}, animations = {}, animationIds = {}, fonts = {} }
+  for _, a in ipairs(type(doc.animations) == "table" and doc.animations or {}) do
+    if type(a) == "table" and type(a.id) == "string" and type(a.target) == "string" and slotName(a.slot) and type(a.keys) == "table" then
+      local keys = {}
+      for i, k in ipairs(a.keys) do
+        if i > M.MAX_KEYS then break end
+        if type(k) == "table" and type(k[1]) == "number" and k[2] ~= nil then keys[#keys + 1] = { k[1], k[2] } end
+      end
+      if #keys > 0 and not out.animations[a.id] then
+        out.animations[a.id] = { target = a.target, slot = a.slot, keys = keys, repeats = a["repeat"] == true, ease = given(a.ease) }
+        out.animationIds[#out.animationIds + 1] = a.id
+      end
+    end
+  end
+  for _, font in ipairs(type(doc.fonts) == "table" and doc.fonts or {}) do
+    if type(font) == "table" and given(font.family) and given(font.file) then out.fonts[#out.fonts + 1] = font end
+  end
+  -- Whether it uses anything a reader of 0.1 would not understand.
+  out.extended = next(out.states) ~= nil or #out.animationIds > 0
+  for _, l in ipairs(layers) do
+    if #l.tags > 0 or l.basic or l.clipPath or l.mask or l.filter or l.hitPath then out.extended = true end
+    for name in pairs(l.slots) do
+      if not ATTRS[name] then out.extended = true end
+    end
+  end
+  return out
 end
 
 -- Affine matrices { a, b, c, d, e, f }, as SVG writes them.
@@ -109,27 +148,79 @@ local function round(v)
   return r
 end
 
--- The values of one layer now: its slots, then what `part` set, then what a row set.
-local function valuesOf(layer, parts, extra)
+local function colour(v)
+  if type(v) ~= "string" then return nil end
+  local h = v:match("^#(%x+)$")
+  if not h then return nil end
+  if #h == 3 or #h == 4 then h = h:gsub("%x", "%0%0") end
+  if #h == 6 then h = h .. "ff" end
+  if #h ~= 8 then return nil end
+  return { tonumber(h:sub(1, 2), 16), tonumber(h:sub(3, 4), 16), tonumber(h:sub(5, 6), 16), tonumber(h:sub(7, 8), 16) }
+end
+
+local function between(a, b, f)
+  if type(a) == "number" and type(b) == "number" then return round(a + (b - a) * f) end
+  local x, y = colour(a), colour(b)
+  if not (x and y) then return a end
+  local c = {}
+  for i = 1, 4 do c[i] = math.max(0, math.min(255, math.floor(x[i] + (y[i] - x[i]) * f + 0.5))) end
+  if c[4] == 255 then return string.format("#%02x%02x%02x", c[1], c[2], c[3]) end
+  return string.format("#%02x%02x%02x%02x", c[1], c[2], c[3], c[4])
+end
+
+--- The value an animation gives its slot. Numbers and `#` colours move between keys; anything else holds a
+--- key until the next.
+--- @param animation table From a document's `animations[id]`.
+--- @param ms number|nil Milliseconds since it started; nil is the last key, for what cannot animate.
+--- @param ease function|nil `ease(name, f)` for an animation that names an easing; without it, linear.
+--- @return any The value.
+--- @return boolean True once it has finished (never, for one that repeats).
+function M.sample(animation, ms, ease)
+  local keys = animation.keys
+  local last = keys[#keys]
+  if ms == nil then return last[2], true end
+  if animation.repeats and last[1] > 0 then ms = ms % last[1] end
+  if ms >= last[1] then return last[2], not animation.repeats end
+  for i = #keys - 1, 1, -1 do
+    local a, b = keys[i], keys[i + 1]
+    if ms >= a[1] then
+      local f = b[1] > a[1] and (ms - a[1]) / (b[1] - a[1]) or 1
+      if ease and animation.ease then f = ease(animation.ease, f) end
+      return between(a[2], b[2], f), false
+    end
+  end
+  return keys[1][2], false
+end
+
+-- The values of one layer now: its slots, then what `part` set, what a row set, the states in the order they
+-- were set, and running animations. In each, what names a tag of the layer comes before what names the layer.
+local function valuesOf(layer, ctx, extra)
   local out, set = {}, {}
   for k, v in pairs(layer.slots) do out[k] = v end
   local function over(t)
     if type(t) ~= "table" then return end
     for k, v in pairs(t) do
-      if ATTRS[k] then out[k], set[k] = v, true end
+      if slotName(k) then out[k], set[k] = v, true end
     end
   end
-  over(layer.id and parts[layer.id])
-  over(extra and layer.id and extra[layer.id])
+  local function apply(changes)
+    if type(changes) ~= "table" then return end
+    for _, t in ipairs(layer.tags) do over(changes["tag:" .. t]) end
+    if layer.id then over(changes[layer.id]) end
+  end
+  apply(ctx.parts)
+  apply(extra)
+  for _, changes in ipairs(ctx.states) do apply(changes) end
+  apply(ctx.animated)
   return out, set
 end
 
 -- Whether a layer shows, its transforms, its opacity, and where its box has moved to.
-local function placed(layer, parts, extra)
+local function placed(layer, ctx, extra)
   local transforms, opacity = {}, 1
   local now, authored = IDENTITY, IDENTITY
   for _, l in ipairs(layer.chain) do
-    local v = valuesOf(l, parts, extra)
+    local v = valuesOf(l, ctx, extra)
     local shown = v.visible
     if shown == nil then shown = l.visible end
     if shown == false or shown == "false" or shown == 0 then return nil end
@@ -187,18 +278,65 @@ local function placed(layer, parts, extra)
   }
 end
 
-local function compose(doc, layer, parts, extra, where)
+-- A mask or a filter: markup (which gets an id if it has none) or a reference into defs. Returns what to
+-- refer to it by and the markup to put with the definitions.
+local function effect(value, name)
+  if not value:find("^%s*<") then
+    if value:find("^url%(") then return value, "" end
+    return "url(#" .. value:gsub("^#", "") .. ")", ""
+  end
+  local id = value:match("^%s*<[^>]-%sid%s*=%s*[\"']([^\"']+)")
+  if not id then
+    id = name
+    value = value:gsub("^(%s*<[%w:]+)", '%1 id="' .. id .. '"', 1)
+  end
+  return "url(#" .. id .. ")", value
+end
+
+-- What to show for one layer on a host that draws `draws`: "full" SVG, "simple" SVG or "pictures" only.
+-- What had to be left out is noted in `skipped`. Returns nil when there is nothing it can show.
+local function compose(doc, layer, ctx, extra, where, draws, skipped)
   local rect = layer.clip or doc.viewBox
-  if layer.png then
+  local source = layer.svg
+  if draws == "pictures" then
+    source = nil
+    if not layer.png then skipped.drawing = true return nil end
+  elseif draws == "simple" then
+    source = layer.basic or (not layer.png and layer.svg) or nil
+  end
+  if not source then
+    if not layer.png then return nil end
     local b = where.box
     return { png = layer.png, x = b[1], y = b[2], w = b[3], h = b[4] }
   end
-  local v, set = valuesOf(layer, parts, extra)
+  local v, set = valuesOf(layer, ctx, extra)
   local used = {}
-  local body = layer.svg:gsub("{{([%a_]+)}}", function(name)
-    used[name] = true
-    return M.escape(v[name])
-  end)
+  local function fill(markup)
+    return (markup:gsub("{{(%a[%w_%.%-]*)}}", function(name)
+      used[name] = true
+      return M.escape(v[name])
+    end))
+  end
+  local body, defs, clipped = fill(source), doc.defs, false
+  if draws == "full" then
+    if layer.mask then
+      local ref, markup = effect(layer.mask, "mudart-mask")
+      body, defs = '<g mask="' .. M.escape(ref) .. '">' .. body .. "</g>", defs .. fill(markup)
+    end
+    if layer.filter then
+      local ref, markup = effect(layer.filter, "mudart-filter")
+      body, defs = '<g filter="' .. M.escape(ref) .. '">' .. body .. "</g>", defs .. fill(markup)
+    end
+    if layer.clipPath then
+      clipped = true
+      defs = defs .. '<clipPath id="mudart-clip"><path d="' .. M.escape(layer.clipPath) .. '"/></clipPath>'
+    end
+  elseif not layer.basic then
+    -- `basic` is the author's own stand-in; without one the part is drawn bare.
+    if layer.mask then skipped.mask = true end
+    if layer.filter then skipped.filter = true end
+    if layer.clipPath then skipped["clip path"] = true end
+  end
   local attrs = ""
   if where.transform ~= "" then attrs = attrs .. ' transform="' .. where.transform .. '"' end
   if where.opacity < 1 then attrs = attrs .. ' opacity="' .. text(round(where.opacity)) .. '"' end
@@ -207,10 +345,12 @@ local function compose(doc, layer, parts, extra, where)
     if set[name] and not used[name] then attrs = attrs .. " " .. name .. '="' .. M.escape(v[name]) .. '"' end
   end
   if attrs ~= "" then body = "<g" .. attrs .. ">" .. body .. "</g>" end
+  -- The clip is given in drawing units, so it goes outside what moves the part.
+  if clipped then body = '<g clip-path="url(#mudart-clip)">' .. body .. "</g>" end
   local view = text(rect[1]) .. " " .. text(rect[2]) .. " " .. text(rect[3]) .. " " .. text(rect[4])
   return {
     svg = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="' .. view .. '">'
-      .. doc.defs .. body .. "</svg>",
+      .. defs .. body .. "</svg>",
     x = rect[1], y = rect[2], w = rect[3], h = rect[4],
   }
 end
@@ -224,35 +364,66 @@ end
 
 --- What to draw now.
 --- @param doc table From `read`.
---- @param state table|nil `parts` (id to attributes), `rows` (template id to rows `{ key, value, self, parts = {
---- { ref, attrs } }, clickable }`) and `hits` (id to `{ value, name }`, the parts that can be clicked).
+--- @param state table|nil `parts` (id or `tag:<name>` to slot values), `rows` (template id to rows `{ key, value,
+--- self, parts = { { ref, attrs } }, clickable }`), `hits` (id or `tag:<name>` to `{ value, name }`, the parts
+--- that can be clicked), `states` (names of the document's states, in the order they were set), `animations`
+--- (`{ id, at }`, `at` in milliseconds, nil for the last key), `ease` (see `sample`) and `draws` ("full", the
+--- default, "simple" or "pictures").
 --- @return table `viewBox`; `layers` in painting order, each `{ key, x, y, w, h, svg | png }` in drawing units;
---- `hits` in the same order, each `{ ref, key, x, y, w, h, value, name, rows }`; `boxes`, id to `{ x, y, w, h }`.
+--- `hits` in the same order, each `{ ref, key, x, y, w, h, value, name, rows }`, with `path` and `transform` where
+--- the click area is a shape and the host draws full SVG; `boxes`, id to `{ x, y, w, h }`; `skipped`, only when
+--- something could not be drawn, the sorted names of what was left out.
 function M.frame(doc, state)
   state = state or {}
-  local parts, rows, hits = state.parts or {}, state.rows or {}, state.hits or {}
+  local rows, hits, draws = state.rows or {}, state.hits or {}, state.draws or "full"
+  local ctx = { parts = state.parts or {}, states = {}, animated = {} }
+  for _, name in ipairs(state.states or {}) do
+    if doc.states[name] then ctx.states[#ctx.states + 1] = doc.states[name] end
+  end
+  for _, run in ipairs(state.animations or {}) do
+    local a = doc.animations[run.id]
+    if a then
+      ctx.animated[a.target] = ctx.animated[a.target] or {}
+      ctx.animated[a.target][a.slot] = (M.sample(a, run.at, state.ease))
+    end
+  end
+  local skipped = {}
   local out = { viewBox = { doc.viewBox[1], doc.viewBox[2], doc.viewBox[3], doc.viewBox[4] }, layers = {}, hits = {}, boxes = {} }
 
-  local function hit(ref, key, where, more)
+  local function hit(layer, ref, key, where, more)
     local h = { ref = ref, key = key, x = where.box[1], y = where.box[2], w = where.box[3], h = where.box[4] }
     for k, v in pairs(more or {}) do h[k] = v end
+    if layer.hitPath then
+      if draws == "full" then
+        h.path = layer.hitPath
+        if where.transform ~= "" then h.transform = where.transform end
+      else
+        skipped["hit path"] = true
+      end
+    end
     out.hits[#out.hits + 1] = h
   end
 
   local function draw(layer, extra, suffix, row, template)
-    local where = placed(layer, parts, extra)
+    local where = placed(layer, ctx, extra)
     if not where then return end
-    local item = compose(doc, layer, parts, extra, where)
-    item.key = (layer.id or ("#" .. layer.index)) .. suffix
-    out.layers[#out.layers + 1] = item
+    local item = compose(doc, layer, ctx, extra, where, draws, skipped)
+    if item then
+      item.key = (layer.id or ("#" .. layer.index)) .. suffix
+      out.layers[#out.layers + 1] = item
+    end
     if layer.id and suffix == "" then out.boxes[layer.id] = where.box end
     local h = layer.id and hits[layer.id]
+    local ref = layer.id
+    for _, t in ipairs(layer.tags) do
+      if not h and hits["tag:" .. t] then h, ref = hits["tag:" .. t], "tag:" .. t end
+    end
     if row and layer == template then
       if row.clickable then
-        hit(template.id, row.key, where, { value = row.value, rows = template.id, name = h and h.name })
+        hit(layer, template.id, row.key, where, { value = row.value, rows = template.id, name = h and h.name })
       end
     elseif h then
-      hit(layer.id, row and row.key or (h.value ~= nil and h.value or layer.id), where, { name = h.name, rows = row and template.id })
+      hit(layer, ref, row and row.key or (h.value ~= nil and h.value or layer.id or ref), where, { name = h.name, rows = row and template.id })
     end
   end
 
@@ -277,6 +448,12 @@ function M.frame(doc, state)
         for _, l in ipairs(inside) do draw(l, extra, "@" .. text(r.key), r, template) end
       end
     end
+  end
+  local left = {}
+  for name in pairs(skipped) do left[#left + 1] = name end
+  if #left > 0 then
+    table.sort(left)
+    out.skipped = left
   end
   return out
 end

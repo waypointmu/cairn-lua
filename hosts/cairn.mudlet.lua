@@ -2419,6 +2419,8 @@ end
 
 -- Pictures at places with click areas: how compiled art is shown (docs/mudart.md).
 abi.canvas = true
+-- Qt draws about SVG Tiny 1.2: compiled art gives its simpler forms.
+abi.draws = "simple"
 
 abi.catalogue = function()
   return {

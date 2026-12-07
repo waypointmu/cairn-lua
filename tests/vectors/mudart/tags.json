@@ -1,0 +1,154 @@
+{
+ "expect": {
+  "boxes": {
+   "hull_a": [
+    0,
+    0,
+    10,
+    10
+   ],
+   "hull_b": [
+    20,
+    0,
+    10,
+    10
+   ]
+  },
+  "hits": [
+   {
+    "h": 10,
+    "key": "hull_a",
+    "name": "Hull",
+    "ref": "tag:zone:hull",
+    "w": 10,
+    "x": 0,
+    "y": 0
+   },
+   {
+    "h": 10,
+    "key": "hull_b",
+    "name": "Hull",
+    "ref": "tag:zone:hull",
+    "w": 10,
+    "x": 20,
+    "y": 0
+   }
+  ],
+  "layers": [
+   {
+    "h": 50,
+    "key": "hull_a",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 100 50\"><rect width=\"10\" height=\"10\" fill=\"#333333\"/></svg>",
+    "w": 100,
+    "x": 0,
+    "y": 0
+   },
+   {
+    "h": 50,
+    "key": "#2",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 100 50\"><rect width=\"100\" height=\"50\"/></svg>",
+    "w": 100,
+    "x": 0,
+    "y": 0
+   },
+   {
+    "h": 50,
+    "key": "hull_b",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 100 50\"><rect x=\"20\" width=\"10\" height=\"10\" fill=\"#111111\" stroke=\"#222222\" data-w=\"3\"/></svg>",
+    "w": 100,
+    "x": 0,
+    "y": 0
+   }
+  ],
+  "viewBox": [
+   0,
+   0,
+   100,
+   50
+  ]
+ },
+ "mudart": {
+  "format": 1,
+  "layers": [
+   {
+    "box": [
+     0,
+     0,
+     10,
+     10
+    ],
+    "id": "hull_a",
+    "slots": {
+     "fill": "#889999"
+    },
+    "svg": "<rect width=\"10\" height=\"10\" fill=\"{{fill}}\"/>",
+    "tags": [
+     "zone:hull"
+    ]
+   },
+   {
+    "box": [
+     0,
+     0,
+     100,
+     50
+    ],
+    "svg": "<rect width=\"100\" height=\"50\"/>"
+   },
+   {
+    "box": [
+     20,
+     0,
+     10,
+     10
+    ],
+    "id": "hull_b",
+    "slots": {
+     "edge": "#ffffff",
+     "fill": "#889999",
+     "line.width": 2
+    },
+    "svg": "<rect x=\"20\" width=\"10\" height=\"10\" fill=\"{{fill}}\" stroke=\"{{edge}}\" data-w=\"{{line.width}}\"/>",
+    "tags": [
+     "zone:hull"
+    ]
+   },
+   {
+    "box": [
+     40,
+     0,
+     10,
+     10
+    ],
+    "id": "alert_edge",
+    "svg": "<rect x=\"40\" width=\"10\" height=\"10\"/>",
+    "visible": false
+   }
+  ],
+  "source": "art/x.svg",
+  "source_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "viewBox": [
+   0,
+   0,
+   100,
+   50
+  ]
+ },
+ "state": {
+  "hits": {
+   "tag:zone:hull": {
+    "name": "Hull"
+   }
+  },
+  "parts": {
+   "hull_a": {
+    "fill": "#333333"
+   },
+   "tag:zone:hull": {
+    "edge": "#222222",
+    "fill": "#111111",
+    "line.width": 3
+   }
+  }
+ }
+}

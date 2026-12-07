@@ -21,8 +21,28 @@ ids. `load` reads with `cairn.fs.read` unless `opts.read` is given (a contained 
    the `abi.art.part/repeat/hit` calls. cairn's reader is not used.
 2. Otherwise a host with `abi.canvas = true` gets a `canvas` node. Its content is worked out by the host's own
    reader when it has one (`abi.mudart.frame(text, state)`, the result `reader.frame` gives), else by
-   `src/mudart.lua`. WaypointMU has its own reader; both are held to `tests/vectors/mudart`.
+   `src/mudart.lua`. WaypointMU has its own reader; it is used for drawings of the first format, and both readers are held to
+   `tests/vectors/mudart/index.txt`. A drawing that uses a 0.2 addition is read by `src/mudart.lua`.
 3. Otherwise the element is a plain stack, a package-drawn widget uses its fallback, and it is reported.
+
+## The 0.2 additions
+
+The standard's document 14 describes the file. What cairn does with it:
+
+- **Tags and slots.** `part("tag:<name>", ...)` and `hit("tag:<name>", ...)` reach every layer with the tag. Slot
+  names are free.
+- **Order of values**, later ones winning: the layer's `slots`, `part`, a row of `repeatGroup`, states in the order
+  they were set, running animations. In each, what names a tag comes before what names the layer. The standard does
+  not fix this order; `tests/vectors/mudart/index-0.2.txt` holds cairn's.
+- **States.** `setState(name)`, `clearState(name)`, `states()`.
+- **Animations.** `play(id)` and `stop(id)`, 20 frames a second on the client's timers. Numbers and `#` colours
+  move; anything else holds a key until the next. Without timers the last key is shown. None starts by itself.
+- **What a host draws** is `abi.draws`: nil or `"full"`, `"simple"` (Mudlet) or `"pictures"`. A simple host gets
+  `basic`, else `png`, else `svg` bare; path clips, masks, filters and click paths it has to leave out are reported
+  once. A click path is passed to a full host as `path` (with `transform`) beside the box; a canvas that knows only
+  boxes uses the box.
+- **Fonts** listed in a drawing are not loaded by either host; this is reported once.
+- A file is never refused for one of these.
 
 ## The reader
 

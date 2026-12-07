@@ -303,6 +303,7 @@ function M.build(scope, version, lists)
     },
     art = { available = false },
     canvas = real.canvas == true,
+    draws = real.draws == "simple" and "simple" or real.draws == "pictures" and "pictures" or nil,
     expr = { functions = plain(real.expr and real.expr.functions) },
     gmcp = { supportReport = function(_, items) real.gmcp.supportReport("", plain(items)) end },
     catalogue = function() return plain(real.catalogue()) end,

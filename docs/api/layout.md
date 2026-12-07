@@ -337,6 +337,74 @@ plays an effect on the element itself.
 function ArtElement:groupEffect(ref, name, opts)
 ```
 
+### `ArtElement:setState`
+
+Sets one of the drawing's own states (compiled art, `states`): all its changes at once. States apply over
+what `part` set, in the order they were set; a layer whose picture does not change is not drawn again.
+
+- `name`: string The state.
+- `on`: boolean|nil False clears it instead.
+- Returns: ArtElement This element.
+- **Degrades:** Reported once on a drawing cairn does not draw itself.
+
+```lua
+function ArtElement:setState(name, on)
+```
+
+### `ArtElement:clearState`
+
+Clears a state.
+
+- `name`: string The state.
+- Returns: ArtElement This element.
+
+```lua
+function ArtElement:clearState(name)
+```
+
+### `ArtElement:states`
+
+The states that are set, in the order they were set.
+
+- Returns: table The names.
+
+```lua
+function ArtElement:states()
+```
+
+### `ArtElement:play`
+
+Runs one of the drawing's own animations (compiled art, `animations`) from its start. One that does not
+repeat stays on its last key until `stop`. On a client without timers it is shown on its last key.
+
+- `id`: string The animation.
+- Returns: function A function that stops it.
+- **Degrades:** Reported once on a drawing cairn does not draw itself.
+
+```lua
+function ArtElement:play(id)
+```
+
+### `ArtElement:stop`
+
+Stops an animation; what it moved goes back to what it was.
+
+- `id`: string|nil The animation; omit to stop all.
+- Returns: ArtElement This element.
+
+```lua
+function ArtElement:stop(id)
+```
+
+### `ArtElement:dispose`
+
+Removes the drawing, and stops its animations.
+
+
+```lua
+function ArtElement:dispose()
+```
+
 ### `ArtElement:show`
 
 Adds the drawing to a container.
@@ -391,7 +459,8 @@ function M.hit(a, ref, opts, handler)
 
 *value*
 
-Compiled art: `load`, `show`, and on what they return `part`, `repeatGroup` (also `["repeat"]`), `hit`,
+Compiled art: `load`, `show`, and on what they return `part` (a group, or `tag:<name>` for every layer with
+that tag), `repeatGroup` (also `["repeat"]`), `hit`, `setState`, `clearState`, `states`, `play`, `stop`,
 `show` and `remove`.
 
 

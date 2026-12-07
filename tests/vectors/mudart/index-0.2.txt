@@ -1,0 +1,7 @@
+tags
+states
+animation
+animation-last
+effects-full
+effects-simple
+effects-pictures
