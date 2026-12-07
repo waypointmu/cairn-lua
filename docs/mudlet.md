@@ -52,8 +52,13 @@ approximate or missing is announced once in the main window and, to a game that 
 | Workspaces | menus, panes with sizes, status, keys, prompt, confirm, enable | Full | A large window, not full screen. |
 | | giving a pane the focus | None | |
 | Layouts | SVG art parts and anchors | None | cairn's own fallbacks apply. |
+| Services | files, timers, lines, prompt, connection, commands, panels, send | Full | [services.md](services.md). A panel is a label on the main window. |
+| | `input` | Approximate | Mudlet has no event for typing alone. It reports every command about to be sent to the game, including other scripts' `send()`, after aliases; a command an alias handles is not seen. So a listener may see more than the player typed, possibly a password a script sends. Mudlet 5.1.2's source withholds the event for hidden (password) input. |
+| | dropped files | Full | `sysDropEvent`. Tested by raising the event, not with a real mouse drag. |
+| | contained code | Approximate | A restricted environment, not a Mudlet sandbox. No time or memory limits. |
 
 ## Tests
 
 `tests/mudlet.sh` starts a real Mudlet, offline, with a throwaway `HOME`, and runs `tests/mudlet.lua`. It
-checks what the host builds and does. It does not check appearance.
+checks what the host builds and does, including the services (`tests/mudlet-services.lua`). It does not
+check appearance, and being offline it does not see what a replaced or dropped command does on the wire.

@@ -9,7 +9,10 @@ To run cairn on a new host:
 3. Make the host's module searcher map `cairn.host.<h>` to `hosts/cairn.<h>.lua`, as
    `tests/behaviour.lua` does (see [architecture.md](architecture.md#module-names-and-the-searcher)).
    The other two mappings (`cairn`, `cairn.<m>`) are needed by any port.
-4. Run `lua tests/behaviour.lua` against a stand-in for the new host, and add the host's checks.
+4. Add the host service groups the client can support ([services.md](services.md#the-abi)); leave out the
+   rest. Set `abi.code.contain` only if restricted code really cannot reach the client.
+5. Run `lua tests/behaviour.lua` and `tests/services.lua` against a stand-in for the new host, and add the
+   host's checks.
 
 Nothing in `src/` changes for a port, except the one line in `src/host.lua`. If it seems to need
 to, the ABI is wrong, and the contract in abi.md is what changes first.

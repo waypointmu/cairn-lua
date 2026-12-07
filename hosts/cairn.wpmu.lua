@@ -116,8 +116,12 @@ local abi = {
   catalogue = function(...) return raw.catalogue(...) end,
   -- callback(fn): register a callback with the host; returns an id.
   callback = function(...) return raw.callback(...) end,
-  -- log(level, text): write to the host's log. level is "error", "warn" or "info".
-  log = function(level, text) return host.log[level](text) end,
+  -- log(level, text): write to the host's log. level is "error", "warn" or "info". The Lua runtime's
+  -- wpmu.log is a function (text, level); a host table with one function per level also works.
+  log = function(level, text)
+    if type(host.log) == "function" then return host.log(text, level) end
+    return host.log[level](text)
+  end,
   -- install(api): publish the library's public API on the host global (wpmu.ui).
   install = function(api)
     for k, v in pairs(api) do
@@ -125,5 +129,63 @@ local abi = {
     end
   end,
 }
+
+-- Host services (docs/services.md). Each group is set only when the host has its functions; the
+-- library reports the rest as missing abilities. WaypointMU scripts have no files and cannot give
+-- other code an environment of its own, so `fs`, `code` (and with it containment) and a native
+-- `overlay` are absent: cairn.overlay degrades to a window.
+do
+  -- The graphical client and the engine in a terminal are different platforms.
+  local version = type(host.version) == "string" and host.version or nil
+  local name = host.front == "gui" and "waypointmu-client" or "waypointmu-engine"
+  -- Documents except the API and ABI references; only the graphical client has a use for skins.
+  local accepts = { "world", "library", "extension", "doc/client-help", "doc/game-help", "doc/package-help",
+    "doc/how-to", "doc/tutorial" }
+  if host.front == "gui" then accepts[#accepts + 1] = "skin" end
+  abi.platform = { name = name, version = version, accepts = accepts,
+    capabilities = { ["lua:5.1"] = true, ["api:waypointmu"] = version or true, ["gmcp-plus"] = true } }
+end
+
+if host.after and host.timer and host.cancel then
+  abi.timer = {
+    after = function(ms, fn) return host.after(ms / 1000, fn) end,
+    every = function(ms, fn) return host.timer({ every = ms / 1000, fn = fn }) end,
+    cancel = function(id) host.cancel(id) end,
+  }
+end
+
+if host.on and host.cancel and host.send then
+  abi.game = {
+    events = { line = true, prompt = true, input = true, connect = true, disconnect = true },
+    listen = function(event, fn)
+      return host.on(event, function(e)
+        if event == "connect" or event == "disconnect" then
+          fn()
+          return nil
+        end
+        local text = type(e) == "table" and e.text or e
+        local result = fn(text)
+        if event ~= "input" or result == nil then return nil end
+        -- true consumes the typed line; a replacement is sent in its place.
+        if type(result) == "string" then host.send(result) end
+        return true
+      end)
+    end,
+    unlisten = function(id) host.cancel(id) end,
+    send = function(command)
+      local ok, err = host.send(command)
+      if ok == nil and err then error(err, 0) end
+    end,
+  }
+end
+
+if host.alias and host.cancel then
+  abi.command = {
+    add = function(name, fn)
+      return host.alias({ match = "^" .. name .. [[(?:\s+(.*))?$]], regex = true, fn = function(m) fn(m[1] or "") end })
+    end,
+    remove = function(id) host.cancel(id) end,
+  }
+end
 
 return abi

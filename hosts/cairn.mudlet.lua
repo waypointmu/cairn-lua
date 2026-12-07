@@ -61,12 +61,17 @@ local packageData = {}
 local wmHandlers = {}
 local callbacks = {}
 local nameSeq = 0
+-- A profile may hold more than one copy of cairn (a package bundles its own), and Mudlet's widget
+-- names are shared, so each copy after the first marks its names.
+local copyNumber = (rawget(_G, "cairn_copies") or 0) + 1
+rawset(_G, "cairn_copies", copyNumber)
 local mapperRec = nil
 local gmcpEvents = {}
 local workspaces = {}
 
 local function nextName(prefix)
   nameSeq = nameSeq + 1
+  if copyNumber > 1 then return prefix .. copyNumber .. "_" .. nameSeq end
   return prefix .. nameSeq
 end
 
@@ -1884,6 +1889,217 @@ abi.callback = function(fn)
 end
 
 abi.log = log
+
+-- ---------------------------------------------------------------------------------------------
+-- Host services (docs/services.md). Everything here is Mudlet's; the library above it is not.
+
+-- maxBytes: Lua work blocks Mudlet, and a SHA-256 written in Lua takes about 5 s per MiB (5.1.2, Apple
+-- silicon), so scripts are told to stop at 4 MiB.
+local mudletVersion = tostring(getMudletVersion("string")):match("^%d+%.%d+%.%d+")
+abi.platform = { name = "mudlet", version = mudletVersion, maxBytes = 4 * 1024 * 1024,
+  -- What content is of use in Mudlet: not client extensions, skins or API references.
+  accepts = { "world", "library", "doc/package-help" },
+  -- Mudlet speaks GMCP, not GMCP+.
+  capabilities = { ["lua:5.1"] = true, ["api:mudlet"] = mudletVersion } }
+
+local lfs = rawget(_G, "lfs") or require("lfs")
+
+abi.fs = {
+  dataDir = function() return getMudletHomeDir() end,
+  read = function(path)
+    local f = io.open(path, "rb")
+    if not f then return nil end
+    local s = f:read("*a")
+    f:close()
+    return s
+  end,
+  write = function(path, data)
+    local at = path:sub(1, 1) == "/" and "" or nil
+    for part in (path:match("^(.*)/[^/]*$") or ""):gmatch("[^/]+") do
+      at = at and (at .. "/" .. part) or part
+      lfs.mkdir(at)
+    end
+    -- Written beside and moved over, so an interruption leaves the old file whole.
+    local part = path .. ".cairn-new"
+    local f = assert(io.open(part, "wb"))
+    local ok, why = f:write(data)
+    local closed, whyClosed = f:close()
+    if not ok or closed == false then
+      os.remove(part)
+      error("cannot write " .. path .. ": " .. tostring(why or whyClosed), 0)
+    end
+    if not os.rename(part, path) then
+      os.remove(path) -- Windows does not move over a file
+      assert(os.rename(part, path))
+    end
+  end,
+  remove = function(path)
+    if lfs.attributes(path, "mode") == "directory" then lfs.rmdir(path) else os.remove(path) end
+  end,
+}
+
+-- Mudlet's own package format, through Mudlet's installer. Mudlet names a package itself (from its
+-- config.lua or file name), so the name is whatever appeared in its list.
+local function packageSet()
+  local out = {}
+  for _, name in ipairs(getPackages()) do out[name] = true end
+  return out
+end
+
+abi.native = {
+  mpackage = {
+    install = function(path)
+      local before = packageSet()
+      local _, why = installPackage(path)
+      for name in pairs(packageSet()) do
+        if not before[name] then return name end
+      end
+      error("Mudlet did not install it" .. (why and (": " .. tostring(why))
+        or " (is a package of the same name already installed?)"), 0)
+    end,
+    has = function(name) return packageSet()[name] == true end,
+    remove = function(name)
+      if not packageSet()[name] then return end
+      uninstallPackage(name)
+      if packageSet()[name] then error("Mudlet did not remove the package " .. name, 0) end
+    end,
+  },
+}
+
+abi.timer = {
+  after = function(ms, fn) return tempTimer(ms / 1000, fn) end,
+  every = function(ms, fn) return tempTimer(ms / 1000, fn, true) end,
+  cancel = function(id) killTimer(id) end,
+}
+
+-- True while cairn itself is sending, so its own commands are not reported as input.
+local sending = false
+
+local function gameSend(command)
+  local before = sending
+  sending = true
+  local ok, err = pcall(send, command)
+  sending = before
+  if not ok then error(err, 0) end
+end
+
+abi.game = {
+  events = { line = true, prompt = true, input = true, connect = true, disconnect = true },
+  listen = function(event, fn)
+    if event == "line" then
+      return { trigger = tempRegexTrigger("^", function() fn(line) end) }
+    elseif event == "prompt" then
+      return { trigger = tempPromptTrigger(function() fn(line) end) }
+    elseif event == "input" then
+      -- Mudlet has no event for typing alone: this sees every command on its way to the game,
+      -- including other scripts' send(), after aliases (docs/mudlet.md).
+      return { handler = registerAnonymousEventHandler("sysDataSendRequest", function(_, command)
+        if sending then return end
+        local result = fn(command)
+        if result == false then
+          denyCurrentSend()
+        elseif type(result) == "string" then
+          -- Send first, then deny: older Mudlets keep one flag for every send in progress.
+          gameSend(result)
+          denyCurrentSend()
+        end
+      end) }
+    end
+    local name = event == "connect" and "sysConnectionEvent" or "sysDisconnectionEvent"
+    return { handler = registerAnonymousEventHandler(name, function() fn() end) }
+  end,
+  unlisten = function(h)
+    if h.trigger then killTrigger(h.trigger) end
+    if h.handler then killAnonymousEventHandler(h.handler) end
+  end,
+  send = gameSend,
+  feed = function(text) feedTriggers("\n" .. text .. "\n") end,
+}
+
+abi.command = {
+  -- cairn has checked that the name is letters, digits, "-" and "_".
+  add = function(name, fn)
+    return tempAlias("^" .. name .. [[(?:\s+(.*))?$]], function() fn(matches[2] or "") end)
+  end,
+  remove = function(id) killAlias(id) end,
+}
+
+abi.overlay = {
+  open = function(spec)
+    local name = nextName("cairn_overlay_")
+    createLabel(name, spec.x, spec.y, spec.w, spec.h, 1)
+    setBackgroundColor(name, 20, 20, 60, 230)
+    if spec.labelled then
+      -- Bordered, and read from the top, so the line saying whose it is cannot be pushed out of view.
+      setLabelStyleSheet(name, "background-color: rgba(20,20,60,230); border: 2px solid rgb(220,170,40);"
+        .. " qproperty-alignment: 'AlignTop | AlignLeft';")
+    end
+    showWindow(name)
+    return { name = name, align = spec.align }
+  end,
+  -- Escaped, so text cannot carry markup or links.
+  text = function(h, s)
+    local tag = h.align == "center" and "center" or "div"
+    echo(h.name, "<" .. tag .. ">" .. escape(s) .. "</" .. tag .. ">")
+  end,
+  close = function(h)
+    if deleteLabel then deleteLabel(h.name) else hideWindow(h.name) end
+  end,
+}
+
+-- Mudlet raises sysDropEvent once per file; files of one drop arrive together, so they are gathered
+-- briefly and delivered as one list.
+abi.drop = {
+  listen = function(fn)
+    local waiting = {}
+    return registerAnonymousEventHandler("sysDropEvent", function(_, path)
+      waiting[#waiting + 1] = path
+      if #waiting == 1 then
+        tempTimer(0.2, function()
+          local paths = waiting
+          waiting = {}
+          fn(paths)
+        end)
+      end
+    end)
+  end,
+  unlisten = function(id) killAnonymousEventHandler(id) end,
+}
+
+-- The things full-access code may create with Mudlet's own functions: maker -> kill function.
+local MAKERS = {
+  tempTrigger = "killTrigger", tempRegexTrigger = "killTrigger", tempBeginOfLineTrigger = "killTrigger",
+  tempExactMatchTrigger = "killTrigger", tempPromptTrigger = "killTrigger", tempLineTrigger = "killTrigger",
+  tempAlias = "killAlias", tempKey = "killKey", tempTimer = "killTimer",
+  registerAnonymousEventHandler = "killAnonymousEventHandler",
+}
+
+abi.code = {
+  -- Mudlet has no sandbox of its own; cairn.scope's restricted environment is what contains.
+  contain = true,
+  load = function(source, chunkname, env)
+    local chunk, err = loadstring(source, chunkname)
+    if not chunk then return nil, err end
+    setfenv(chunk, env)
+    return chunk
+  end,
+  track = function(add, forget)
+    local out = {}
+    for maker, killer in pairs(MAKERS) do
+      out[maker] = function(...)
+        local make, kill = _G[maker], _G[killer]
+        local id = make(...)
+        add(killer, id, function() kill(id) end)
+        return id
+      end
+      out[killer] = function(id)
+        forget(killer, id)
+        return _G[killer](id)
+      end
+    end
+    return out
+  end,
+}
 
 abi.install = function(api)
   _G.cairn_api = api

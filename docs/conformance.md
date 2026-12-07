@@ -68,6 +68,9 @@ What the behaviour tests cover:
 
 Each is a deliberate difference of the Lua form; none changes a public name.
 
+- **Host services.** `client`, `log`, `fs`, `timer`, `game`, `command`, `overlay`, `scope` and `Scope`
+  ([services.md](services.md)) exist only in the Lua library.
+
 1. **Methods and properties.** Lua methods are called with a colon: `el:animate(to, opts)`,
    `wm:window(opts, ...)`. Properties are read and written as fields: `el.text`, `el.visible = false`,
    `window.title`. They are accessors (`Class._getters.name` and `_setters.name`, run by

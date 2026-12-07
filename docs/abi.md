@@ -75,9 +75,6 @@ Every ABI entry this document describes, grouped by host group. Each entry name 
   - [`abi.el.setState`](#entries-the-library-does-not-call)
   - [`abi.el.bind`](#entries-the-library-does-not-call)
   - [`abi.gmcp.supportReport`](#entries-the-library-does-not-call)
-  - [`abi.timer.after`](#entries-the-library-does-not-call)
-  - [`abi.timer.every`](#entries-the-library-does-not-call)
-  - [`abi.timer.cancel`](#entries-the-library-does-not-call)
   - [`abi.wm.attention`](#entries-the-library-does-not-call)
 
 ## How to read an entry
@@ -98,7 +95,9 @@ argument is sent as `nil`.
 
 ## Entries
 
-The library calls 30 entries. Each one appears below. Five entries that the JavaScript edition's
+The window and widget parts of the library call 30 entries. Each one appears below. The host
+services add optional groups (`platform`, `fs`, `timer`, `game`, `command`, `overlay`, `drop`, `code`),
+described in [services.md](services.md#the-abi). Five entries that the JavaScript edition's
 host file defines are never used by the Lua library; they are listed under "Entries the library
 does not call".
 
@@ -994,8 +993,8 @@ Needed for the first window with an element in it:
 | `abi.workspace.open` | returns `""` | Workspaces draw nothing. |
 | `abi.workspace.call` | calls `callback(nil, false)` for `prompt` and `callback(false)` for `confirm`, no-op otherwise | Prompts cancel at once instead of waiting. |
 
-The entries `abi.gmcp`, `abi.el`, `abi.timer` and `abi.version` are not used by the Lua library. A port
-for it need not provide them.
+The entries `abi.gmcp`, `abi.el` and `abi.version` are not required by the Lua library. A port for it
+need not provide them.
 
 ## Entries the library does not call
 
@@ -1009,15 +1008,14 @@ calls them (checked by searching `abi.` across `src/`). A Lua host need not prov
 | `abi.version` | The Lua library has no ABI version check (see Versions). |
 | `abi.el.set`, `abi.el.setState`, `abi.el.bind` | The Lua library has no element-state API and sends bindings as `bind` operations inside `wm.patch`. |
 | `abi.gmcp.supportReport` | The Lua library reports no degraded items. |
-| `abi.timer.after`, `abi.timer.every`, `abi.timer.cancel` | The library does no timed work. |
 | `abi.wm.attention` | No module flags a window. |
 
 ## Not in the ABI
 
 Host entries that cairn does not call. The list is the same as the JavaScript edition's
 (`cairn-js/docs/abi.md`, "Not in the ABI"), with the entries above removed from it. In short: the
-window-manager chrome, the native element model, the package's storage, network, file and permission
-calls, the world, session and trigger layers, the player's settings, and host stubs that throw. An
+window-manager chrome, the native element model, the package's storage, network and permission
+calls, the world and session layers, the player's settings, and host stubs that throw. An
 entry moves into the lists above when a widget, animation or workspace needs it.
 
 ## The contract
@@ -1041,8 +1039,8 @@ reference host. "Fixed in this document" means the document now states the real 
 is unchanged.
 
 1. **The old document said the Lua shape is the same as the JavaScript one.** It is not. The
-   JavaScript host defines `version`, `el`, `gmcp` and `timer`; the Lua host defines none of them, and
-   the Lua library calls none of them. Corrected above.
+   JavaScript host defines `version`, `el`, `gmcp` and `timer`; the Lua library requires none of
+   `version`, `el` or `gmcp`, and uses `timer` only through the host services (services.md). Corrected above.
 2. **There is no ABI version check.** `src/` never reads `abi.version`. A host of any shape loads, and
    a wrong entry fails at its first call. The Lua library refuses nothing at load.
 3. **There is no version declaration.** The reference Lua host has no `version` field, the library

@@ -1,7 +1,10 @@
 # cairn-lua
 
+Version 0.9.0 (`cairn.version`).
+
 The cairn UI library for Lua: windows, screens, themes, widgets, containers and workspaces, for a
-host that provides the cairn ABI. It is the Lua twin of cairn-js, with the same public names.
+host that provides the cairn ABI. It is the Lua twin of cairn-js, with the same public names, plus
+[host services](docs/services.md) (files, timers, game text, commands, panels, contained code).
 
     local cairn = require("cairn")
     local w = cairn.wm:window({ id = "main", title = "Main" },

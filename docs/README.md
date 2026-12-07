@@ -2,6 +2,7 @@
 
 - [Architecture](architecture.md): the layers, the modules, the module names and the host searcher.
 - [The host ABI](abi.md): the one table every host provides, entry by entry.
+- [Host services](services.md): files, timers, game text, commands, panels, drops and contained code.
 - [Stubs and UNSUPPORTED](stubs.md): what a host does with a name it cannot provide.
 - [Porting](porting.md): writing `hosts/cairn.<host>.lua`.
 - [Layouts](layout.md): `cairn.xml` and `cairn.layout`, the Lua forms and every difference from cairn-js.

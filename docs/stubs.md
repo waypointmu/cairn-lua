@@ -7,8 +7,8 @@ package specification (SPEC.3.PACKAGE.md, section 3.2.10, "Stubs").
 Two kinds of stub:
 
 1. **Raising stubs** are for calls that return a value or change state a package reads back. They
-   raise a `CairnUnsupported` error (`code` `"UNSUPPORTED"`, with `cairnName` and `feature`). No
-   raising stub exists in this version: every name either works or degrades.
+   raise a `CairnUnsupported` error (`code` `"UNSUPPORTED"`, with `cairnName` and `feature`). The
+   [host services](services.md) raise it when the host lacks their group.
 2. **Degrading stubs** draw something simpler, or nothing, and keep the end state. Each one is
    marked `--- @degrades` in the API reference.
 
@@ -22,6 +22,7 @@ Two kinds of stub:
 | `Viewscreen` | a table of contacts | widgets |
 | `Slider` | a row of buttons and a label (always draws) | widgets |
 | `Bar`, `Toggle`, `Log`, `Textport` | native host kinds (gauge, button, console) | widgets |
+| `overlay` on a host without a native panel | a floating window with a label | services |
 | `anim.*`, `element:animate`, `element:effect` on a host without animation | the end state at once; a done handle | animation |
 
 A degraded animation returns a handle that is already done, and `onDone` calls at once. On a host

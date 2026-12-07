@@ -30,6 +30,8 @@ Three layers, from the host up:
 | `wm` | `WindowManager` and the one instance, `wm` |
 | `workspace` | `Workspace` and `workspace()` |
 | `from` | `from()`: plain table trees to objects |
+| `client` | host services: `client`, `log`, `fs`, `timer`, `game`, `command`, `overlay` ([services.md](services.md)) |
+| `scope` | `scope()`: runs other code and removes what it made |
 | `init` | the entry, the equivalent of cairn-js's `index.ts`: collects the names and calls `install` |
 
 The modules form no import cycles. Two cross-module calls go through `core.hooks`, set when their

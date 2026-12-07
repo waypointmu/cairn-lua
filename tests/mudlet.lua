@@ -6,6 +6,8 @@
 --
 -- They check what the host built and how it behaves, not what it looks like.
 
+local ROOT = (debug.getinfo(1, "S").source:match("^@(.*)/tests/[^/]*$")) or "."
+
 return function(finish)
   local cairn = require("cairn")
   local abi = require("cairn.host")
@@ -474,6 +476,10 @@ return function(finish)
         note("console: " .. line)
       end
     end
-    finish(result)
+    local good, err = pcall(function() dofile(ROOT .. "/tests/mudlet-services.lua")(cairn, ok, function() finish(result) end) end)
+    if not good then
+      ok(false, "services: " .. tostring(err))
+      finish(result)
+    end
   end)
 end

@@ -24,8 +24,13 @@ local workspace = require("cairn.workspace")
 local from = require("cairn.from")
 local xmlmod = require("cairn.xml")
 local layoutmod = require("cairn.layout")
+local client = require("cairn.client")
+local scopemod = require("cairn.scope")
 
 local cairn = {}
+
+--- The version of this library.
+cairn.version = scopemod.VERSION
 
 --- The feature sets this build claims (GMCP+ section 3.2.11). A set is claimed only when every part
 --- of it is implemented and checked. None is claimed yet, so the table is empty.
@@ -113,6 +118,18 @@ cairn.layout = layoutmod
 cairn.Workspace = workspace.Workspace
 cairn.workspace = workspace.workspace
 cairn.from = from.from
+
+-- Host services (docs/services.md).
+cairn.client = client.client
+cairn.log = client.log
+cairn.fs = client.fs
+cairn.timer = client.timer
+cairn.game = client.game
+cairn.command = client.command
+cairn.native = client.native
+cairn.overlay = client.overlay
+cairn.scope = scopemod.scope
+cairn.Scope = scopemod.Scope
 
 -- Publishes the public API on the host (wpmu.ui).
 host.install(cairn)
