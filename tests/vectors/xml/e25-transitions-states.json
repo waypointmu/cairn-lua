@@ -1,12 +1,12 @@
 {
- "xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<layout format=\"1\" id=\"tr\" version=\"1.0.0\">\n  <art src=\"art/frame.mudart\"><transition ref=\"marker\" on=\"show\" ms=\"350\" ease=\"outBack\" to=\"y:410\"/><state ref=\"logbtn\" on=\"down\" scale=\"0.96\" ms=\"60\"/><svg-part ref=\"edge\" fill=\"@color.accent\"/></art>\n  <screen id=\"s\">\n    <vbox id=\"root\">\n      <transition ref=\"c_ship\" id=\"first\" on=\"show|change\" ms=\"0\" delay=\"40\" loop=\"-1\" yoyo=\"true\" from=\"opacity:0,y:14\" on-finish=\"done\"/>\n      <state ref=\"logbtn\" on=\"hover\" fill=\"#fff993\"/>\n      <animate ref=\"root\" effect=\"blink\" on=\"event:hit\" for=\"400\"/>\n      <svg-part ref=\"lamp\" stroke=\"{@Char.Status:colour}\"/>\n      <button id=\"logbtn\" text=\"LOG\"><on event=\"click\" sound=\"ui.select\"/></button>\n    </vbox>\n  </screen>\n</layout>\n",
+ "xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<layout format=\"1\" id=\"tr\" version=\"1.0.0\">\n  <art src=\"art/frame.mudart\"><transition ref=\"marker\" on=\"show\" ms=\"350\" ease=\"outBack\" to=\"y:410\"/><state ref=\"logbtn\" on=\"down\" scale=\"0.96\" ms=\"60\"/><svg-part ref=\"edge\" fill=\"@color.accent\"/></art>\n  <screen id=\"s\">\n    <vbox id=\"root\">\n      <transition ref=\"c_ship\" id=\"first\" on=\"show|change\" ms=\"0\" delay=\"40\" loop=\"-1\" yoyo=\"true\" from=\"opacity:0,y:14\" on-finish=\"done\"/>\n      <state ref=\"logbtn\" on=\"hover\" fill=\"#fff993\"/>\n      <animate ref=\"root\" effect=\"blink\" on=\"gmcp:Space.Event.Hit\" for=\"400\"/>\n      <svg-part ref=\"lamp\" stroke=\"{@Char.Status:colour}\"/>\n      <button id=\"logbtn\" text=\"LOG\"><on event=\"click\" sound=\"ui.select\"/></button>\n    </vbox>\n  </screen>\n</layout>\n",
  "name": "e25-transitions-states",
  "expect": {
   "format": 1,
   "kind": "layout",
   "id": "tr",
   "version": "1.0.0",
-  "sourceFnv": "03de0fae",
+  "sourceFnv": "99d4a56b",
   "art": "art/frame.mudart",
   "parts": [
    {
@@ -29,7 +29,7 @@
    {
     "ref": "root",
     "effect": "blink",
-    "on": "event:hit",
+    "on": "gmcp:Space.Event.Hit",
     "for": 400
    }
   ],
