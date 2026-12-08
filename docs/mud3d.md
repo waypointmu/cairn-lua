@@ -1,7 +1,11 @@
 # cairn.mud3d: 3D models (experimental)
 
-Ships and other solids, seen from any angle, drawn as flat vector pictures. **`.mud3d` is not part of any package
-standard**; the format, these calls and the host ABI below may change.
+Ships and other solids, seen from any angle, drawn as flat vector pictures. **Neither `.mud3d` nor `.m3b` is part of
+any package standard**; the formats, these calls and the host ABI below may change.
+
+A model has two forms: `.mud3d` (JSON, what a project edits) and `.m3b` (binary, what a package ships: `gmcpkg pack`
+compiles one to the other; the format is `gmcpkg/mud3d/FORMAT.md`). Either is accepted everywhere, as a path or as the
+file's content, and a path ending `.mud3d` that is not there is looked for as `.m3b`.
 
 ```lua
 local cairn = require("cairn")
@@ -40,22 +44,28 @@ raider:destroy()
 
 | Call | |
 |---|---|
-| `view(spec)` | A ship: `model` (path, file text or handle), `heading`, `elevation`, `size` (width on screen in pixels, default 320), `palette`, `damage` (zone names), `lod`, `step`, plus element props and layout hints |
+| `view(spec)` | A ship: `model` (path, file content or handle), `heading`, `elevation`, `size` (width on screen in pixels, default 320), `palette`, `damage` (zone names), `lod`, `step`, `ring`, plus element props and layout hints |
 | `view:turn(heading, elevation)`, `view:update(changes)` | `false` puts one back to its default |
 | `view:resize(size)`, `view:destroy()` | |
-| `stage(spec)` | `width`, `height` (its units, default 1000 by 750), `pixels` (its width on screen) |
+| `view:ring(true)` | Keep the pictures all round this one ship ready (below) |
+| `stage(spec)` | `width`, `height` (its units, default 1000 by 750), `pixels` (its width on screen), `backdrop` |
 | `stage:add(spec)` | A ship with `x`, `y` (centre) and `size` (width) in stage units |
 | `view:move(x, y)` | Stage ships only |
+| `view:depth(z)` | -1000 to 1000, default 0: a higher ship is painted over a lower one, and drawn first |
+| `stage:backdrop(spec)` | A picture behind the ships: `svg` or `png`, with `x`, `y`, `w`, `h` in stage units (default the whole stage) or `fixed = true` to stay still while the stage pans; nil removes it |
 | `stage:pan(dx, dy)`, `stage:look(x, y, width)`, `stage:screen(pixels)`, `stage:destroy()` | |
-| `model(source)` then `:info()`, `:release()` | `info()` gives name, title, zones, palettes, faces, vertices, view |
+| `model(source)` then `:info()`, `:ready(fn)`, `:release()` | `info()` reads now and gives name, title, zones, palettes, faces, vertices, view; `ready(fn)` reads in ticks and calls `fn(info)` or `fn(nil, message)` |
+| `preload(sources, { read, done })` | Reads models in idle ticks and holds them until `:release()`; `done(handles, errors)` |
 | `release()` | Frees every ship, model and drawing and stops the timer |
 | `limit(bytes)` | Optional limit on cached drawings; **none by default** |
-| `configure({ budget, interval })` | Milliseconds of work a tick (15) and between ticks (50) |
+| `configure({ budget, interval, paint, coarse, ahead })` | Milliseconds of work a tick (15) and between ticks (50); characters of new pictures a tick (150000); no plain first picture; no early next angle |
 | `stats()`, `available()` | |
 | `svg(spec)`, `quantise(spec)` | cairn-lua only: a drawing as text; the rounding rule |
 
 `heading` 0 sees the model from ahead, 90 from starboard; `elevation` 90 is from above. In Lua, wrap several moves
 in `cairn.batch` so the places are sent once (cairn-js does this by itself).
+
+A canvas of a script's own pictures is `cairn.Canvas({ viewBox, layers })`.
 
 Cleanup: closing a window, removing or destroying a ship, and stopping a package all free what is no longer used. A
 `cairn.scope` takes charge with `scope:own(view_or_stage_or_model)`; a contained scope's `require("cairn")` needs
@@ -74,15 +84,35 @@ A drawing past 1,000,000 bytes or 15,000 elements is made one level down.
 
 ## Work in ticks
 
-Nothing is read or drawn in the caller's turn except one read and hash of each new file. The rest runs in client
-timer ticks of `budget` milliseconds: reading a model in steps, then drawing 100 faces at a time. The longest single
-step measured is about 30 ms (reading the largest sample model). A drawing not yet started is replaced when its ship
-changes again; one already started is finished and shown, so a ship that never stops turning is still drawn. A
-client without timers draws at once. Coroutines are not used: on WaypointMU one cannot be carried between timers.
+All of this section is cairn-lua's own renderer; none of it runs on a host with one.
+
+Nothing is read or drawn in the caller's turn except one read and hash of each new file (`preload` does not even do
+that). The rest runs in client timer ticks of `budget` milliseconds: reading a model in steps, then drawing 100 faces
+at a time. A tick also ends when it has made `paint` characters of new pictures, because the client has to take them
+in. A drawing not yet started is replaced when its ship changes again; one already started is finished and shown, so a
+ship that never stops turning is still drawn. A client without timers draws at once. Coroutines are not used: on
+WaypointMU one cannot be carried between timers.
+
+What is drawn first:
+
+1. Ships showing nothing. At level 2 or 3 they first get a plain picture of the same view (level 0).
+2. Ships that have turned or changed.
+3. The full picture of ships showing a plain one.
+4. The next angle of a ship that has turned twice the same way.
+5. The ring of a ship asked for with `ring`.
+6. Models read ahead with `preload`.
+
+Within each, the nearest first: a ship with a ring, then by depth, then by size. Work that has waited 20 ticks goes
+first whatever is nearer.
+
+**A ring** is for the one ship being looked at: every angle at its elevation (72 pictures at a 5 degree step; give
+`step` to have fewer), drawn in idle ticks, widest gaps first. It is expensive. On Mudlet each picture is kept ready
+in a hidden label, two pixels to the point, up to 160 MiB for a ship (a 400 pixel wide one fits all 72); angles
+beyond that are cached as text and rasterised when turned to.
 
 ## Model files are untrusted
 
-Checked before use (`src/mud3dmodel.lua`): at most 1 MiB, 20,000 vertices, 12,000 normals and faces, 100,000
+Checked before use (`src/mud3dmodel.lua`, both forms; a `.m3b`'s CRC-32 is not computed, as its format allows): at most 1 MiB, 20,000 vertices, 12,000 normals and faces, 100,000
 corners, 64 sides a face, 24,000 BSP nodes, 512 parts and glows, 64 slots, 16 palettes; every index in range; the
 BSP must account for every face; no recursion. The only text from a file that reaches a drawing is a colour that
 matched `#rrggbb` (file titles reach only the alternative text). Nothing in a file is run.
@@ -91,10 +121,21 @@ matched `#rrggbb` (file titles reach only the alternative text). Nothing in a fi
 
 | Host | |
 |---|---|
-| With a host renderer (`abi.mud3d`) | cairn only calls it; none exists yet |
-| WaypointMU client | cairn-lua draws SVG on canvas nodes (verified on the headless engine). cairn-js raises `UNSUPPORTED` |
-| Mudlet | cairn-lua draws SVG on its canvas (not tried in Mudlet) |
+| With a host renderer (`abi.mud3d`) | cairn only calls it; the WaypointMU client's is in development |
+| WaypointMU client without one | cairn-lua draws SVG on canvas nodes (verified on the headless engine). cairn-js raises `UNSUPPORTED` |
+| Mudlet | cairn-lua draws SVG on its canvas (tried in Mudlet 5.1.2 on macOS) |
 | A terminal | the alternative text; no model is read |
+
+## On Mudlet
+
+Each ship is a canvas of its own, its picture a label with the SVG file as its stylesheet's `border-image`.
+
+- Files are named by picture and size and shared; those no ship shows are kept (400 files, 48 MiB) so that Qt can
+  show them again from memory.
+- A ship keeps its previous picture, and the next one of a turn, in hidden labels: going there only swaps which is
+  seen (a few milliseconds, against tens to rasterise it again).
+- Pictures are cut at the stage's edge (negative stylesheet margins; Geyser does not clip).
+- A ship resized by up to an eighth keeps its file, stretched.
 
 ## Host ABI
 
@@ -102,7 +143,9 @@ What a host implements to draw models itself. WaypointMU would offer it as `wpmu
 passes it on as `abi.mud3d` when `load` and `unload` are functions. `tests/vectors/mud3d/host.json` is the script
 both libraries run against a test double of it.
 
-**`load(source) -> info`**. `source` is a path in the calling package, or the file's text when it starts with `{`.
+**`load(source) -> info`**. `source` is a path in the calling package, or the file's content: a `.mud3d`'s text (it
+starts with `{`) or a `.m3b`'s bytes (they start `89 4D 33 42`). A path ending `.mud3d` that is not there means the
+`.m3b` beside it.
 Returns `{ id, hash, name, title, zones, palettes, faces, vertices, view = { heading, elevation } }`: `id` a string
 naming this load, `hash` the content's, `zones` and `palettes` sorted names. Raises (message starting `mud3d:`) for
 a file that is missing or is not a model within the limits above; `tests/vectors/mud3d/behaviour.json` lists files
@@ -112,7 +155,8 @@ windows share it, and counts loads; it may parse lazily if it can still refuse a
 **`unload(id)`**. Gives up one load. The model and its drawings may be freed when no load of that content is left. An
 unknown id does nothing. Everything a package loaded is unloaded when it stops.
 
-**`configure(options)`** (optional). `limit` (bytes of cached drawings, 0 for none), `budget`, `interval`.
+**`configure(options)`** (optional). `limit` (bytes of cached drawings, 0 for none), `budget`, `interval`. The last
+two are for a renderer that works in the script's ticks; another ignores them.
 
 **The `mud3d` widget**: one node is one ship. The host adds it to its catalogue (no events needed). Props:
 
@@ -123,21 +167,34 @@ unknown id does nothing. Everything a package loaded is unloaded when it stops.
 | `pixels` | the width the ship should expect on screen; chooses the level of detail | 320 |
 | `palette` | a name; one the model lacks is ignored | the model's own |
 | `damage` | sorted zone names; unknown ones are ignored | none |
-| `lod` | 0 to 3, overriding `pixels` | |
-| `step` | 1 to 45 degrees, overriding the level's step | |
+| `lod` | 0 to 3 | the host chooses |
+| `step` | 1 to 45 degrees angles are rounded to | the host chooses |
 | `alt` | alternative text, and what a terminal shows | |
 
 The host must:
 
 1. Draw each node as its own picture in a 4:3 box fitted into the node. Never put several ships in one picture.
-2. Round angle and detail itself (`quantise` is the rule: `behaviour.json` "quantise"), and draw again only when the
-   rounded angle, level, palette or damage changes. A change that rounds to the same view costs nothing.
+2. Round angle and detail itself, and draw again only when the rounded angle, level, palette or damage changes. cairn
+   sends `lod` and `step` only when the script set them, and then they are followed (`quantise` is the rule:
+   `behaviour.json` "quantise"). Otherwise the choice is the host's: one fast enough draws full detail to the degree,
+   which looks better than cairn-lua's own levels and steps.
 3. Draw on demand, cache by (content hash, rounded view, level, palette, damage) and share between nodes.
 4. Keep the previous picture until the new one is ready, off the interface thread, coalescing changes.
 5. Move and scale without drawing: ships on a stage are children of a `canvas` node, placed by its `boxes` and each
    child's `layout.anchor`; a pan changes the canvas's `viewBox`. (The canvas does this today; the `mud3d` widget
    only has to fill the box it is given.)
 6. Free a node's state when the node is removed.
+
+When several ships wait, draw the nearest first: the higher depth, then the larger `pixels`.
+
+**The stage's canvas** carries two things more:
+
+- **Depth**: a box may have a fifth number, `{ x, y, w, h, z }`. Children with a higher `z` are painted over those with
+  a lower one; without it `z` is 0, and equal ones keep the order of the children. A change of `z` alone draws nothing.
+- **Backdrop**: the canvas's own `layers`, below the children, as for any canvas: `{ key = "backdrop", x, y, w, h,
+  svg | png }` in stage units. A `fixed` one is sent again with the new rectangle when the stage pans or zooms.
+
+A ring is not part of the ABI: `ring` stays in the script.
 
 Not specified: how the picture is made (SVG, a bitmap, the GPU). cairn-lua's renderer and `render.json` are a
 reference for what it looks like, not a requirement.

@@ -16,6 +16,28 @@ A stack: children in a column, or in a row with `dir = "row"`.
 function M.Stack(props, ...)
 ```
 
+## `Canvas`
+
+*function*
+
+Pictures at places (docs/mudart.md, "The canvas"): `viewBox` and `layers`, each `{ key, x, y, w, h, svg | png }`,
+with click areas (`hits`, which raise "hit") and boxes for anchored children. Change any of them with `set`; a
+layer that keeps its `key` and picture is only moved.
+
+- `props`: table|nil `viewBox`, `layers`, `hits`, `boxes`, `alt`, and layout and style props.
+- `...`: Element|nil Children; one whose layout has `anchor = id` fills `boxes[id]`.
+- Returns: Container The canvas.
+- **Degrades:** Its alternative text, on a host without pictures.
+```lua
+local c = cairn.Canvas({ viewBox = { 0, 0, 100, 100 }, alt = "plot" })
+window:add(c)
+c:set({ layers = { { key = "dot", x = 10, y = 10, w = 20, h = 20, svg = svg } } })
+```
+
+```lua
+function M.Canvas(props, ...)
+```
+
 ## `Grid`
 
 *function*

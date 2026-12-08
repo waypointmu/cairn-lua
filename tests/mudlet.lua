@@ -438,6 +438,67 @@ return function(finish)
   local aw = window("anim", cairn.Gauge({ id = "an_g", value = 0, max = 100 }), cairn.Button({ id = "an_b", text = "fx" }))
   local gaugeEl, buttonEl = cairn.wm:find("an_g"), cairn.wm:find("an_b")
   local done, mid, flashed, handle = {}, nil, false, nil
+  -- cairn.mud3d on the canvas: shared files, cut at the stage's edge, depth, hidden pictures, ships coming and going.
+  try("3D models", function()
+    local m3 = cairn.mud3d
+    local f = assert(io.open(ROOT .. "/tests/vectors/mud3d/ship.m3b", "rb"))
+    local bytes = f:read("*a")
+    f:close()
+    local held = m3.model(bytes)
+    -- drawn now, so that every ship shows from the cache at once
+    for _, heading in ipairs({ 0, 90 }) do m3.svg({ model = held, heading = heading, size = 100, elevation = 20 }) end
+    local mw = window("models")
+    local stage = m3.stage({ id = "m_stage", width = 400, height = 300, pixels = 400 })
+    mw:add(stage)
+    local function ship(id, x, y)
+      return stage:add({ id = id, model = held, x = x, y = y, size = 100, heading = 0, elevation = 20 })
+    end
+    local a, b, c = ship("m_a", 200, 150), ship("m_b", 230, 160), ship("m_c", 390, 150)
+    local function item(v, key)
+      local r = node(mw, v)
+      return r and r.canvas and r.canvas.layers[key or "m"]
+    end
+    ok(item(a) and item(a).style:find("border-image", 1, true) ~= nil, "a ship is a picture file")
+    ok(item(a).path == item(b).path, "ships that look alike share the file")
+    ok(item(a).style:find("margin", 1, true) == nil, "inside the stage nothing is cut")
+    local sr, cr = obj(mw, "m_stage"), item(c).obj
+    ok(item(c).style:find("margin-right", 1, true) ~= nil, "a ship over the edge is cut: " .. item(c).style)
+    ok(cr.get_x() + cr.get_width() <= sr.get_x() + sr.get_width() + 1,
+      "and its label ends at the stage: " .. (cr.get_x() + cr.get_width()) .. " " .. (sr.get_x() + sr.get_width()))
+    c:move(900, 150)
+    ok(item(c).off == true, "a ship off the stage is not shown")
+    c:move(200, 60)
+    ok(item(c).off == false and item(c).style:find("margin", 1, true) == nil, "and comes back whole")
+
+    local stageRec = node(mw, "m_stage")
+    local function top() local sorted = stageRec.canvas.sorted return sorted[#sorted].anchor end
+    ok(top() == "m_c", "the last added is on top: " .. tostring(top()))
+    a:depth(2)
+    ok(top() == "m_a", "depth puts a ship on top: " .. tostring(top()))
+    a:depth(0)
+
+    local first, style = item(a), item(a).style
+    a:turn(90)
+    ok(item(a, "m").off == true and item(a, "m2") and not item(a, "m2").off, "the old picture waits, hidden")
+    a:turn(0)
+    ok(item(a) == first and not first.off and first.style == style, "going back only shows it again")
+    ok(item(a, "m2").off == true, "and hides the other")
+
+    local before = item(a).obj
+    local d = ship("m_d", 100, 100)
+    ok(item(a).obj == before and item(d) ~= nil, "a new ship leaves the others as they are")
+    stage:remove(d)
+    ok(item(a).obj == before and node(mw, "m_d") == nil, "and so does one leaving")
+    stage:backdrop({ svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 3"><rect width="4" height="3" fill="#102040"/></svg>' })
+    ok(stageRec.canvas.layers.backdrop ~= nil and item(a).obj == before, "a backdrop goes behind without rebuilding")
+    local path = item(a).path
+    mw:close()
+    m3.release()
+    local h = io.open(path, "rb")
+    ok(h ~= nil, "a shared file is kept for the next time")
+    if h then h:close() end
+  end)
+
   try("start animation", function()
     gaugeEl:animate({ value = 100 }, { ms = 600, ease = "linear" }):onDone(function() done[#done + 1] = "tween" end)
     handle = buttonEl:effect("blink", { period = 200 })

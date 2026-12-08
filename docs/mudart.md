@@ -132,7 +132,7 @@ A node with `widget = "canvas"`, which is also a container. `abi.catalogue().can
 | `viewBox` | `{ x, y, width, height }`. The drawing is fitted into the node keeping its proportions, centred |
 | `layers` | painted in order; each `{ key, x, y, w, h, svg = <whole SVG document> \| png = <package path> }`, the rectangle in drawing units. The SVG's viewBox is that rectangle |
 | `hits` | transparent click areas above the layers; each `{ ref, key, value, name, rows, x, y, w, h, play }`. Later is on top. `name` is a tooltip |
-| `boxes` | id to `{ x, y, w, h }`: a child whose layout has `anchor = id` fills that box |
+| `boxes` | id to `{ x, y, w, h }`: a child whose layout has `anchor = id` fills that box. A fifth number is depth: a higher one is painted over a lower one (`cairn.mud3d` stages) |
 | `fonts` | only from a host's own reader: `{ family, file }`, files in the package |
 
 A click raises the node's `hit` event with value `{ ref, key, value, x, y, repeat = rows }`, `x` and `y` in
@@ -151,6 +151,10 @@ layer) and shown as a `border-image`. Found with Mudlet 5.1.2 on macOS:
   default font. The host therefore resolves a list to the first installed name (or a stand-in for the generic
   ones) before writing the file. A missing font such as Antonio is replaced by a wider one: leave room.
 - `clipPath` is ignored; a rectangular `clip` (layer rectangle and viewBox) clips correctly.
+- Layers are cut at the canvas's edge, and at the edges of the canvases it stands on.
+- A layer may also say `reuse = true` (its file is shared with layers showing the same picture and kept a while, and
+  it is not remade for a change of size of an eighth or less) or `hidden = true` (made ready, not seen). Only the
+  Mudlet host knows these (`abi.canvasHidden`).
 - Rotation and scale about an origin, inside a `transform` matrix, draw where the reader says.
 - Qt rasterises an SVG at the size it states, so the host writes the shown size (twice over) into it.
 - Speed (Apple silicon, the 30-layer fixture): load and show about 130 ms; one changed part 0.6 to 0.9 ms of

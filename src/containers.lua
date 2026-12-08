@@ -20,6 +20,20 @@ function M.Stack(props, ...)
   return s:add(...)
 end
 
+--- Pictures at places (docs/mudart.md, "The canvas"): `viewBox` and `layers`, each `{ key, x, y, w, h, svg | png }`,
+--- with click areas (`hits`, which raise "hit") and boxes for anchored children. Change any of them with `set`; a
+--- layer that keeps its `key` and picture is only moved.
+--- @param props table|nil `viewBox`, `layers`, `hits`, `boxes`, `alt`, and layout and style props.
+--- @param ... Element|nil Children; one whose layout has `anchor = id` fills `boxes[id]`.
+--- @return Container The canvas.
+--- @degrades Its alternative text, on a host without pictures.
+--- @usage local c = cairn.Canvas({ viewBox = { 0, 0, 100, 100 }, alt = "plot" })
+--- window:add(c)
+--- c:set({ layers = { { key = "dot", x = 10, y = 10, w = 20, h = 20, svg = svg } } })
+function M.Canvas(props, ...)
+  return Container.new("canvas", "canvas", props or {}):add(...)
+end
+
 --- A grid: children flow into columns.
 --- @param props table|nil Layout and style props, plus `cols` (a count, or a template string).
 --- @param ... Element|string|nil The children.

@@ -74,6 +74,7 @@ cairn.Grid = containers.Grid
 cairn.Split = containers.Split
 cairn.Tabs = containers.Tabs
 cairn.Frame = containers.Frame
+cairn.Canvas = containers.Canvas
 
 -- Animation: the namespace, and its handle and vocabulary.
 cairn.anim = anim

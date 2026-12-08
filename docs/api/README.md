@@ -4,7 +4,7 @@ Generated from the LDoc-style comments in `src/` by `tools/apidoc.py`.
 
 - [anim](anim.md): 11 exported names
 - [client](client.md): 8 exported names
-- [containers](containers.md): 5 exported names
+- [containers](containers.md): 6 exported names
 - [core](core.md): 2 exported names
 - [data](data.md): 5 exported names
 - [ease](ease.md): 4 exported names
@@ -16,9 +16,9 @@ Generated from the LDoc-style comments in `src/` by `tools/apidoc.py`.
 - [json](json.md): 7 exported names
 - [layout](layout.md): 23 exported names
 - [layoutxml](layoutxml.md): 10 exported names
-- [mud3d](mud3d.md): 13 exported names
+- [mud3d](mud3d.md): 15 exported names
 - [mud3ddraw](mud3ddraw.md): 4 exported names
-- [mud3dmodel](mud3dmodel.md): 4 exported names
+- [mud3dmodel](mud3dmodel.md): 7 exported names
 - [mudart](mudart.md): 4 exported names
 - [scope](scope.md): 3 exported names
 - [screen](screen.md): 1 exported names

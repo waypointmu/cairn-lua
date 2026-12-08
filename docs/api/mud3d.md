@@ -33,8 +33,8 @@ class View
 Changes how the ship looks. Only a change of the rounded angle, level of detail, palette or damage draws
 anything.
 
-- `changes`: table Any of `heading`, `elevation`, `size`, `palette`, `damage`, `lod`, `step`. `false` puts
-one back to its default. On a stage `size` is in the stage's units.
+- `changes`: table Any of `heading`, `elevation`, `size`, `palette`, `damage`, `lod`, `step`, `ring`, `depth`.
+`false` puts one back to its default. On a stage `size` is in the stage's units.
 - Returns: View This view.
 
 ```lua
@@ -74,6 +74,31 @@ into another level of detail.
 function View:resize(size)
 ```
 
+### `View:depth`
+
+Says how near a ship on a stage is: a higher number is drawn over a lower one, and is drawn first when several
+wait. Ships of the same depth keep the order they were added in. Nothing is drawn again.
+
+- `depth`: number -1000 to 1000; 0 to begin with.
+- Returns: View This view.
+
+```lua
+function View:depth(depth)
+```
+
+### `View:ring`
+
+Keeps this ship's pictures all round ready, drawn in idle time, so that turning it costs nothing: for the one
+ship being looked at. It costs memory and a second or so of idle work, and is dropped by `ring(false)`. A host's
+own renderer is not told: it keeps what it keeps.
+
+- `on`: boolean
+- Returns: View This view.
+
+```lua
+function View:ring(on)
+```
+
 ### `View:destroy`
 
 Removes the ship and lets go of its model. A destroyed view cannot be shown again.
@@ -103,7 +128,8 @@ A ship to put in any window or container.
 
 - `spec`: table `model` (a path, a file's text or a `mud3d.model`), `heading`, `elevation`, `size` (its
 width on screen in pixels, which chooses the level of detail; default 320), `palette` (a faction the model
-has), `damage` (zone names), `lod`, `step`, `read` (as for `mudart.load`), and element props and layout hints.
+has), `damage` (zone names), `lod`, `step`, `ring`, `read` (as for `mudart.load`), and element props and layout
+hints.
 - Returns: View The view. Its model is read when it is shown and freed when it is closed.
 - Raises: `BAD_MODEL` when the file cannot be read. A file that proves not to be a model is logged when drawn.
 - **Degrades:** A label with the alternative text, on a host that cannot show pictures.
@@ -127,6 +153,20 @@ places pictures that are already drawn. Make one with `mud3d.stage`.
 
 ```lua
 class Stage
+```
+
+### `Stage:backdrop`
+
+A picture behind the ships: a star field, a grid, range rings. Setting, changing and removing it draws no ship.
+
+- `spec`: table|nil `svg` (a whole SVG document) or `png` (a picture file of the package); `x`, `y`, `w`, `h`
+in the stage's units (the whole stage), or `fixed = true` to keep it still on screen while the stage pans and
+zooms. nil removes it.
+- Returns: Stage This stage.
+- **Degrades:** Nothing is shown on a host without pictures.
+
+```lua
+function Stage:backdrop(spec)
 ```
 
 ### `Stage:add`
@@ -200,7 +240,7 @@ function Stage:destroy()
 A stage for many ships.
 
 - `spec`: table `width` and `height` (its units; default 1000 by 750), `pixels` (its width on screen;
-default `width`), and element props and layout hints.
+default `width`), `backdrop` (as for `stage:backdrop`), and element props and layout hints.
 - Returns: Stage The stage.
 ```lua
 local s = cairn.mud3d.stage({ width = 1000, height = 750 })
@@ -237,6 +277,21 @@ Reads the model now, if it has not been, and tells what is in it.
 function Model:info()
 ```
 
+### `Model:ready`
+
+Calls `fn` with what `info` tells once the model has been read, reading it in idle ticks: nothing waits. `fn` gets
+nil and the reason for a file that is not a model. A model released first calls nothing.
+
+- `fn`: function `fn(info)` or `fn(nil, message)`.
+- Returns: Model This handle.
+```lua
+cairn.mud3d.model("models/cruiser.mud3d"):ready(function(info) echo(info.title) end)
+```
+
+```lua
+function Model:ready(fn)
+```
+
 ### `Model:release`
 
 Lets go. The model and its drawings are freed when no view shows it. Safe to call twice.
@@ -262,6 +317,44 @@ local cruiser = cairn.mud3d.model("models/cruiser.mud3d")
 
 ```lua
 function M.model(source, opts)
+```
+
+## `Preload`
+
+*class*
+
+Models read ahead, held until `release`. Make one with `mud3d.preload`.
+
+
+```lua
+class Preload
+```
+
+### `Preload:release`
+
+Stops reading and lets go of every model. Safe to call twice.
+
+
+```lua
+function Preload:release()
+```
+
+## `preload`
+
+*function*
+
+Reads models before they are needed, in idle ticks, so that a ship appears at once and nothing waits: do it at
+login for the classes that can turn up. Each file is read, and then parsed a little at a time.
+
+- `sources`: table|string Paths or file contents.
+- `opts`: table|nil `read(path)`, and `done(handles, errors)` called when every one is read or refused.
+- Returns: Preload Holds the models; `release` it to let them go. `pending` counts those not yet read.
+```lua
+local fleet = cairn.mud3d.preload({ "models/cruiser.m3b", "models/raider.m3b" })
+```
+
+```lua
+function M.preload(sources, opts)
 ```
 
 ## `svg`
@@ -298,7 +391,9 @@ function M.limit(bytes)
 Tunes the drawing ticks.
 
 - `opts`: table `budget` (milliseconds of drawing a tick, default 15), `interval` (milliseconds between
-ticks, default 50, the shortest a client's timer is) and `clock` (a function giving seconds).
+ticks, default 50, the shortest a client's timer is), `clock` (a function giving seconds), `paint` (characters of
+new pictures a tick hands the client, default 150000), `coarse` (false: no plain first picture) and `ahead` (false:
+do not draw the next angle of a turning ship early).
 
 ```lua
 function M.configure(opts)
@@ -308,8 +403,9 @@ function M.configure(opts)
 
 *function*
 
-What is held and what has been done: `models`, `views`, `frames`, `bytes` (of cached drawings), `queued`, and
-counts since the start of `parses`, `draws`, `hits` (drawings shared from the cache) and `ticks`.
+What is held and what has been done: `models`, `views`, `frames`, `bytes` (of cached drawings), `queued` (jobs
+waiting), and counts since the start of `parses`, `draws` (drawings a ship waited for), `coarse` (plain first
+pictures), `ahead` (drawn before they were needed), `hits` (drawings shared from the cache) and `ticks`.
 
 
 ```lua

@@ -42,13 +42,24 @@ end
 
 local function round(v) return floor(v + 0.5) end
 
--- An integer count of tenths as text: 125 is "12.5", -5 is "-0.5".
-local function tenths(n)
+-- An integer count of tenths as text: 125 is "12.5", -5 is "-0.5". The small ones, which are most of a path, are
+-- written once.
+local written = {}
+local function writeTenths(n)
   local sign = ""
   if n < 0 then sign, n = "-", -n end
   local r = n % 10
   if r == 0 then return sign .. ((n - r) / 10) end
   return sign .. ((n - r) / 10) .. "." .. r
+end
+
+local function tenths(n)
+  local t = written[n]
+  if not t then
+    t = writeTenths(n)
+    if n > -4096 and n < 8192 then written[n] = t end
+  end
+  return t
 end
 
 local function hundredths(n)
@@ -143,7 +154,7 @@ function M.begin(m, view)
     lw = max(0.55, min(3, m.lineWidth * s)),
     X = {}, Y = {}, nodes = order(m, dx, dy, dz), node = 1, at = 0,
     out = {}, defs = {}, seen = {}, rims = {}, outline = {}, ghost = {},
-    fill = nil, path = {}, drawn = 0, bytes = 0, elements = 0,
+    fill = nil, path = {}, drawn = 0, bytes = 0, elements = 0, lines = {}, held = {}, shades = {},
   }
 end
 
@@ -180,7 +191,32 @@ end
 local function segment(w, a, b)
   local x1, y1 = point(w, a)
   local x2, y2 = point(w, b)
-  return "M" .. number(w, x1) .. " " .. number(w, y1) .. "L" .. number(w, x2) .. " " .. number(w, y2)
+  local sx, sy = x2 - x1, y2 - y1
+  return "M" .. number(w, x1) .. " " .. number(w, y1) .. "l" .. number(w, sx) .. (sy < 0 and "" or " ") .. number(w, sy)
+end
+
+-- The lines of a node's faces, drawn after all of them: the faces of one node lie in one plane and never overlap, so
+-- nothing of the node can cover them, and its fills of one colour stay one path.
+local function strokes(w)
+  if #w.lines == 0 then return end
+  flush(w)
+  for _, style in ipairs(w.lines) do
+    emit(w, '<path d="' .. join(w.held[style]) .. style)
+  end
+  w.lines, w.held = {}, {}
+end
+
+local function hold(w, d, rim, width, alpha)
+  local style = '" fill="none" stroke="' .. rim .. '" stroke-width="' .. tenths(round(width * 10)) .. '"'
+    .. (alpha and (' stroke-opacity="' .. alpha .. '"') or "") .. "/>"
+  local list = w.held[style]
+  if not list then
+    list = {}
+    w.held[style] = list
+    w.lines[#w.lines + 1] = style
+  end
+  list[#list + 1] = d
+  w.bytes = w.bytes + #d
 end
 
 local function paint(w, slot, level, hurt)
@@ -189,19 +225,34 @@ local function paint(w, slot, level, hurt)
   if found then return found end
   local halo = w.m.halo ~= nil
   if w.lod.gradients then
-    local id = "s" .. key
-    local reach = w.m.radius * w.s * 0.7
+    local c = {}
+    for i = 0, 4 do c[i] = colour(w.ramps, slot, level, i, hurt, halo) end
+    -- A stop equal to both its neighbours says nothing; five equal stops are a plain colour; and shades that come
+    -- out the same share one gradient. None of this changes a pixel.
     local stops = {}
     for i = 0, 4 do
-      stops[#stops + 1] = '<stop offset="' .. hundredths(i * 25) .. '" stop-color="' .. colour(w.ramps, slot, level, i, hurt, halo) .. '"/>'
+      if not (i > 0 and i < 4 and c[i] == c[i - 1] and c[i] == c[i + 1]) then
+        stops[#stops + 1] = '<stop offset="' .. (i == 0 and "0" or hundredths(i * 25)) .. '" stop-color="' .. c[i] .. '"/>'
+      end
     end
-    local x1, y1 = tenths(round((w.cx - reach) * 10)), tenths(round((w.cy - reach) * 10))
-    local x2, y2 = tenths(round((w.cx + reach) * 10)), tenths(round((w.cy + reach) * 10))
-    local def = '<linearGradient id="' .. id .. '" gradientUnits="userSpaceOnUse" x1="' .. x1 .. '" y1="' .. y1
-      .. '" x2="' .. x2 .. '" y2="' .. y2 .. '">' .. join(stops) .. "</linearGradient>"
-    w.defs[#w.defs + 1] = def
-    w.bytes = w.bytes + #def
-    found = "url(#" .. id .. ")"
+    local all = join(stops)
+    if c[0] == c[1] and c[1] == c[2] and c[2] == c[3] and c[3] == c[4] then
+      found = c[0]
+    else
+      found = w.shades[all]
+    end
+    if not found then
+      local id = "s" .. key
+      local reach = w.m.radius * w.s * 0.7
+      local x1, y1 = tenths(round((w.cx - reach) * 10)), tenths(round((w.cy - reach) * 10))
+      local x2, y2 = tenths(round((w.cx + reach) * 10)), tenths(round((w.cy + reach) * 10))
+      local def = '<linearGradient id="' .. id .. '" gradientUnits="userSpaceOnUse" x1="' .. x1 .. '" y1="' .. y1
+        .. '" x2="' .. x2 .. '" y2="' .. y2 .. '">' .. all .. "</linearGradient>"
+      w.defs[#w.defs + 1] = def
+      w.bytes = w.bytes + #def
+      found = "url(#" .. id .. ")"
+      w.shades[all] = found
+    end
   else
     found = colour(w.ramps, slot, level, 2, hurt, halo)
   end
@@ -229,6 +280,7 @@ local function glow(w, i, nd)
     w.defs[#w.defs + 1] = '<radialGradient id="' .. id .. '"><stop offset="0" stop-color="#fff"/><stop offset=".28" stop-color="'
       .. c .. '" stop-opacity=".95"/><stop offset="1" stop-color="' .. c .. '" stop-opacity="0"/></radialGradient>'
   end
+  strokes(w)
   flush(w)
   local x, y = point(w, m.corner[m.fat[i] + 1])
   emit(w, '<circle cx="' .. number(w, x) .. '" cy="' .. number(w, y) .. '" r="' .. tenths(round(radius * 10))
@@ -257,22 +309,24 @@ local function face(w, i)
   end
   local pieces, p = {}, 0
   local lx, ly
+  -- The first corner, then the steps from one to the next, which is much shorter. (Whole units are written as
+  -- they are: a call for each number is dear.)
+  local whole = w.k == 1
   for j = 1, k do
     local x, y = point(w, corner[at + j])
-    if w.k == 1 then
-      -- Whole units: the first corner, then the steps from one to the next, which is much shorter.
-      if j == 1 then
-        pieces[1] = "M" .. x .. " " .. y .. "l"
-        p = 1
-      elseif x ~= lx or y ~= ly then
-        local sx, sy = x - lx, y - ly
-        p = p + 1
+    if j == 1 then
+      pieces[1] = whole and ("M" .. x .. " " .. y .. "l") or ("M" .. tenths(x) .. " " .. tenths(y) .. "l")
+      p = 1
+    elseif x ~= lx or y ~= ly then
+      local sx, sy = x - lx, y - ly
+      p = p + 1
+      if whole then
         pieces[p] = ((sx < 0 or p == 2) and "" or " ") .. sx .. (sy < 0 and "" or " ") .. sy
+      else
+        pieces[p] = ((sx < 0 or p == 2) and "" or " ") .. tenths(sx) .. (sy < 0 and "" or " ") .. tenths(sy)
       end
-      lx, ly = x, y
-    else
-      pieces[j] = (j == 1 and "M" or "L") .. tenths(x) .. " " .. tenths(y)
     end
+    lx, ly = x, y
   end
   pieces[#pieces + 1] = "z"
   local piece = concat(pieces)
@@ -312,14 +366,9 @@ local function face(w, i)
     w.bytes = w.bytes + #hard
   end
   if lod.lines == 0 then return end
-  flush(w)
-  local function lines(d, width, alpha)
-    emit(w, '<path d="' .. d .. '" fill="none" stroke="' .. rim .. '" stroke-width="' .. tenths(round(width * 10)) .. '"'
-      .. (alpha and (' stroke-opacity="' .. alpha .. '"') or "") .. "/>")
-  end
-  if hard then lines(hard, w.lw, nil) end
-  if crease then lines(crease, w.lw * 0.7, ".72") end
-  if panel then lines(panel, w.lw * 0.6, ".45") end
+  if hard then hold(w, hard, rim, w.lw, nil) end
+  if crease then hold(w, crease, rim, w.lw * 0.7, ".72") end
+  if panel then hold(w, panel, rim, w.lw * 0.6, ".45") end
 end
 
 --- Does up to `faces` faces of work.
@@ -335,6 +384,7 @@ function M.step(w, faces)
     w.at = w.at + 1
     if w.at >= count[node] then
       w.node, w.at = w.node + 1, 0
+      if w.lines[1] then strokes(w) end
     end
     if (w.bytes > M.MAX_BYTES or w.elements > M.MAX_ELEMENTS) and w.view.lod > 0 then
       local down = {}
@@ -352,6 +402,7 @@ end
 --- The finished drawing: `svg`, its `width` and `height` in its own units, and the number of faces drawn.
 --- @raise "mud3d: the drawing is too large" for a model that cannot be drawn within the limits at any level.
 function M.result(w)
+  strokes(w)
   flush(w)
   local m, lod = w.m, w.lod
   if m.halo then

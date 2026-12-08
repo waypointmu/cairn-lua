@@ -13,6 +13,19 @@ The largest model this reader takes.
 M.LIMITS = {
 ```
 
+## `hashing`
+
+*function*
+
+A content hash in steps, for a file read ahead of time.
+
+- `s`: string The bytes.
+- Returns: function `step(units)` hashes about `units` blocks of 12 bytes; true and the hash when done.
+
+```lua
+function M.hashing(s)
+```
+
 ## `hash`
 
 *function*
@@ -25,6 +38,28 @@ for the cache; it is not a security check.
 
 ```lua
 function M.hash(s)
+```
+
+## `BINARY`
+
+*value*
+
+The first bytes of a .m3b.
+
+
+```lua
+M.BINARY = "\137M3B\13\10\26\10"
+```
+
+## `isBinary`
+
+*function*
+
+Whether these are the bytes of a .m3b.
+
+
+```lua
+function M.isBinary(s) return type(s) == "string" and s:sub(1, 8) == M.BINARY end
 ```
 
 ## `reading`

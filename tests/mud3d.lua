@@ -158,7 +158,7 @@ local function snapshot(e)
   end
   table.sort(patched)
   return { calls = e.calls, patched = patched, ships = ships, viewBox = stage and stage.props.viewBox,
-    boxes = stage and stage.props.boxes }
+    boxes = stage and stage.props.boxes, layers = stage and stage.props.layers }
 end
 
 do
@@ -184,6 +184,9 @@ do
       elseif step["do"] == "resize" then ship:resize(step.size)
       elseif step["do"] == "destroy" then ship:destroy()
       elseif step["do"] == "pan" then stage:pan(step.dx, step.dy)
+      elseif step["do"] == "depth" then ship:depth(step.z)
+      elseif step["do"] == "ring" then ship:ring(step.on)
+      elseif step["do"] == "backdrop" then stage:backdrop(step.spec)
       elseif step["do"] == "look" then stage:look(step.x, step.y, step.width)
       elseif step["do"] == "close" then e.close("w") end
     end)
@@ -407,7 +410,7 @@ do -- a held model outlives its ships, and is not parsed again
   e.run()
   w:remove(v)
   eq(mud3d.stats().views, 0, "taken out of the window")
-  ok(mud3d.stats().frames == 1, "the held model keeps its drawings")
+  ok(mud3d.stats().frames == 2, "the held model keeps its drawings: the plain one and the full one")
   w:add(v)
   ok(layer(e, v) ~= nil, "shown again from the cache")
   eq(mud3d.stats().parses, 1, "never parsed twice")
@@ -543,6 +546,259 @@ do -- cairn's scope takes it back
   s:release()
   eq(mud3d.stats().models + mud3d.stats().views + mud3d.stats().queued, 0, "release frees them")
   ok(not pcall(s.own, s, mud3d), "a stopped scope takes nothing")
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- The binary form: the same models, compiled by gmcpkg (box.m3b and ship.m3b are its Convert of the two sources),
+-- read into the same arrays; and damaged ones refused.
+
+local BOXB, SHIPB = read(V .. "box.m3b"), read(V .. "ship.m3b")
+
+local function difference(a, b, path)
+  if type(a) ~= type(b) then return path end
+  if type(a) ~= "table" then
+    if a ~= b then return path .. " " .. tostring(a) .. " / " .. tostring(b) end
+    return nil
+  end
+  for k, v in pairs(a) do
+    local d = difference(v, b[k], path .. "." .. tostring(k))
+    if d then return d end
+  end
+  for k in pairs(b) do
+    if a[k] == nil then return path .. "." .. tostring(k) end
+  end
+end
+
+do
+  local e = engine()
+  local reader = require("cairn.mud3dmodel")
+  eq(difference(reader.parse(BOX), reader.parse(BOXB), "box"), nil, "box.m3b is box.mud3d")
+  eq(difference(reader.parse(SHIP), reader.parse(SHIPB), "ship"), nil, "ship.m3b is ship.mud3d")
+  local step, slices = reader.reading(SHIPB), 0
+  repeat slices = slices + 1 until step(150)
+  ok(slices > 20, "read in slices: " .. slices)
+
+  local function le(n, bytes)
+    local out = {}
+    for i = 1, bytes do
+      out[i] = string.char(n % 256)
+      n = math.floor(n / 256)
+    end
+    return table.concat(out)
+  end
+  local function at(s, i, with) return s:sub(1, i - 1) .. with .. s:sub(i + #with) end
+  local function refused(bytes, want, what)
+    local good, err = pcall(reader.parse, bytes)
+    eq(good and "accepted" or tostring(err), "mud3d: " .. want, what)
+  end
+  refused(BOXB:sub(1, 5), "not a compiled model", "cut in the magic")
+  refused(BOXB:sub(1, 22), "not a compiled model", "cut in the header")
+  refused(at(BOXB, 9, le(2, 2)), "not a version 1 model", "another version")
+  refused(at(BOXB, 11, le(2, 2)), "unknown flags", "an unknown flag")
+  refused(BOXB:sub(1, #BOXB - 1), "the file is cut short", "cut short")
+  refused(BOXB .. "\0", "the file is cut short", "longer than it says")
+  refused(at(BOXB .. "\0", 13, le(#BOXB - 19, 4)), "the arrays do not match the counts", "more than a model")
+  refused(at(BOXB, 21, le(100000, 4)), "the file is cut short", "a head longer than the file")
+  refused(at(BOXB, 25, "["), "not JSON", "a head that is not JSON")
+  refused(at(BOXB, #BOXB, "\7"), "bad bsp node", "a bad last node")
+  -- Every cut and a change to every byte of the small one ends in a model or a refusal of ours.
+  local odd = 0
+  for i = 1, #BOXB do
+    for _, bytes in ipairs({ BOXB:sub(1, i - 1), at(BOXB, i, "\255"), at(BOXB, i, "\0") }) do
+      local good, err = pcall(reader.parse, bytes)
+      if not good and not (type(err) == "string" and err:find("^mud3d: ")) then odd = odd + 1 end
+    end
+  end
+  eq(odd, 0, "no other error from damaged bytes")
+
+  -- A path, content, and a .mud3d that a package ships compiled.
+  local f = engine({ files = { ["ship.m3b"] = SHIPB } })
+  local mud3d = f.cairn.mud3d
+  eq(mud3d.model("ship.mud3d"):info().faces, 1502, "a .mud3d that is not there is the .m3b")
+  eq(mud3d.model(SHIPB):info().faces, 1502, "the bytes themselves")
+  eq(mud3d.svg({ model = "ship.m3b", heading = 35, elevation = 25, lod = 0 }).faces, 439, "and it draws as the source does")
+  ok(not pcall(mud3d.view, { model = "none.mud3d" }), "neither form: refused")
+  mud3d.release()
+  local h = engine({ renderer = true })
+  h.cairn.mud3d.model(BOXB)
+  eq(h.calls[1], "load " .. BOXB, "a host is given the bytes")
+  h.cairn.mud3d.release()
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- What is drawn first, ahead and ready.
+
+do -- a plain picture first, then the full one; nearer ships first
+  local e, cairn, mud3d = ready()
+  mud3d.configure({ budget = 1000 })
+  local far = mud3d.view({ id = "far", model = "box.mud3d", heading = 10, size = 200 })
+  local near = mud3d.view({ id = "near", model = "box.mud3d", heading = 100, size = 600 })
+  local front = mud3d.view({ id = "front", model = "box.mud3d", heading = 200, size = 200, depth = 5 })
+  cairn.wm:window({ id = "w" }, far, near, front)
+  local first = {}
+  mud3d.configure({ budget = 0 })
+  for _ = 1, 200 do
+    e.tick()
+    for _, v in ipairs({ far, near, front }) do
+      if layer(e, v) and not first[v] then
+        first[v] = true
+        first[#first + 1] = v.id
+      end
+    end
+    if #first == 3 then break end
+  end
+  eq(table.concat(first, " "), "front near far", "nearest first: depth, then size")
+  eq(e.nodes.near.props.viewBox[3], 240, "the first picture is plain")
+  eq(mud3d.stats().draws, 0, "no full one until every ship shows something")
+  e.run()
+  eq(e.nodes.near.props.viewBox[3], 640, "then the full one")
+  eq(mud3d.stats().coarse, 3, "three plain")
+  eq(mud3d.stats().draws, 3, "three full")
+  mud3d.release()
+end
+
+do -- a turning ship's next angle is drawn before it is asked for
+  local e, cairn, mud3d = ready()
+  local v = mud3d.view({ id = "v", model = "box.mud3d", heading = 0, size = 150 })
+  cairn.wm:window({ id = "w" }, v)
+  e.run()
+  v:turn(10)
+  e.run()
+  eq(mud3d.stats().ahead, 0, "one turn is not yet a turning ship")
+  v:turn(20)
+  e.run()
+  eq(mud3d.stats().ahead, 1, "the next angle is drawn in idle time")
+  local draws = mud3d.stats().draws
+  v:turn(30)
+  eq(mud3d.stats().draws, draws, "and shown at once")
+  ok(layer(e, v) == mud3d.svg({ model = "box.mud3d", heading = 30, size = 150 }).svg, "it is the right one")
+  mud3d.release()
+  eq(mud3d.stats().queued, 0, "and release leaves nothing")
+end
+
+do -- hidden layers, on a host that has them: previous, next and a ring wait out of sight
+  local e, cairn, mud3d = ready()
+  require("cairn.host").canvasHidden = true
+  local function shown()
+    local seen, hidden = {}, 0
+    for _, l in ipairs(e.nodes.v.props.layers) do
+      if l.hidden then hidden = hidden + 1 else seen[#seen + 1] = l end
+    end
+    return seen, hidden
+  end
+  local v = mud3d.view({ id = "v", model = "box.mud3d", heading = 0, size = 150 })
+  cairn.wm:window({ id = "w" }, v)
+  e.run()
+  local seen, hidden = shown()
+  ok(#seen == 1 and hidden == 0 and seen[1].reuse, "one picture, kept as a file")
+  local first = seen[1]
+  v:turn(90)
+  e.run()
+  seen, hidden = shown()
+  eq(hidden, 1, "the previous one waits")
+  v:turn(0)
+  seen = shown()
+  eq(seen[1].key, first.key, "going back shows the same layer")
+  eq(seen[1].svg, first.svg, "with the same picture")
+
+  v:update({ step = 45 })
+  v:ring(true)
+  e.run()
+  seen, hidden = shown()
+  eq(#seen, 1, "a ring: one seen")
+  ok(hidden >= 7, "and the rest ready: " .. hidden)
+  local draws, ahead = mud3d.stats().draws, mud3d.stats().ahead
+  local names = {}
+  for _, l in ipairs(e.nodes.v.props.layers) do names[l.svg] = l.key end
+  for heading = 45, 315, 45 do
+    v:turn(heading)
+    seen = shown()
+    eq(names[seen[1].svg], seen[1].key, "turning a ringed ship swaps layers: " .. heading)
+  end
+  eq(mud3d.stats().draws + mud3d.stats().ahead, draws + ahead, "and draws nothing")
+  v:ring(false)
+  seen, hidden = shown()
+  ok(hidden <= 2, "no ring, no ring pictures: " .. hidden)
+  v:ring(true)
+  e.run()
+  require("cairn.host").canvasHidden = nil
+  mud3d.release()
+  eq(e.waiting(), 0, "release stops the ring")
+end
+
+do -- a limit too small to keep anything does not make a ring draw for ever
+  local e, cairn, mud3d = ready()
+  mud3d.limit(1)
+  local v = mud3d.view({ model = "box.mud3d", size = 150, ring = true })
+  cairn.wm:window({ id = "w" }, v)
+  ok(e.run(2000) < 2000, "the ticks end")
+  mud3d.limit(nil)
+  mud3d.release()
+end
+
+do -- models read ahead, nothing waiting for them
+  local e, cairn, mud3d = ready()
+  local finished
+  local group = mud3d.preload({ "box.mud3d", "ship.mud3d", "junk.mud3d", "none.mud3d" }, {
+    done = function(handles, errors) finished = { handles = handles, errors = errors } end })
+  eq(e.reads, 0, "preload reads nothing in the caller's turn")
+  eq(group.pending, 4, "four to do")
+  local ticks = e.run()
+  ok(ticks > 1, "in ticks: " .. ticks)
+  ok(finished ~= nil, "done is called")
+  eq(#finished.errors, 2, "a bad file and a missing one are reported")
+  eq(group.pending, 0, "nothing left")
+  eq(mud3d.stats().models, 3, "held (the bad one too, until released)")
+  local parses = mud3d.stats().parses
+  local v = mud3d.view({ id = "v", model = "ship.mud3d", size = 150 })
+  cairn.wm:window({ id = "w" }, v)
+  eq(e.reads, 5, "a preloaded file is not read again")
+  e.run()
+  eq(mud3d.stats().parses, parses, "or parsed again")
+  group:release()
+  group:release()
+  v:destroy()
+  eq(mud3d.stats().models, 0, "released")
+
+  local info
+  local m = mud3d.model("box.mud3d")
+  m:ready(function(i) info = i end)
+  ok(info == nil, "ready waits for the ticks")
+  e.run()
+  eq(info and info.faces, 13, "then tells")
+  m:release()
+  local stopped = mud3d.preload({ "ship.mud3d" })
+  stopped:release()
+  e.run()
+  eq(mud3d.stats().models + mud3d.stats().queued, 0, "a preload released early leaves nothing")
+end
+
+do -- depth and backdrop on a stage, and a canvas of a script's own
+  local e, cairn, mud3d = ready()
+  local stage = mud3d.stage({ id = "s", width = 100, height = 75, backdrop = { svg = "<svg/>" } })
+  local a = stage:add({ id = "a", model = "box.mud3d", x = 10, y = 10, size = 20 })
+  cairn.wm:window({ id = "w" }, stage)
+  e.run()
+  eq(e.nodes.s.props.layers[1].key, "backdrop", "a backdrop is the canvas's layer")
+  eq(e.nodes.s.props.boxes.a[5], nil, "no depth, four numbers")
+  local draws = mud3d.stats().draws
+  e.patched = {}
+  a:depth(3)
+  eq(e.nodes.s.props.boxes.a[5], 3, "depth is a fifth number")
+  stage:backdrop({ svg = "<svg></svg>", fixed = true })
+  stage:pan(5, 0)
+  eq(e.nodes.s.props.layers[1].x, 5, "a fixed backdrop stays in view")
+  stage:backdrop(nil)
+  eq(#e.nodes.s.props.layers, 0, "removed")
+  eq(mud3d.stats().draws, draws, "none of it draws a ship")
+  eq(e.patched["a.layers"], nil, "or touches one")
+  ok(not pcall(stage.backdrop, stage, {}), "a backdrop needs a picture")
+  local c = cairn.Canvas({ id = "c", viewBox = { 0, 0, 10, 10 } })
+  cairn.wm:window({ id = "w2" }, c)
+  c:set({ layers = { { key = "x", x = 0, y = 0, w = 10, h = 10, svg = "<svg/>" } } })
+  eq(e.nodes.c.widget, "canvas", "cairn.Canvas is a canvas")
+  eq(e.nodes.c.props.layers[1].key, "x", "with the layers it is given")
+  mud3d.release()
 end
 
 print(string.format("cairn mud3d: %d passed, %d failed", passed, failed))

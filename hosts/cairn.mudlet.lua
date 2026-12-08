@@ -1031,7 +1031,9 @@ widgets.statusbar = {
 
 -- ---------------------------------------------------------------------------------------------
 -- The canvas: pictures at places, and areas that can be clicked (docs/mudart.md, "The canvas"). Compiled
--- art and cairn.svg are drawn with it. Each layer is a label whose background is an SVG file or a PNG.
+-- art, cairn.svg and cairn.mud3d are drawn with it. Each layer is a label whose background is an SVG file or a PNG.
+-- A layer marked `reuse` keeps its file while others show the same picture, and for a while after, so that Qt can
+-- show it again from its memory; a `hidden` layer is made ready and not seen.
 
 local artDir, artSeq = nil, 0
 
@@ -1039,7 +1041,15 @@ local artDir, artSeq = nil, 0
 local function artFile(svg)
   if not artDir then
     artDir = getMudletHomeDir() .. "/cairn-art"
-    (rawget(_G, "lfs") or require("lfs")).mkdir(artDir)
+    local fs = rawget(_G, "lfs") or require("lfs")
+    fs.mkdir(artDir)
+    -- what an earlier run of the client left under this copy's number
+    if fs.dir then
+      local mine = "^" .. copyNumber .. "%-%d+%.svg$"
+      for name in fs.dir(artDir) do
+        if name:find(mine) then os.remove(artDir .. "/" .. name) end
+      end
+    end
   end
   artSeq = artSeq + 1
   local path = artDir .. "/" .. copyNumber .. "-" .. artSeq .. ".svg"
@@ -1050,9 +1060,54 @@ local function artFile(svg)
   return path
 end
 
+-- Files shared by `reuse` layers, by picture and size. Those no layer shows are kept up to a bound, the longest
+-- unused removed first.
+local KEEP_FILES, KEEP_BYTES = 400, 48 * 1048576
+local HIDDEN_BYTES = 160 * 1048576 -- of pictures one canvas keeps ready out of sight
+local shared, spare, spareCount, spareBytes, spareStamp = {}, {}, 0, 0, 0
+
+local function release(entry)
+  entry.refs = entry.refs - 1
+  if entry.refs > 0 then return end
+  spareStamp = spareStamp + 1
+  spare[entry] = spareStamp
+  spareCount, spareBytes = spareCount + 1, spareBytes + #entry.svg
+  while spareCount > KEEP_FILES or spareBytes > KEEP_BYTES do
+    local oldest = nil
+    for e, at in pairs(spare) do
+      if not oldest or at < spare[oldest] then oldest = e end
+    end
+    spare[oldest] = nil
+    spareCount, spareBytes = spareCount - 1, spareBytes - #oldest.svg
+    shared[oldest.svg][oldest.size] = nil
+    if not next(shared[oldest.svg]) then shared[oldest.svg] = nil end
+    os.remove(oldest.path)
+  end
+end
+
+local function acquire(svg, size, write)
+  local sizes = shared[svg]
+  local entry = sizes and sizes[size]
+  if entry then
+    if spare[entry] then
+      spare[entry] = nil
+      spareCount, spareBytes = spareCount - 1, spareBytes - #svg
+    end
+  else
+    local path = write()
+    if not path then return nil end
+    entry = { svg = svg, size = size, path = path, refs = 0 }
+    sizes = sizes or {}
+    sizes[size], shared[svg] = entry, sizes
+  end
+  entry.refs = entry.refs + 1
+  return entry
+end
+
 local function dropFile(item)
   if item.file then os.remove(item.file) end
-  item.file = nil
+  if item.shared then release(item.shared) end
+  item.file, item.shared = nil, nil
 end
 
 -- Geyser reads a negative number as a distance from the far edge, so places are given from the near one.
@@ -1071,8 +1126,59 @@ local function restack(rec)
     if c.layers[key] then raiseWindow(c.layers[key].obj.name) end
   end
   for _, h in ipairs(c.hits) do raiseWindow(h.obj.name) end
-  for _, s in ipairs(c.slots) do raiseAll(s.box) end
+  for _, s in ipairs(c.sorted or c.slots) do raiseAll(s.box) end
   for _, name in ipairs(rec.tree.banner or {}) do raiseWindow(name) end
+end
+
+-- A canvas standing on another raised itself above everything: those nearer than it go back over it.
+local function restackAbove(rec)
+  local node = rec
+  while node.parent do
+    local c = node.parent.widget == "canvas" and node.parent.canvas
+    if c then
+      local mine = nil
+      for _, s in ipairs(c.sorted or c.slots) do
+        -- only what overlaps it: raising makes the client paint again
+        if mine then
+          if not (mine.rect and s.rect) or (s.rect[1] < mine.rect[1] + mine.rect[3] and mine.rect[1] < s.rect[1] + s.rect[3]
+            and s.rect[2] < mine.rect[2] + mine.rect[4] and mine.rect[2] < s.rect[2] + s.rect[4]) then
+            raiseAll(s.box)
+          end
+        end
+        if s.child == node then mine = s end
+      end
+    end
+    node = node.parent
+  end
+  for _, name in ipairs(rec.tree.banner or {}) do raiseWindow(name) end
+end
+
+-- Nearer anchored children (a fifth number of their box) over farther ones; else the order they came in.
+local function sortSlots(rec, boxes)
+  local c = rec.canvas
+  local index = {}
+  for i, child in ipairs(rec.children) do index[child] = i end
+  local function depth(s)
+    local b = s.anchor and type(boxes) == "table" and boxes[s.anchor]
+    return type(b) == "table" and tonumber(b[5]) or 0
+  end
+  local sorted, z = {}, {}
+  for i, s in ipairs(c.slots) do
+    sorted[i], z[s] = s, depth(s)
+  end
+  table.sort(sorted, function(a, b)
+    -- the children without an anchor stay on top
+    if (a.anchor == nil) ~= (b.anchor == nil) then return b.anchor == nil end
+    if z[a] ~= z[b] then return z[a] < z[b] end
+    return (index[a.child] or 0) < (index[b.child] or 0)
+  end)
+  local text = {}
+  for i, s in ipairs(sorted) do text[i] = s.name end
+  text = table.concat(text, "\1")
+  c.sorted = sorted
+  if text == c.slotText then return false end
+  c.slotText = text
+  return true
 end
 
 local function four(v)
@@ -1113,54 +1219,142 @@ local function sized(svg, w, h)
   return svg:sub(1, first - 1) .. tag .. svg:sub(last + 1)
 end
 
-local function paintLayer(item, l, w, h)
-  local what = l.png or (type(l.svg) == "string" and (w .. "x" .. h .. " " .. l.svg))
-  if item.what == what then return end
-  item.what = what
-  local path = nil
-  if type(l.svg) == "string" then
-    if P and not P.svg(l.svg) then
-      degraded("feature", "SVG that refers outside itself", "denied")
-    else
-      path = artFile(sized(fonts(l.svg), w, h))
-      if not path then degraded("feature", "art (its picture files cannot be written)") end
+-- Gives a layer's label its picture file. A `reuse` layer keeps one made for a size within an eighth of this one,
+-- which Qt then stretches.
+local function picture(item, l, w, h)
+  local svg = type(l.svg) == "string" and l.svg or nil
+  local png = not svg and type(l.png) == "string" and l.png or nil
+  if item.made and item.svg == svg and item.png == png then
+    if not svg or (item.pw == w and item.ph == h)
+      or (l.reuse and math.abs(w - item.pw) * 8 <= item.pw and math.abs(h - item.ph) * 8 <= item.ph) then
+      return nil
     end
-  elseif type(l.png) == "string" then
-    path = imagePath(l.png)
   end
-  local old = item.file
-  item.file = type(l.svg) == "string" and path or nil
-  if path then
-    item.obj:setStyleSheet('border-image: url("' .. path:gsub("\\", "/"):gsub('"', "") .. '");')
-  else
-    item.obj:setStyleSheet("background-color: transparent;")
+  local old = { file = item.file, shared = item.shared }
+  item.made, item.svg, item.png, item.pw, item.ph = true, svg, png, w, h
+  item.file, item.shared, item.path = nil, nil, nil
+  if svg then
+    if P and not P.svg(svg) then
+      degraded("feature", "SVG that refers outside itself", "denied")
+    elseif l.reuse then
+      item.shared = acquire(svg, w .. "x" .. h, function() return artFile(sized(fonts(svg), w, h)) end)
+      item.path = item.shared and item.shared.path
+    else
+      item.file = artFile(sized(fonts(svg), w, h))
+      item.path = item.file
+    end
+    if not item.path and not (P and not P.svg(svg)) then degraded("feature", "art (its picture files cannot be written)") end
+  elseif png then
+    item.path = imagePath(png)
   end
-  if old then os.remove(old) end
+  return old
 end
 
-local function paintCanvas(rec)
-  local c = rec.canvas
-  if not rec.obj or not c then return end
+local function geometry(rec)
   local view = prop(rec, "viewBox")
-  if not four(view) or view[3] <= 0 or view[4] <= 0 then return end
+  if not four(view) or view[3] <= 0 or view[4] <= 0 then return nil end
   local width, height = rec.obj.get_width(), rec.obj.get_height()
   local scale = min(width / view[3], height / view[4])
   local left, top = (width - view[3] * scale) / 2, (height - view[4] * scale) / 2
-  local function place(x, y, w, h)
+  return function(x, y, w, h)
     return floor(left + (x - view[1]) * scale + 0.5), floor(top + (y - view[2]) * scale + 0.5),
       max(1, floor(w * scale + 0.5)), max(1, floor(h * scale + 0.5))
+  end, scale, width, height
+end
+
+-- What of a canvas may be seen: its own rectangle, within those of the canvases it stands on. Geyser does not clip
+-- what a container holds, so a picture is cut here.
+local function clipOf(rec, width, height)
+  local x0, y0, x1, y1 = 0, 0, width, height
+  local p = rec.parent
+  if not p then return x0, y0, x1, y1 end
+  local ox, oy = rec.obj.get_x(), rec.obj.get_y()
+  while p do
+    if p.widget == "canvas" and p.obj then
+      local px, py = p.obj.get_x() - ox, p.obj.get_y() - oy
+      x0, y0 = max(x0, px), max(y0, py)
+      x1, y1 = min(x1, px + p.obj.get_width()), min(y1, py + p.obj.get_height())
+    end
+    p = p.parent
   end
-  local function move(item, x, y, w, h)
-    local where = x .. " " .. y .. " " .. w .. " " .. h
-    if item.where == where then return end
-    item.where = where
-    item.obj:move(at(x), at(y))
-    item.obj:resize(w, h)
+  return x0, y0, x1, y1
+end
+
+local function seen(item, on)
+  if on and item.off then
+    item.off = false
+    item.obj:show()
+  elseif not on and not item.off then
+    item.off = true
+    item.obj:hide()
   end
+end
+
+local function move(item, x, y, w, h)
+  local where = x .. " " .. y .. " " .. w .. " " .. h
+  if item.where == where then return end
+  item.where = where
+  item.obj:move(at(x), at(y))
+  item.obj:resize(w, h)
+end
+
+-- One layer at (x, y, w, h) of its canvas, cut to the window (x0, y0)-(x1, y1). A cut picture is drawn whole and
+-- shifted by negative margins, which Qt clips to the label: no new file.
+local function paintLayer(item, l, x, y, w, h, x0, y0, x1, y1, room)
+  local left, top, right, bottom = max(x, x0), max(y, y0), min(x + w, x1), min(y + h, y1)
+  local inside = right > left and bottom > top
+  if l.hidden then
+    seen(item, false)
+    -- made ready once; a change of size waits until it is looked at
+    if item.made and item.svg == l.svg and item.png == l.png then return end
+    -- only as many as fit the memory allowed: the others are made when they are looked at
+    if not item.made and room.left < w * h * 16 then return end
+    if not item.made then room.left = room.left - w * h * 16 end
+  elseif not inside then
+    seen(item, false)
+    return
+  end
+  if not inside then left, top, right, bottom = x, y, x + w, y + h end
+  move(item, left, top, right - left, bottom - top)
+  local old = picture(item, l, w, h)
+  local style = "background-color: transparent;"
+  if item.path then
+    style = 'border-image: url("' .. item.path:gsub("\\", "/"):gsub('"', "") .. '");'
+    if x < left then style = style .. " margin-left: " .. (x - left) .. "px;" end
+    if y < top then style = style .. " margin-top: " .. (y - top) .. "px;" end
+    if x + w > right then style = style .. " margin-right: " .. (right - x - w) .. "px;" end
+    if y + h > bottom then style = style .. " margin-bottom: " .. (bottom - y - h) .. "px;" end
+  end
+  if style ~= item.style then
+    item.style = style
+    item.obj:setStyleSheet(style)
+  end
+  if old then dropFile(old) end
+  if not l.hidden then seen(item, true) end
+end
+
+local paintCanvas
+
+local function repaintWithin(rec)
+  if rec.canvas then paintCanvas(rec) end
+  for _, c in ipairs(rec.children) do repaintWithin(c) end
+end
+
+paintCanvas = function(rec)
+  local c = rec.canvas
+  if not rec.obj or not c then return end
+  local place, scale, width, height = geometry(rec)
+  if not place then return end
+  local x0, y0, x1, y1 = clipOf(rec, width, height)
   local changed = false
 
   local layers = prop(rec, "layers")
-  local seen, order = {}, {}
+  local present, order = {}, {}
+  -- Qt holds each picture made, hidden or not, as two pixels to the point and four bytes to the pixel.
+  local room = { left = HIDDEN_BYTES }
+  for _, item in pairs(c.layers) do
+    if item.made and item.off then room.left = room.left - item.pw * item.ph * 16 end
+  end
   for i, l in ipairs(type(layers) == "table" and layers or {}) do
     if i > 400 then
       degraded("feature", "more than 400 art layers", "limit")
@@ -1176,14 +1370,13 @@ local function paintCanvas(rec)
         changed = true
       end
       local x, y, w, h = place(l.x, l.y, l.w, l.h)
-      move(item, x, y, w, h)
-      paintLayer(item, l, w, h)
-      seen[key] = true
+      paintLayer(item, l, x, y, w, h, x0, y0, x1, y1, room)
+      present[key] = true
       order[#order + 1] = key
     end
   end
   for key, item in pairs(c.layers) do
-    if not seen[key] then
+    if not present[key] then
       dropFile(item)
       trash(item.obj)
       c.layers[key] = nil
@@ -1225,21 +1418,28 @@ local function paintCanvas(rec)
   end
 
   local boxes = prop(rec, "boxes")
+  -- A pan or a move shifts a box without changing what is over what, so only a new size, a new order or a new
+  -- label raises anything.
   for _, s in ipairs(c.slots) do
     local b = s.anchor and type(boxes) == "table" and boxes[s.anchor]
     if four(b) then
       local x, y, w, h = place(b[1], b[2], b[3], b[4])
       local where = x .. " " .. y .. " " .. w .. " " .. h
       if s.where ~= where then
-        s.where = where
+        s.where, s.rect = where, { x, y, w, h }
         s.box:move(at(x), at(y))
         s.box:resize(w, h)
         if s.box.organize then s.box:organize() end
-        changed = true
       end
+      -- Its pictures are cut against this canvas, so they are placed again whenever it or they moved.
+      repaintWithin(s.child)
     end
   end
-  if changed then restack(rec) end
+  if sortSlots(rec, boxes) then changed = true end
+  if changed then
+    restack(rec)
+    restackAbove(rec)
+  end
 end
 
 local function dropCanvas(rec)
@@ -1301,6 +1501,42 @@ local function band(rec, name, parent, value)
   return label(name, parent, template(rec, text), { cons = { height = LINE, v_policy = Geyser.Fixed }, fill = role("p"), color = role("bg") })
 end
 
+-- One anchored child of a canvas, put in its place before it is built, so its pictures are made once, at the size
+-- they are shown.
+local function addSlot(rec, child)
+  local anchor = child.layout.anchor
+  local name = part(rec, "anchor")
+  local slot = { anchor = anchor, name = name, child = child,
+    box = Geyser.VBox:new({ name = name, x = 0, y = 0, width = "100%", height = "100%" }, rec.obj) }
+  rec.canvas.slots[#rec.canvas.slots + 1] = slot
+  local boxes = prop(rec, "boxes")
+  local b = type(boxes) == "table" and boxes[anchor]
+  local place = geometry(rec)
+  if place and four(b) then
+    local x, y, w, h = place(b[1], b[2], b[3], b[4])
+    slot.where, slot.rect = x .. " " .. y .. " " .. w .. " " .. h, { x, y, w, h }
+    slot.box:move(at(x), at(y))
+    slot.box:resize(w, h)
+  end
+  build(child, slot.box, "col")
+  if slot.box.organize then slot.box:organize() end
+end
+
+-- Takes one anchored child off a canvas, leaving the rest as they are.
+local function dropSlot(rec, child)
+  local c = rec.canvas
+  for i, s in ipairs(c and c.slots or {}) do
+    if s.child == child and s.anchor then
+      table.remove(c.slots, i)
+      c.sorted, c.slotText = nil, nil
+      destroy(child, true)
+      trash(s.box)
+      return true
+    end
+  end
+  return false
+end
+
 local function fillBox(rec)
   local obj = rec.obj
   local kids = visible(rec)
@@ -1309,16 +1545,13 @@ local function fillBox(rec)
     rec.canvas = { layers = {}, hits = {}, slots = {}, order = {} }
     local over = nil
     for _, child in ipairs(kids) do
-      local anchor = child.layout.anchor
-      local cons = { name = part(rec, "anchor"), x = 0, y = 0, width = "100%", height = "100%" }
-      if anchor then
-        local box = Geyser.VBox:new(cons, obj)
-        rec.canvas.slots[#rec.canvas.slots + 1] = { box = box, anchor = anchor }
-        build(child, box, "col")
+      if child.layout.anchor then
+        addSlot(rec, child)
       else
         if not over then
-          over = Geyser.VBox:new(cons, obj)
-          rec.canvas.slots[#rec.canvas.slots + 1] = { box = over }
+          local name = part(rec, "anchor")
+          over = Geyser.VBox:new({ name = name, x = 0, y = 0, width = "100%", height = "100%" }, obj)
+          rec.canvas.slots[#rec.canvas.slots + 1] = { box = over, name = name }
         end
         build(child, over, "col")
       end
@@ -1571,19 +1804,26 @@ local function patch(treeId, patches)
       redrawOrder[#redrawOrder + 1] = rec
     end
   end
+  local arrived = {}
   for _, p in ipairs(patches) do
     local rec = tree.nodes[p.node]
     if p.op == "insert" then
       if rec then
-        addRecord(tree, p.sub, rec, p.index)
-        structural(rec)
+        local child = addRecord(tree, p.sub, rec, p.index)
+        if rec.widget == "canvas" and rec.canvas and rec.obj and child.layout.anchor and not child.layout.hidden
+          and not child.binds.visible then
+          arrived[#arrived + 1] = child
+        else
+          structural(rec)
+        end
       end
     elseif rec and p.op == "remove" then
       local parent = rec.parent
-      destroy(rec)
+      local alone = parent and parent.widget == "canvas" and dropSlot(parent, rec)
+      if not alone then destroy(rec) end
       forget(tree, rec)
       detach(rec)
-      structural(parent)
+      if alone then touched(parent) else structural(parent) end
     elseif rec and p.op == "replace" then
       local parent, index = rec.parent, nil
       if parent then
@@ -1625,6 +1865,14 @@ local function patch(treeId, patches)
   end
   for _, rec in ipairs(order) do
     if tree.nodes[rec.id] == rec then rebuild(rec) end
+  end
+  -- after every property is in, so a new child has its box; not those a rebuild has already built
+  for _, child in ipairs(arrived) do
+    local parent = child.parent
+    if tree.nodes[child.id] == child and not child.obj and parent.canvas and not dirty[parent] then
+      addSlot(parent, child)
+      touched(parent)
+    end
   end
   for _, rec in ipairs(redrawOrder) do
     if tree.nodes[rec.id] == rec then draw(rec) end
@@ -2417,8 +2665,14 @@ abi.shutdown = function()
   gmcpEvents, handlerIds, callbacks, packageData = {}, {}, {}, {}
 end
 
+-- Seconds of wall time, for work done in slices: os.clock here counts the processor time of every thread, the
+-- painting included, so it ends a slice early.
+if rawget(_G, "getEpoch") then abi.clock = getEpoch end
+
 -- Pictures at places with click areas: how compiled art is shown (docs/mudart.md).
 abi.canvas = true
+-- A layer may be `hidden` (made ready, not seen) or `reuse` (its file shared and kept): see paintLayer.
+abi.canvasHidden = true
 -- Qt draws about SVG Tiny 1.2: compiled art gives its simpler forms.
 abi.draws = "simple"
 
