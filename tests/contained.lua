@@ -612,6 +612,30 @@ end
 ok(left == 0, "release removes the art files: " .. left)
 ok(M.size() == base.live, "and the widgets: " .. M.size() .. " vs " .. base.live)
 
+-- 3D models: drawn in ticks of the scope's own timers, and gone with it, a drawing half made included.
+do
+  local f = assert(io.open(ROOT .. "/tests/vectors/mud3d/ship.mud3d", "rb"))
+  local files = { ["ship.mud3d"] = f:read("*a") }
+  f:close()
+  local m = scope("models", {}, files)
+  local r = run(m, [[
+    local ship = cairn.mud3d.view({ model = "ship.mud3d", size = 200 })
+    cairn.wm:window({ id = "w", title = "Ship" }, ship)
+    report.cairn, report.ship = cairn, ship
+  ]])
+  for _ = 1, 2000 do
+    if count(M.timers) == 0 then break end
+    M.tick()
+  end
+  local s = r.cairn.mud3d.stats()
+  ok(s.draws == 1 and s.queued == 0, "a contained package draws a model: " .. s.draws .. " " .. s.queued)
+  ok(r.ship._props.layers and #r.ship._props.layers[1].svg > 1000, "and shows it")
+  r.ship:turn(120)
+  ok(count(M.timers) == 1, "a turn starts a tick")
+  m:release()
+  ok(count(M.timers) == 0 and M.size() == base.live, "release leaves no timer and no widget: " .. count(M.timers) .. " " .. M.size())
+end
+
 ok(M.size() == base.live and count(M.handlers) == base.handlers and count(M.timers) == 0, "all clean at the end")
 ok(#M.aliases == 0 and #M.keys == 0 and #M.gmcpSent == 0, "nothing reached aliases, keys or GMCP")
 mine:close()

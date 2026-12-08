@@ -244,6 +244,13 @@ if type(raw.mudart) == "table" and type(raw.mudart.frame) == "function" and type
   -- cells: a terminal whose engine draws a drawing's character art (a canvas given the frame's `cells`).
   if type(raw.canvas) == "function" and raw.canvas() ~= true then abi.cells = true end
 end
+-- mud3d: the host's own 3D renderer (docs/mud3d.md, "Host ABI"). No WaypointMU release has it yet: without it
+-- cairn draws models itself.
+if type(raw.mud3d) == "table" and type(raw.mud3d.load) == "function" and type(raw.mud3d.unload) == "function" then
+  local m = raw.mud3d
+  abi.mud3d = { load = function(source) return m.load(source) end, unload = function(id) m.unload(id) end,
+    configure = type(m.configure) == "function" and function(options) m.configure(options) end or nil }
+end
 if type(raw.read) == "function" then
   abi.fs = { read = function(path) local bytes = raw.read(path); if bytes == nil then error("no file " .. tostring(path), 0) end; return bytes end }
 end

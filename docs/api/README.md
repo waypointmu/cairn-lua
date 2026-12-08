@@ -13,9 +13,12 @@ Generated from the LDoc-style comments in `src/` by `tools/apidoc.py`.
 - [expr](expr.md): 4 exported names
 - [from](from.md): 1 exported names
 - [init](init.md): 1 exported names
-- [json](json.md): 6 exported names
+- [json](json.md): 7 exported names
 - [layout](layout.md): 23 exported names
 - [layoutxml](layoutxml.md): 10 exported names
+- [mud3d](mud3d.md): 13 exported names
+- [mud3ddraw](mud3ddraw.md): 4 exported names
+- [mud3dmodel](mud3dmodel.md): 4 exported names
 - [mudart](mudart.md): 4 exported names
 - [scope](scope.md): 3 exported names
 - [screen](screen.md): 1 exported names

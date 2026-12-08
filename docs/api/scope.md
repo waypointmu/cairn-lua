@@ -121,6 +121,18 @@ A client that cannot give contained code windows gives it the services alone, an
 function Scope:library(name)
 ```
 
+### `Scope:own`
+
+Takes charge of something with a `destroy` or `release` method (a `cairn.mud3d` view, stage or model), which
+`release` and `off` then call.
+
+- `thing`: table The thing.
+- Returns: table The same thing, so that the call can stand where the thing would.
+
+```lua
+function Scope:own(thing)
+```
+
 ### `Scope:off`
 
 Removes one thing this scope made. It cannot remove anything else.

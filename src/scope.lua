@@ -253,6 +253,18 @@ function Scope:library(name)
   return self._library
 end
 
+--- Takes charge of something with a `destroy` or `release` method (a `cairn.mud3d` view, stage or model), which
+--- `release` and `off` then call.
+--- @param thing table The thing.
+--- @return table The same thing, so that the call can stand where the thing would.
+function Scope:own(thing)
+  self:_need(nil)
+  local undo = type(thing) == "table" and (thing.destroy or thing.release)
+  if type(undo) ~= "function" then error("pass something with destroy or release", 2) end
+  self:_record(function() undo(thing) end)
+  return thing
+end
+
 --- Removes one thing this scope made. It cannot remove anything else.
 --- @param handle number From `on`, `after`, `every` or `command`.
 --- @return boolean False when it is not this scope's, or is already gone.

@@ -26,6 +26,7 @@ local xmlmod = require("cairn.xml")
 local layoutmod = require("cairn.layout")
 local client = require("cairn.client")
 local scopemod = require("cairn.scope")
+local mud3d = require("cairn.mud3d")
 
 local cairn = {}
 
@@ -116,6 +117,9 @@ cairn.layout = layoutmod
 -- Compiled art, and a picture from a script's own SVG text.
 cairn.mudart = layoutmod.mudart
 cairn.svg = layoutmod.svg
+
+-- 3D models (experimental, docs/mud3d.md).
+cairn.mud3d = mud3d
 
 -- Workspaces and plain table trees.
 cairn.Workspace = workspace.Workspace

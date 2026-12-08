@@ -1,0 +1,58 @@
+# mud3dmodel
+
+Source: `src/mud3dmodel.lua`.
+
+## `LIMITS`
+
+*value*
+
+The largest model this reader takes.
+
+
+```lua
+M.LIMITS = {
+```
+
+## `hash`
+
+*function*
+
+A content hash: two 31-bit polynomial hashes over three bytes at a time, and the length. It tells models apart
+for the cache; it is not a security check.
+
+- `s`: string The bytes.
+- Returns: string Such as "1a2b3c4d5e6f7081-195313".
+
+```lua
+function M.hash(s)
+```
+
+## `reading`
+
+*function*
+
+Reads and checks a model a little at a time. The text is read as JSON in steps and then checked and laid out
+in flat arrays, also in steps, so that a large file never holds the client for long. (Coroutines cannot be
+used for this: on WaypointMU one cannot be carried from one timer to the next.)
+
+- `text`: string The file's content.
+- Returns: function `step(units)` does about `units` items of work and returns true and the model when done, else
+false. It raises a string starting "mud3d:" for anything that is not a model within the limits.
+
+```lua
+function M.reading(text)
+```
+
+## `parse`
+
+*function*
+
+Reads and checks a model in one go.
+
+- `text`: string The file's content.
+- Returns: table The model: flat geometry arrays, colours, zones and the BSP tree.
+- Raises: A string starting "mud3d:" for anything that is not a model within the limits.
+
+```lua
+function M.parse(text)
+```

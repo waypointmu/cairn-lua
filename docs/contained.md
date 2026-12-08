@@ -5,7 +5,7 @@
 `scope:library("cairn")` (what `require("cairn")` gives a contained package) is a copy of the library of its
 own, with the ordinary names: windows, screens, frames, every widget and container, menus, workspaces, themes,
 data and computed bindings, animation, layouts (XML and compiled) with widget definitions, compiled art
-(`cairn.mudart`), `cairn.svg`, and `log`, `client`, `timer`, `game`, `command`, `overlay`, `fs.read`.
+(`cairn.mudart`), `cairn.svg`, 3D models (`cairn.mud3d`, experimental), and `log`, `client`, `timer`, `game`, `command`, `overlay`, `fs.read`.
 `cairn.contained` and `cairn.limited` are true. `release()` removes everything it made.
 
 | Call | In a contained scope |

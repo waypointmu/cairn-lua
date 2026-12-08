@@ -49,15 +49,39 @@ function M.isArray(t)
   return n > 0 and n == #t
 end
 
+-- Whether "[1,-2,3]", made only of digits, commas and minus signs, is exactly a list of integers.
+local function wellFormed(body)
+  return not (find(body, ",,", 1, true) or find(body, "[,", 1, true) or find(body, ",]", 1, true) or find(body, "%-%D")
+    or find(body, "%d%-") or find(body, "[%[,%-]0%d"))
+end
+
+local function addInts(a, body)
+  local n = #a
+  for word in string.gmatch(body, "%-?%d+") do
+    n = n + 1
+    a[n] = tonumber(word)
+  end
+  return a
+end
+
+-- The numbers of such a list, or nil when it is not one.
+local function intList(body)
+  if not wellFormed(body) then return nil end
+  return addInts({}, body)
+end
+
 --- Decodes JSON text.
 --- @param s string The JSON text.
 --- @param opts table|nil `exact = true` marks every array (see `array`), keeps an object's null as `json.null`,
 --- and refuses numbers that are not integers within 2^53 and keys that repeat, so that re-encoding is faithful.
+--- `ints = true` reads flat arrays of integers in one step, which is many times faster for large number lists
+--- (not with `exact`). `order = {}` is filled with each object's keys in the order they first appear.
 --- @return any The value: a table, string, number, boolean or nil.
 --- @raise A string error for text that is not valid JSON.
 --- @usage local v = cairn.json.decode('{"a":[1,2]}')
 function M.decode(s, opts)
   local exact = opts and opts.exact
+  local ints, order = opts and opts.ints, opts and opts.order
   local depth = 0
   local i = 1
   local function bad(msg) error("json: " .. msg .. " at " .. i, 0) end
@@ -118,6 +142,15 @@ function M.decode(s, opts)
     return num
   end
 
+  -- A flat array of integers, read in one step (`ints`); nil for anything else, which the ordinary way reads.
+  local function integers()
+    local from, to = find(s, "^%[[%-%d,]+%]", i)
+    if not from then return nil end
+    local a = intList(sub(s, from, to))
+    if a then i = to + 1 end
+    return a
+  end
+
   function value()
     depth = depth + 1
     if depth > 128 then bad("nested too deeply") end
@@ -134,6 +167,11 @@ function M.decode(s, opts)
       i = i + 1
       ws()
       if byte(s, i) == 125 then i = i + 1 return o end
+      local keys = nil
+      if order then
+        keys = {}
+        order[o] = keys
+      end
       while true do
         ws()
         if byte(s, i) ~= 34 then bad("a key was expected") end
@@ -144,6 +182,7 @@ function M.decode(s, opts)
         if exact and o[k] ~= nil then bad("repeated key") end
         local v = value()
         if v == nil and exact then v = M.null end
+        if keys and o[k] == nil then keys[#keys + 1] = k end
         o[k] = v
         ws()
         local d = byte(s, i)
@@ -152,6 +191,10 @@ function M.decode(s, opts)
         if d ~= 44 then i = i - 1 bad("',' or '}' was expected") end
       end
     elseif c == 91 then -- [
+      if ints then
+        local list = integers()
+        if list then return list end
+      end
       local a = {}
       if exact then setmetatable(a, M.arrayMeta) end
       local n = 0
@@ -184,6 +227,136 @@ function M.decode(s, opts)
   ws()
   if i <= #s then bad("trailing characters") end
   return v
+end
+
+--- Decodes JSON text a little at a time, for a text too large to read in one turn. It takes and refuses what
+--- `decode` does with `ints`; arrays of integers and other single values are read whole.
+--- @param s string The JSON text.
+--- @param order table|nil Filled with each object's keys in the order they first appear.
+--- @return function `step(units)` reads about `units` values and returns true and the value when the text is done,
+--- else false. It raises a string error for text that is not valid JSON.
+function M.steps(s, order)
+  local i, done, root = 1, false, nil
+  local stack, depth = {}, 0
+  local long = nil -- a long list of integers being read: { body, at, list }
+  local function bad() error("json: bad text at " .. i, 0) end
+  local function ws() i = find(s, "[^ \t\r\n]", i) or (#s + 1) end
+
+  local function finish(v)
+    local top = stack[depth]
+    if not top then
+      root, done = v, true
+      ws()
+      if i <= #s then bad() end
+      return
+    end
+    if top.array then
+      top.n = top.n + 1
+      if v == nil then v = M.null end
+      top.t[top.n] = v
+    else
+      if order and top.t[top.key] == nil then
+        local keys = order[top.t]
+        keys[#keys + 1] = top.key
+      end
+      top.t[top.key] = v
+      top.key = nil
+    end
+    top.comma = true
+  end
+
+  -- Where a string that starts at i ends.
+  local function quoted()
+    local j = i + 1
+    while true do
+      j = find(s, '["\\]', j)
+      if not j then bad() end
+      if byte(s, j) == 34 then return j end
+      j = j + 2
+    end
+  end
+
+  local function value()
+    local c = byte(s, i)
+    if c == 91 then
+      local _, to = find(s, "^%[[%-%d,]+%]", i)
+      local body = to and sub(s, i, to)
+      if body and wellFormed(body) then
+        i = to + 1
+        if #body <= 4000 then return finish(addInts({}, body)) end
+        long = { body = body, at = 1, list = {} }
+        return
+      end
+    end
+    if c == 91 or c == 123 then
+      local top = { array = c == 91, t = {}, n = 0 }
+      if order and not top.array then order[top.t] = {} end
+      i = i + 1
+      ws()
+      if byte(s, i) == (top.array and 93 or 125) then
+        i = i + 1
+        return finish(top.t)
+      end
+      if depth >= 127 then bad() end
+      depth = depth + 1
+      stack[depth] = top
+      return
+    end
+    local to
+    if c == 34 then
+      to = quoted()
+    else
+      local _, e = find(s, "^[%+%-%.%w]+", i)
+      to = e or bad()
+    end
+    local v = M.decode(sub(s, i, to))
+    i = to + 1
+    finish(v)
+  end
+
+  return function(units)
+    while units > 0 and not done do
+      units = units - 1
+      if long then
+        -- A piece of it, cut after a comma. (gopher-lua's plain find fails when it starts past the end.)
+        local cut = find(long.body, ",", math.min(long.at + 2000, #long.body), true) or #long.body
+        addInts(long.list, sub(long.body, long.at, cut))
+        long.at = cut + 1
+        if cut == #long.body then
+          local list = long.list
+          long = nil
+          finish(list)
+        end
+        return false
+      end
+      ws()
+      local top = stack[depth]
+      if top and top.comma then
+        local c = byte(s, i)
+        i = i + 1
+        if c == (top.array and 93 or 125) then
+          stack[depth] = nil
+          depth = depth - 1
+          finish(top.t)
+        elseif c == 44 then
+          top.comma = false
+        else
+          bad()
+        end
+      elseif top and not top.array and top.key == nil then
+        if byte(s, i) ~= 34 then bad() end
+        local to = quoted()
+        top.key = M.decode(sub(s, i, to))
+        i = to + 1
+        ws()
+        if byte(s, i) ~= 58 then bad() end
+        i = i + 1
+      else
+        value()
+      end
+    end
+    return done, root
+  end
 end
 
 local OUT = { ['"'] = '\\"', ["\\"] = "\\\\", ["\b"] = "\\b", ["\t"] = "\\t", ["\n"] = "\\n", ["\f"] = "\\f", ["\r"] = "\\r" }

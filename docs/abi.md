@@ -1097,3 +1097,11 @@ is unchanged.
 25. **The `wm.on` subscription happens at load.** A host that cannot provide `abi.wm.on` cannot load the
     library at all. This is the same as the JavaScript edition, but the Lua library has no version
     check to explain the failure.
+
+## 3D models (optional)
+
+### `abi.mud3d`
+
+`load(source)`, `unload(id)` and optionally `configure(options)`: the host's own 3D renderer
+(`wpmu.ui._raw.mud3d`), with the `mud3d` widget. `nil` when the host has none; `cairn.mud3d` then draws models
+itself where `abi.canvas` is true. The full contract is in [mud3d.md](mud3d.md#host-abi).
