@@ -51,10 +51,130 @@ end
 
 local function clamp8(v) return max(0, min(255, floor(v + 0.5))) end
 
---- Draws the mesh. Returns the picture.
+-- the smooth normal at a point of triangle t (0-based): the corner normals weighted by the barycentric weights
+local function interp(cn, t, w0, w1, w2)
+  local o = 9 * t
+  return w0 * cn[o + 1] + w1 * cn[o + 4] + w2 * cn[o + 7],
+    w0 * cn[o + 2] + w1 * cn[o + 5] + w2 * cn[o + 8],
+    w0 * cn[o + 3] + w1 * cn[o + 6] + w2 * cn[o + 9]
+end
+
+-- The outline (zbuf.go outline): a band of the slot's line colour round each shape that has something farther behind it,
+-- judged against the surface's slope so a smooth shell draws no outline. A band of one pixel, as at 1x.
+local function outlineBand(W, H, zb, fidPoly, fidTri, col, T, mesh)
+  local edge = {}
+  for y = 0, H - 1 do
+    for x = 0, W - 1 do
+      local i = y * W + x
+      local f = fidPoly[i + 1]
+      if f then
+        if x == 0 or y == 0 or x == W - 1 or y == H - 1 then
+          edge[#edge + 1] = i
+        else
+          local z = zb[i + 1]
+          for _, d in ipairs({ -1, 1, -W, W }) do
+            local q = i + d
+            local fq = fidPoly[q + 1]
+            if not fq then
+              edge[#edge + 1] = i
+              break
+            end
+            if fq ~= f then
+              local g = 0
+              local p = i - d
+              if fidPoly[p + 1] then
+                g = z - zb[p + 1]
+                if g > 8 * T or g < -8 * T then g = 0 end
+              end
+              if z + g - zb[q + 1] > T + 0.5 * abs(g) then
+                edge[#edge + 1] = i
+                break
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+  local stampZ, stampC = {}, {}
+  for i = 1, W * H do stampZ[i] = -1e30 end
+  local band = 1
+  local rr = band * band + 1
+  for _, i in ipairs(edge) do
+    local y, x = floor(i / W), i % W
+    local z = zb[i + 1]
+    local rim = mesh.ramps[mesh.slots[fidTri[i + 1] + 1]][4]
+    for dy = -band, band do
+      local py = y + dy
+      if py >= 0 and py < H then
+        for dx = -band, band do
+          local px = x + dx
+          if dx * dx + dy * dy <= rr and px >= 0 and px < W then
+            local p = py * W + px
+            local d = max(abs(dx), abs(dy))
+            if d ~= 0 and not (fidPoly[p + 1] and z - zb[p + 1] <= T * d) then
+              if z > stampZ[p + 1] then
+                stampZ[p + 1] = z
+                stampC[p + 1] = rim
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+  for i = 1, W * H do
+    if stampC[i] then col[i] = stampC[i] end
+  end
+end
+
+-- The creases (zbuf.go creases): a line where two pieces meet, and where a surface turns past the part's crease angle at
+-- about the same depth. The line is the slot's shadow colour times 0.55.
+local function creaseLines(W, H, zb, fidPoly, fidTri, col, T, mesh)
+  local function crease(t)
+    local sh = mesh.ramps[mesh.slots[t + 1]][3]
+    return { clamp8(sh[1] * 0.55), clamp8(sh[2] * 0.55), clamp8(sh[3] * 0.55) }
+  end
+  for y = 1, H - 2 do
+    for x = 1, W - 2 do
+      local i = y * W + x
+      local f = fidPoly[i + 1]
+      if f then
+        for _, d in ipairs({ 1, W }) do
+          local j = i + d
+          local g = fidPoly[j + 1]
+          if g and g ~= f then
+            local slope = 0
+            local p = i - d
+            if fidPoly[p + 1] then
+              slope = abs(zb[i + 1] - zb[p + 1])
+              if slope > 8 * T then slope = 0 end
+            end
+            if abs(zb[i + 1] - zb[j + 1]) <= T + 1.5 * slope then
+              local ta, tb = fidTri[i + 1] + 1, fidTri[j + 1] + 1
+              local dot = mesh.normals[3 * ta - 2] * mesh.normals[3 * tb - 2] + mesh.normals[3 * ta - 1] * mesh.normals[3 * tb - 1]
+                + mesh.normals[3 * ta] * mesh.normals[3 * tb]
+              local cosA = mesh.creaseCos and mesh.creaseCos[ta] or -1
+              local ga = mesh.group and mesh.group[ta] or 0
+              local gb = mesh.group and mesh.group[tb] or 0
+              if ga ~= gb or dot < cosA then
+                col[i + 1] = crease(fidTri[i + 1])
+                break
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+end
+
+--- Draws the mesh. Returns the picture. Options: shading "flat" (default) or "smooth" (the corner normals), outline and
+--- creases (booleans): the base picture is shading "smooth" with both.
 function M.render(mesh, opt)
   local W, H = opt.W, opt.H
   local V, T = mesh.vertices, mesh.triangles
+  local smooth = opt.shading == "smooth" and mesh.cornerNormals ~= nil
   local radius = opt.radius
   if not radius then
     radius = 1e-3
@@ -76,11 +196,10 @@ function M.render(mesh, opt)
     sz[v] = dir[1] * x + dir[2] * y + dir[3] * z
   end
 
-  -- the colour of each triangle is fixed by its face normal and slot
   local bandsOf = {}
   local N = mesh.normals
   local nt = math.floor(#T / 3)
-  local zb, col = {}, {}
+  local zb, col, fidPoly, fidTri = {}, {}, {}, {}
   local n = W * H
   for i = 1, n do zb[i], col[i] = -1e30, nil end
 
@@ -94,10 +213,16 @@ function M.render(mesh, opt)
         local slot = mesh.slots[t + 1]
         local bs = bandsOf[slot]
         if not bs then bs = bands(mesh.ramps[slot]); bandsOf[slot] = bs end
-        local nl = (nx * light[1] + ny * light[2] + nz * light[3]) / sqrt(nx * nx + ny * ny + nz * nz + 1e-12)
-        local band = max(0, min(16, floor((nl - 0.66) * 12.8 + 0.5) + 8))
-        local cc = bs[band]
-        local colour = { clamp8(cc[1]), clamp8(cc[2]), clamp8(cc[3]) }
+        local poly = mesh.polygon and mesh.polygon[t + 1] or t
+        local function bandOf(ax, ay, az)
+          local nl = (ax * light[1] + ay * light[2] + az * light[3]) / sqrt(ax * ax + ay * ay + az * az + 1e-12)
+          return max(0, min(16, floor((nl - 0.66) * 12.8 + 0.5) + 8))
+        end
+        local flatColour = nil
+        if not smooth then
+          local cc = bs[bandOf(nx, ny, nz)]
+          flatColour = { clamp8(cc[1]), clamp8(cc[2]), clamp8(cc[3]) }
+        end
 
         local z0, z1, z2 = sz[a], sz[b], sz[c]
         local minx = max(0, floor(min(x0, x1, x2)))
@@ -105,7 +230,6 @@ function M.render(mesh, opt)
         local miny = max(0, floor(min(y0, y1, y2)))
         local maxy = min(H - 1, math.ceil(max(y0, y1, y2)))
         local inv = 1 / area
-        -- barycentric weights of the pixel centre (px, py): w0, w1 and w2 = 1 - w0 - w1
         for y = miny, maxy do
           local py = y + 0.5
           local row = y * W
@@ -119,7 +243,15 @@ function M.render(mesh, opt)
               local i = row + x + 1
               if z > zb[i] then
                 zb[i] = z
-                col[i] = colour
+                fidPoly[i] = poly
+                fidTri[i] = t
+                if smooth then
+                  local ix, iy, iz = interp(mesh.cornerNormals, t, w0, w1, w2)
+                  local cc = bs[bandOf(ix, iy, iz)]
+                  col[i] = { clamp8(cc[1]), clamp8(cc[2]), clamp8(cc[3]) }
+                else
+                  col[i] = flatColour
+                end
               end
             end
           end
@@ -127,6 +259,9 @@ function M.render(mesh, opt)
       end
     end
   end
+
+  if opt.outline then outlineBand(W, H, zb, fidPoly, fidTri, col, 3.5 / s, mesh) end
+  if opt.creases then creaseLines(W, H, zb, fidPoly, fidTri, col, 2.5 / s, mesh) end
 
   -- to bytes: covered pixels are opaque
   local rgba = {}

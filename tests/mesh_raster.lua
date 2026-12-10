@@ -132,6 +132,40 @@ print(string.format("romulan-scout lod0 three-quarter flat-min: IoU %.4f, mean c
 check(iou >= 0.97, "silhouette IoU " .. iou)
 check(meanDiff <= 10, "mean colour diff " .. meanDiff)
 
+-- the base picture: smooth corner normals, the outline and the creases (zbuf.go), against three-quarter.base.png.
+-- The golden corner normals are per corner (polygon f owns the corners first .. first+count-1); a polygon's corners
+-- list vertex ids, so the normal of a fan corner is at the running corner count.
+local function goldenBase(name)
+  local mesh = goldenMesh(name)
+  local d = json.decode(read(G .. "/json/" .. name .. ".lod0.json"))
+  mesh.cornerNormals, mesh.polygon, mesh.group, mesh.creaseCos = {}, {}, {}, {}
+  local t, first = 0, 0
+  for pi, poly in ipairs(d.polygons) do
+    local cs = poly.corners
+    local crease = d.parts[poly.part + 1].crease_cos
+    for j = 1, #cs - 2 do
+      for _, k in ipairs({ 0, j, j + 1 }) do
+        local cn = d.corner_normals[first + k + 1]
+        for c = 1, 3 do mesh.cornerNormals[#mesh.cornerNormals + 1] = cn[c] end
+      end
+      t = t + 1
+      mesh.polygon[t], mesh.group[t], mesh.creaseCos[t] = pi, poly.grp, crease
+    end
+    first = first + #cs
+  end
+  return mesh
+end
+
+do
+  local bm = goldenBase("romulan-scout")
+  local bref = decodePNG(read(G .. "/renders/romulan-scout/lod0/three-quarter.base.png"))
+  local bours = R.render(bm, { W = 96, H = 72, heading = 38, elevation = 22, shading = "smooth", outline = true, creases = true })
+  local bi, bd, bc = score(bours, bref)
+  print(string.format("romulan-scout lod0 three-quarter base: IoU %.4f, mean colour diff %.2f, covered %d", bi, bd, bc))
+  check(bi >= 0.97, "base silhouette IoU " .. bi)
+  check(bd <= 10, "base mean colour diff " .. bd)
+end
+
 -- the camera: the origin is the middle of the picture, the scale is 0.46 * min(W, H*4/3) / radius
 local cam = R.camera(96, 72, 38, 22, 2)
 check(math.abs(cam.s - 0.46 * math.min(96, 72 * 4 / 3) / 2) < 1e-9 and cam.cx == 48 and cam.cy == 36, "camera")
