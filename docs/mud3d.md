@@ -198,3 +198,39 @@ A ring is not part of the ABI: `ring` stays in the script.
 
 Not specified: how the picture is made (SVG, a bitmap, the GPU). cairn-lua's renderer and `render.json` are a
 reference for what it looks like, not a requirement.
+
+## `.m3b`, the shipped model (the container)
+
+A package ships a model as one `.m3b` (format: `gmcpkg/mud3de/M3B.md`, reader: `src/m3b.lua`, cairn-js has the same).
+It holds the recipe (`.mud3de`), baked views (compiled art), a thumbnail, maps for planets and stars, and a manifest.
+The earlier compiled-faces `.m3b` (magic `89 4D 33 42`) is a different, older format and is being retired.
+Scripts do not change: the calls above take a `.m3b` as a path or as bytes, and the backend decides how to show it.
+
+### Backends, best first
+
+| Backend | Draws | Detail levels | Where |
+|---|---|---|---|
+| `host` | the real 3D renderer: the recipe, any angle, damage, palettes, stages | 0 to 3 | a client that offers the ABI (WaypointMU: its Go engine and WebGL) |
+| `mesh` | a baked low-detail mesh, any angle, plain Lua or JS | 0 | other clients; JS with WebGL may use more levels when the file carries them |
+| `views` | the baked view nearest the angle (`nearest`), with damage as zone layers | none | other clients, and the dependable fallback |
+| `text` | `alt` and, where the client can, the thumbnail | none | a model with no view, or a client that shows no picture |
+
+`cairn.mud3d.capabilities()` says which backend is active and how far it goes:
+`{ backend = "host" | "mesh" | "views" | "text", max_level = 0..3, angles = "any" | "baked" }`. A script may look and
+choose, or simply call: the same calls work on every backend.
+
+### The host replaces the backend wholesale
+
+When the host offers `abi.mud3d`, it supplies **every** backend call (`load`, `unload`, the widget, `configure`), not
+some of them, and the library's own backends are not used. The library never mixes: a host that routes to a real
+renderer, or a stage drawn on the GPU, looks the same to the script. The library's own backends are for platforms
+without the ABI, and they must look like the host's: the shared test vectors hold both to the same results.
+
+### The reader
+
+`m3b.parse(bytes, { decode = json.decode, verify = false })` returns a file with `:info()`, `:views()`, `:view(name)`,
+`:nearest(heading, elevation, palette)`, `:recipe()`, `:thumbnail()` and `:map(path)`. A bad file raises an error
+starting `m3b: `. It checks the header, the manifest checksum, sections' bounds, codecs and sizes; unknown manifest
+fields and unknown section kinds are ignored. SHA-256 of the file and sections is checked only with `verify = true`
+(plain Lua has no fast bit operations, so hashing a large file takes seconds; the package's signature already vouches
+for it).
