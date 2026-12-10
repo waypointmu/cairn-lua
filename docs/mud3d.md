@@ -228,9 +228,22 @@ without the ABI, and they must look like the host's: the shared test vectors hol
 
 ### The reader
 
-`m3b.parse(bytes, { decode = json.decode, verify = false })` returns a file with `:info()`, `:views()`, `:view(name)`,
-`:nearest(heading, elevation, palette)`, `:recipe()`, `:thumbnail()` and `:map(path)`. A bad file raises an error
-starting `m3b: `. It checks the header, the manifest checksum, sections' bounds, codecs and sizes; unknown manifest
-fields and unknown section kinds are ignored. SHA-256 of the file and sections is checked only with `verify = true`
-(plain Lua has no fast bit operations, so hashing a large file takes seconds; the package's signature already vouches
-for it).
+`m3b.parse(bytes, { decode = json.decode, verify = false, understands = nil })` returns a file. A bad file raises an
+error starting `m3b: `.
+
+| Call | |
+|---|---|
+| `file:info()` | name, title, kind, alt, zones, palettes, slots, counts of views and meshes, thumbnail, minor |
+| `file:views()`, `file:view(name)`, `file:nearest(heading, elevation, palette)` | baked views; a view is compiled art (`mudart.read` takes it) |
+| `file:recipe()`, `file:thumbnail()`, `file:map(path)` | the recipe text (raises when the file holds none this reader understands), PNG bytes or nil, a map's bytes |
+| `file:meshes()`, `file:mesh(level)` | the baked mesh sections, and one decoded: `positions` (x, y, z per vertex, a flat array), `normals` or nil, `slot` and `zone` (0-based indexes into the manifest's `slots` and `zones`), `indices` (three 0-based vertex numbers per triangle), `ramps`, `colours`, `glows`; nil when the file has none of that level |
+| `file:plan(caps)`, `m3b.plan_from_header(bytes, caps, opts)` | how the file is drawn: `{ kind, ways = { {style, version, level, count} }, unusable = { {style, feature, since, why} } }` in the order recipe, mesh, views, text; and an error string only when nothing at all can be shown. `caps`: `recipe3d`, `recipe_level`, `mesh`, `mesh_level`, `views`, `text`, `render_api`, `understands`. The second form reads only the first `20 + manifest length` bytes |
+| `file:capabilities(caps)` | with the library's own abilities (`m3b.LIBRARY_CAPS`: mesh at level 0, views, text): `{ backend = "mesh" or "views" or "text", max_level, angles = "any" or "baked" or "none" }` |
+| `file:check()` | reads every section and mesh as a client would: a stale mesh (made from another recipe), bad counts, a map the recipe names that is missing |
+| `file:skipped_sections()` | the optional sections this reader does not understand and passed over |
+
+It checks the header, the manifest checksum, sections' bounds, codecs and sizes, the flags (the low byte is required,
+the high byte advisory) and the features the file requires (refused by name when unknown); it accepts any minor
+version, ignores unknown manifest and section fields, and skips an unknown optional section. SHA-256 of the file and
+sections is checked only with `verify = true` (plain Lua has no fast bit operations, so hashing a large file takes
+seconds; the package's signature already vouches for it).
