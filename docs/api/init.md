@@ -2,6 +2,17 @@
 
 Source: `src/init.lua`.
 
+## `requiresEngine`
+
+*value*
+
+The engine a host must be at least, as the library record states it (the same string as cairn-js's `requiresEngine`).
+
+
+```lua
+cairn.requiresEngine = ">=0.1.0-beta9"
+```
+
 ## `features`
 
 *value*

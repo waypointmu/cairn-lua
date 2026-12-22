@@ -30,8 +30,8 @@ function Element:set(props)
 
 ### `Element:bind`
 
-Binds a property to live data (`"gmcp:Char.Vitals.hp"`, `"data:ops.target"`, `"var:x"`,
-`"cmcp:..."`) or to a computed value. It is evaluated natively whenever the data changes.
+Binds a property to live data (`"gmcp:Char.Vitals.hp"`, `"data:ops.target"`, `"var:x"`)
+or to a computed value. It is evaluated natively whenever the data changes.
 
 - `prop`: string The property name.
 - `source`: string|Computed The source path, or a computed value.

@@ -5,7 +5,7 @@ text, typed commands, small panels, dropped files, packages of the client's own 
 are below, then the ABI entries a host provides for them. Full signatures are in the
 [API reference](api/README.md) ([client](api/client.md), [scope](api/scope.md)).
 
-These are Lua additions: cairn-js has no counterpart yet.
+The same names and meanings are in cairn-js ([docs/services.md](../../cairn-js/docs/services.md)), where calls that take time return Promises and code cannot be contained.
 
 ## The public API
 
@@ -19,7 +19,7 @@ These are Lua additions: cairn-js has no counterpart yet.
 | `cairn.client.can(ability)` | one ability: `files`, `timers`, `lines`, `prompt`, `input`, `connection`, `send`, `feed`, `commands`, `overlay`, `drop`, `load`, `contain` |
 | `cairn.client.on("drop", fn)`, `.off(h)` | files dropped on the client, as a list of paths |
 | `cairn.log(level, text)` | the client's log |
-| `cairn.fs.dataDir/read/write/remove` | files |
+| `cairn.fs.dataDir/read/write/remove/list` | files |
 | `cairn.timer.after/every/cancel` | timers, in milliseconds |
 | `cairn.game.on/off` | `line`, `prompt`, `input` (replace or drop), `connect`, `disconnect` |
 | `cairn.game.send(command)`, `.feed(line)` | send to the game; pretend a line arrived |
@@ -27,6 +27,20 @@ These are Lua additions: cairn-js has no counterpart yet.
 | `cairn.overlay({x,y,w,h,text,align,label})` | a small panel of plain text over the main view; `label` stays above the text |
 | `cairn.scope(options)` | runs other code, contained or not, and removes everything it made |
 | `scope:library("cairn")` | cairn for that code: all of it, or for contained code only what the scope can take back |
+| `cairn.svg(props)` | a picture from SVG text |
+| `cairn.store.get/set/delete/keys` | the package's key/value store; an optional last argument is a callback |
+| `cairn.triggers.add/remove/enable`, `cairn.line.text/gag` | triggers, aliases and the line being handled |
+| `cairn.session.*`, `cairn.sessions.*` | game type, character, capture; other worlds' sessions |
+| `cairn.gmcp.on/off/get/tree/replayed`, `.supports.add/remove` | GMCP |
+| `cairn.events.on/off`, `cairn.perm.has/request` | the client's event bus, permissions |
+| `cairn.worlds.list/get/getField/setField/gplus`, `.fields.register/unregister` | worlds |
+| `cairn.screens.*`, `cairn.bar.*`, `cairn.menu.section.set`, `cairn.arrangement.*`, `cairn.target(address)` | pages, the input bar, the client menu, arrangements, targets |
+| `cairn.exec.run`, `cairn.dialog.*` | allowed programs, file panels |
+| `cairn.raw()` | the engine's raw window-manager and map-view primitives (`wpmu.ui._raw`) |
+
+The pass-through groups (`store` to `raw`) carry the host's own calls unchanged, so a package sees the same result through
+cairn as from `wpmu`; a group the host lacks raises `UNSUPPORTED`. `wpmu.ui` has its own `bar`, `menu`, `arrangement` and
+`target`, which `install` does not replace.
 
 Ask about abilities in preference to the client's name. A call a client cannot make raises
 `UNSUPPORTED`.
@@ -75,6 +89,7 @@ Every group is optional. A host leaves out what it cannot do; it never provides 
 | `abi.overlay.open(spec)`, `.text(h, s)`, `.close(h)` | pixels; `text` is shown literally, never as markup or links. Absent: the library uses a floating window |
 | `abi.drop.listen(fn)`, `.unlisten(h)` | `fn(paths)` |
 | `abi.native.<form>` | `{ install(path) -> name, has(name), remove(name) }`; `install` and `remove` raise when the client did not do it. A form is listed only where the client truly has an installer |
+| `abi.store`, `abi.triggers`, `abi.line`, `abi.session`, `abi.sessions`, `abi.gmcp.*`, `abi.events`, `abi.perm`, `abi.worlds`, `abi.world`, `abi.screens`, `abi.bar`, `abi.menu`, `abi.arrangement`, `abi.target`, `abi.exec`, `abi.dialog`, `abi.rawUi` | the host's own calls, forwarded unchanged and each optional; the calls that take time have a callback form and a waiting form |
 | `abi.platform.core` | optional: libraries the client itself provides to what it runs, name to version, such as `{ cairn = "0.9.0" }`. Neither host here declares any |
 | `abi.code.load(source, chunkname, env)` | the compiled function bound to `env`, or nil and a message. The library has refused bytecode |
 | `abi.code.contain` | true only if an environment given to `load` is all the code can reach |

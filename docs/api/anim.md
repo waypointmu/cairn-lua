@@ -70,6 +70,22 @@ Resumes a paused animation.
 function AnimHandle:resume()
 ```
 
+## `reducedMotion`
+
+*function*
+
+Whether the player asks for less motion. The host reports it in its window-manager info
+(`reducedMotion`); a host that does not report it gives false.
+
+- Returns: boolean True when transitions and effects should not animate.
+```lua
+if cairn.reducedMotion() then ... end
+```
+
+```lua
+function M.reducedMotion()
+```
+
 ## `tween`
 
 *function*

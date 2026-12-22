@@ -188,6 +188,18 @@ Removes a file or an empty folder. Removing what is not there is not an error.
 function M.fs.remove(path)
 ```
 
+### `fs.list`
+
+Lists the files under a path of the client's folder for this package.
+
+- `path`: string The path.
+- Returns: table A list of file names or entries, as the host gives them.
+- Raises: UNSUPPORTED on a client without files or without listing.
+
+```lua
+function M.fs.list(path)
+```
+
 ## `timer`
 
 *value*
