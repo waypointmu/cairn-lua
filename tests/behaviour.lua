@@ -298,6 +298,38 @@ test("a nil animation id from the host finishes the handle at once, without host
   assert(ok, err)
 end)
 
+test("reduced motion completes a tween or an effect at once; the host is not asked to animate", function()
+  local host = require("cairn.host")
+  local saved = { info = host.wm.info, available = host.anim.available, tween = host.anim.tween, effect = host.anim.effect, done = host.anim.done }
+  local state = { reduced = true }
+  local animCalls = 0
+  host.wm.info = function() return { windows = {}, heads = {}, console = nil, current = "main", reducedMotion = state.reduced } end
+  host.anim.available = true
+  host.anim.tween = function() animCalls = animCalls + 1 return "t1" end
+  host.anim.effect = function() animCalls = animCalls + 1 return "e1" end
+  host.anim.done = function() end
+  local ok, err = pcall(function()
+    local el = cairn.Label({ text = "rm" })
+    assert(cairn.reducedMotion() == true, "cairn.reducedMotion() reads reducedMotion from the host's info")
+    local th = cairn.anim.tween(el, { text = "end" }, { ms = 300 })
+    assert(th.done == true, "reduced motion completes a tween at once")
+    assert(el.text == "end", "the tween's end state is set")
+    assert(cairn.anim.effect(el, "pulse").done == true, "reduced motion ends an effect at once")
+    assert(animCalls == 0, "the host is not asked to animate under reduced motion")
+    state.reduced = false
+    assert(cairn.reducedMotion() == false)
+    local tw = cairn.anim.tween(el, { text = "later" }, { ms = 300 })
+    assert(tw.done == false and animCalls == 1, "without reduced motion the host animates")
+    host.wm.info = function() return nil end
+    assert(cairn.reducedMotion() == false, "a host with no info gives false")
+  end)
+  host.wm.info = saved.info
+  host.anim.available = saved.available
+  host.anim.tween = saved.tween
+  host.anim.effect = saved.effect
+  assert(ok, err)
+end)
+
 test("AnimHandle is exported", function()
   assert(cairn.AnimHandle ~= nil)
 end)

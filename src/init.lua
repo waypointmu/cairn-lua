@@ -78,6 +78,7 @@ cairn.Canvas = containers.Canvas
 
 -- Animation: the namespace, and its handle and vocabulary.
 cairn.anim = anim
+cairn.reducedMotion = anim.reducedMotion
 cairn.tween = anim.tween
 cairn.effect = anim.effect
 cairn.sequence = anim.sequence

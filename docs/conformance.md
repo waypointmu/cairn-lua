@@ -149,3 +149,19 @@ Each is a deliberate difference of the Lua form; none changes a public name.
    collide with a package's files.
 3. **The `gnext` core API** is not part of cairn and is not written here. cairn is for drawing; a
    package uses `gnext` for data and events (3.3.12).
+
+
+## Parity with cairn-js (0.9.11)
+
+Checked against cairn-js 0.9.7:
+
+- **`cairn.reducedMotion()`** is new in 0.9.11: true when the host's window-manager info says
+  `reducedMotion = true`, false otherwise (also for a host that gives no info). A tween or an effect
+  completes at once under it, on the degrade path, and the host is not asked to animate, as in cairn-js.
+  Test: `tests/behaviour.lua`, "reduced motion completes a tween or an effect at once".
+- **`cairn.batch(fn)`** exists in both (cairn-js gained it in 0.9.7).
+- **Only in Lua**: the host services and `svg` and `native` (item 1 above), and `cairn.tween`,
+  `cairn.effect`, `cairn.sequence`, `cairn.parallel`, `cairn.ease`, `cairn.EASINGS`, `cairn.EFFECTS`,
+  `cairn.AnimHandle`, `cairn.Verb`, `cairn.Computed`, `cairn.Workspace` as top-level names (cairn-js has the
+  same as named exports of its entry module).
+- **Only in cairn-js**: `cairn.abi`, `requiresEngine` (the Lua host has no integer ABI version) and the type-only exports.
