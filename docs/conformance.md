@@ -163,7 +163,7 @@ Checked against cairn-js 0.9.9:
 - **`cairn.batch(fn)`** exists in both (cairn-js gained it in 0.9.7).
 - **The host services** exist in both since cairn-js 0.9.9: `client`, `log`, `fs` (now with `list`), `timer`, `game`,
   `command`, `overlay`, `scope`, `native`, `svg`, and the pass-through groups `store`, `triggers`, `line`, `session`,
-  `sessions`, `gmcp`, `events`, `perm`, `worlds`, `screens`, `bar`, `menu`, `arrangement`, `exec`, `dialog`, `target`
+  `sessions`, `gmcp`, `msdp`, `events`, `perm`, `worlds`, `screens`, `bar`, `menu`, `arrangement`, `exec`, `dialog`, `target`
   and `raw` (new here in 0.9.13, `src/services.lua`; test `tests/groups.lua`).
 - **Only in Lua**: `cairn.tween`, `cairn.effect`, `cairn.sequence`, `cairn.parallel`, `cairn.ease`, `cairn.EASINGS`,
   `cairn.EFFECTS`, `cairn.AnimHandle`, `cairn.Verb`, `cairn.Computed`, `cairn.Workspace` as top-level names (cairn-js has the
@@ -199,6 +199,6 @@ Done means both libraries offer the capability under the same name. Counted by g
 | 20 | `cairn.overlay` | done (JS 0.9.9) |
 | 21 | `cairn.scope` and contained code | done (JS 0.9.9; JavaScript cannot contain code, so `contain` raises `UNSUPPORTED`) |
 | 22 | `cairn.native`, `cairn.svg` | done (JS 0.9.9) |
-| 23 | the pass-through groups (`store`, `triggers`, `line`, `session`, `sessions`, `gmcp`, `events`, `perm`, `worlds`, `screens`, `bar`, `menu`, `arrangement`, `exec`, `dialog`, `target`, `raw`) | done (Lua 0.9.13, JS 0.9.9) |
+| 23 | the pass-through groups (`store`, `triggers`, `line`, `session`, `sessions`, `gmcp`, `msdp`, `events`, `perm`, `worlds`, `screens`, `bar`, `menu`, `arrangement`, `exec`, `dialog`, `target`, `raw`) | done (Lua 0.9.13, JS 0.9.9) |
 
 22 of 23 done, 1 with a written reason (`cairn.abi`), no gaps.

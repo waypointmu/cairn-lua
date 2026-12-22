@@ -37,7 +37,8 @@ What the client is.
 not say), `maxBytes` (the most data a script should unpack or hash at once, or nil), `accepts` and
 `capabilities` (see `accepts` and `capability`) and `abilities`, a table of booleans: files, timers, lines, prompt, input, connection, send,
 feed, commands, overlay (a native panel), drop (files dropped on the client), load (run source text),
-contain (run it restricted); `languages`, the code forms it runs ("lua", "mpackage"); and `core`, the
+contain (run it restricted), and one for each pass-through group the host has (store, triggers, gmcp, msdp, events,
+session, perm, worlds, screens, bar, menu, arrangement, exec, dialog, target); `languages`, the code forms it runs ("lua", "mpackage"); and `core`, the
 libraries the client itself provides to whatever it runs, name to version (empty when none).
 
 ```lua

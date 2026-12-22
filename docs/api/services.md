@@ -316,6 +316,60 @@ Whether the value under `name` arrived before this package started.
 function M.gmcp.replayed(name) return fnOf(abi.gmcp, "replayed", "gmcp.replayed", "gmcp")(name) end
 ```
 
+## `msdp`
+
+*value*
+
+MSDP: the variables the game reports (the permission `gmcp:MSDP`).
+
+
+```lua
+M.msdp = {}
+```
+
+### `msdp.on`
+
+Calls `fn(name, value)` for every variable the game reports.
+
+- `fn`: function The listener.
+- Returns: any A handle for `off`.
+
+```lua
+function M.msdp.on(fn) return fnOf(abi.msdp, "on", "msdp.on", "msdp")(fn) end
+```
+
+### `msdp.off`
+
+Ends a listener made by `on`.
+
+- `handle`: any From `on`.
+
+```lua
+function M.msdp.off(handle) return fnOf(abi.msdp, "off", "msdp.off", "msdp")(handle) end
+```
+
+### `msdp.get`
+
+The latest value of a variable, or with no name a table of all of them.
+
+- `name`: string|nil The variable.
+- Returns: any
+
+```lua
+function M.msdp.get(name) return fnOf(abi.msdp, "get", "msdp.get", "msdp")(name) end
+```
+
+### `msdp.send`
+
+Sends one variable to the game.
+
+- `name`: string The variable.
+- `value`: any The value.
+
+```lua
+function M.msdp.send(name, value) return fnOf(abi.msdp, "send", "msdp.send", "msdp")(name, value) end
+```
+
 ## `events`
 
 *value*

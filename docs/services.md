@@ -32,6 +32,7 @@ The same names and meanings are in cairn-js ([docs/services.md](../../cairn-js/d
 | `cairn.triggers.add/remove/enable`, `cairn.line.text/gag` | triggers, aliases and the line being handled |
 | `cairn.session.*`, `cairn.sessions.*` | game type, character, capture; other worlds' sessions |
 | `cairn.gmcp.on/off/get/tree/replayed`, `.supports.add/remove` | GMCP |
+| `cairn.msdp.on/off/get/send` | MSDP variables |
 | `cairn.events.on/off`, `cairn.perm.has/request` | the client's event bus, permissions |
 | `cairn.worlds.list/get/getField/setField/gplus`, `.fields.register/unregister` | worlds |
 | `cairn.screens.*`, `cairn.bar.*`, `cairn.menu.section.set`, `cairn.arrangement.*`, `cairn.target(address)` | pages, the input bar, the client menu, arrangements, targets |

@@ -38,7 +38,7 @@ for name, call in pairs({
   ["bar.set"] = function() bare.bar.set("a", {}) end, ["menu.section.set"] = function() bare.menu.section.set({}) end,
   ["arrangement.get"] = function() bare.arrangement.get() end, ["exec.run"] = function() bare.exec.run({}) end,
   ["dialog.readFile"] = function() bare.dialog.readFile("a") end, ["target"] = function() bare.target("a") end,
-  ["fs.list"] = function() bare.fs.list("a") end,
+  ["fs.list"] = function() bare.fs.list("a") end, ["msdp.get"] = function() bare.msdp.get("a") end,
 }) do
   eq(code(call), "UNSUPPORTED", name .. " raises on a bare host")
 end
@@ -77,6 +77,7 @@ local host = {
   gmcp = { on = rec("gmcp.on", function() seq = seq + 1 return seq end), get = function(p) return { p = p } end,
     tree = function() return {} end, replayed = function() return false end,
     supports = { add = rec("supports.add"), remove = rec("supports.remove") } },
+  msdp = { on = rec("msdp.on", 1), off = rec("msdp.off"), get = function(n) return { n = n } end, send = rec("msdp.send") },
   events = { on = rec("events.on", 1), off = rec("events.off") },
   perm = { has = function(c) return c == "ok" end, request = function(c, _, cb) if cb then cb(c == "ok") return end return c == "ok" end },
   worlds = { list = function() return { { name = "w" } } end, get = function(n) return { name = n } end,
@@ -93,7 +94,7 @@ local cairn = H.load(host)
 -- the names exist
 for _, n in ipairs({ "client", "fs", "store", "game", "command", "overlay", "scope", "native", "svg", "triggers", "line",
   "session", "sessions", "gmcp", "events", "perm", "worlds", "screens", "bar", "menu", "arrangement", "exec", "dialog",
-  "target", "raw", "log", "timer" }) do
+  "target", "raw", "msdp", "log", "timer" }) do
   ok(cairn[n] ~= nil, "cairn." .. n .. " exists")
 end
 
@@ -149,6 +150,13 @@ eq(cairn.dialog.available(), true, "dialog available")
 eq(cairn.dialog.readFile("f").p, "f", "dialog readFile")
 eq(cairn.target("client/shell:menu").address, "client/shell:menu", "target")
 ok(cairn.raw() ~= nil, "raw")
+eq(cairn.msdp.get("X").n, "X", "msdp get")
+cairn.msdp.send("A", 1)
+eq(calls[#calls][2], "A", "msdp send reaches the host")
+for _, a in ipairs({ "store", "triggers", "gmcp", "msdp", "events", "session", "perm", "worlds", "screens", "bar", "menu",
+  "arrangement", "exec", "dialog", "target" }) do
+  ok(cairn.client.can(a), "can " .. a)
+end
 
 -- install does not replace the engine's own bar, menu, arrangement and target
 ok(host.ui.bar ~= cairn.bar and host.ui.target ~= cairn.target and host.ui.menu ~= cairn.menu and host.ui.arrangement ~= cairn.arrangement,
