@@ -978,5 +978,9 @@ test("the Element base fallback props, data and computed var scopes", function()
   assert(l._on.click.command == "look" and #ps3 == 0)
 end)
 
+test("requiresEngine states the engine the library needs, as in cairn-js", function()
+  assert(cairn.requiresEngine == ">=0.1.0-beta9")
+end)
+
 print(string.format("cairn lua behaviour: %d passed, %d failed", passed, failed))
 if failed > 0 then error(tostring(failed) .. " behaviour test(s) failed") end

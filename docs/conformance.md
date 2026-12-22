@@ -151,11 +151,11 @@ Each is a deliberate difference of the Lua form; none changes a public name.
    package uses `gnext` for data and events (3.3.12).
 
 
-## Parity with cairn-js (0.9.11)
+## Parity with cairn-js (0.9.12)
 
 Checked against cairn-js 0.9.7:
 
-- **`cairn.reducedMotion()`** is new in 0.9.11: true when the host's window-manager info says
+- **`cairn.reducedMotion()`** is new in 0.9.12: true when the host's window-manager info says
   `reducedMotion = true`, false otherwise (also for a host that gives no info). A tween or an effect
   completes at once under it, on the degrade path, and the host is not asked to animate, as in cairn-js.
   Test: `tests/behaviour.lua`, "reduced motion completes a tween or an effect at once".
@@ -165,3 +165,35 @@ Checked against cairn-js 0.9.7:
   `cairn.AnimHandle`, `cairn.Verb`, `cairn.Computed`, `cairn.Workspace` as top-level names (cairn-js has the
   same as named exports of its entry module).
 - **Only in cairn-js**: `cairn.abi`, `requiresEngine` (the Lua host has no integer ABI version) and the type-only exports.
+
+## Completeness checklist (cairn-js 0.9.8 against cairn-lua 0.9.12)
+
+Done means both libraries offer the capability under the same name. Counted by group of the public API.
+
+| # | Group | State |
+|---|---|---|
+| 1 | windows, window manager (`wm`, `Window`, `Screen`) | done |
+| 2 | widgets (core and optional) | done |
+| 3 | containers | done |
+| 4 | data, `computed`, `verb`, `from` | done |
+| 5 | themes | done |
+| 6 | workspace | done |
+| 7 | `anim`, easing, effects | done |
+| 8 | layout, xml | done |
+| 9 | mud3d, mudart, m3b, mesh raster (shared vectors in both repos) | done |
+| 10 | `cairn.batch` | done (JS 0.9.7) |
+| 11 | `cairn.reducedMotion` | done (Lua 0.9.11) |
+| 12 | `cairn.log` | done (JS 0.9.8) |
+| 13 | `cairn.timer` | done (JS 0.9.8) |
+| 14 | `cairn.requiresEngine` | done (Lua 0.9.12) |
+| 15 | `cairn.abi` | reason: the JavaScript host ABI is an integer checked at load; the Lua host has none |
+| 16 | `cairn.client` (info, runs, accepts, capability, can, drop) | gap: Lua only |
+| 17 | `cairn.fs` | gap: Lua only |
+| 18 | `cairn.game` (on, send, feed) | gap: Lua only |
+| 19 | `cairn.command` | gap: Lua only |
+| 20 | `cairn.overlay` | gap: Lua only |
+| 21 | `cairn.scope` and contained code | gap: Lua only (Lua contains code; a JavaScript package runs in the engine's own sandbox) |
+| 22 | `cairn.native`, `cairn.svg` | gap: Lua only |
+
+14 of 22 done, 1 with a written reason, 7 gaps. The gaps are one design: the same host services over `wpmu.*` for JavaScript
+(`wpmu.fs`, `wpmu.session`, `wpmu.triggers`, ...), so a package calls cairn and a change of the host ABI needs a change here only.
