@@ -88,7 +88,8 @@ local host = {
   screen = { available = function() return true end, register = rec("screen.register"), show = rec("screen.show"),
     post = rec("screen.post"), unregister = rec("screen.unregister") },
   exec = { run = function(s) return { ok = s.path } end },
-  dialog = { available = function() return true end, readFile = function(p) return { p = p } end },
+  dialog = { available = function() return true end, readFile = function(p) return { p = p } end,
+    form = setmetatable({ update = rec("form.update"), close = rec("form.close") }, { __call = function(_, spec, cb) local r = { button = "ok", values = { t = spec.title }, cancelled = false } if cb then cb(r) return true end return r end }) },
 }
 local cairn = H.load(host)
 
@@ -151,6 +152,10 @@ eq(cairn.dialog.available(), true, "dialog available")
 eq(cairn.dialog.readFile("f").p, "f", "dialog readFile")
 eq(cairn.target("client/shell:menu").address, "client/shell:menu", "target")
 ok(cairn.raw() ~= nil, "raw")
+eq(cairn.dialog.form({ title = "T" }).values.t, "T", "dialog.form")
+cairn.dialog.update_form("f", { message = "m" })
+eq(calls[#calls][2], "f", "form.update reaches the host")
+cairn.dialog.close_form("f")
 eq(cairn.msdp.get("X").n, "X", "msdp get")
 cairn.msdp.send("A", 1)
 eq(calls[#calls][2], "A", "msdp send reaches the host")
