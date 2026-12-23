@@ -78,6 +78,7 @@ local host = {
     tree = function() return {} end, replayed = function() return false end,
     supports = { add = rec("supports.add"), remove = rec("supports.remove") } },
   msdp = { on = rec("msdp.on", 1), off = rec("msdp.off"), get = function(n) return { n = n } end, send = rec("msdp.send") },
+  pkg = { settings = setmetatable({ open = rec("pkg.settings.open", true) }, { __call = function() return {} end }) },
   events = { on = rec("events.on", 1), off = rec("events.off") },
   perm = { has = function(c) return c == "ok" end, request = function(c, _, cb) if cb then cb(c == "ok") return end return c == "ok" end },
   worlds = { list = function() return { { name = "w" } } end, get = function(n) return { name = n } end,
@@ -94,7 +95,7 @@ local cairn = H.load(host)
 -- the names exist
 for _, n in ipairs({ "client", "fs", "store", "game", "command", "overlay", "scope", "native", "svg", "triggers", "line",
   "session", "sessions", "gmcp", "events", "perm", "worlds", "screens", "bar", "menu", "arrangement", "exec", "dialog",
-  "target", "raw", "msdp", "log", "timer" }) do
+  "target", "raw", "msdp", "pkg", "log", "timer" }) do
   ok(cairn[n] ~= nil, "cairn." .. n .. " exists")
 end
 
@@ -153,6 +154,8 @@ ok(cairn.raw() ~= nil, "raw")
 eq(cairn.msdp.get("X").n, "X", "msdp get")
 cairn.msdp.send("A", 1)
 eq(calls[#calls][2], "A", "msdp send reaches the host")
+ok(cairn.pkg.settings.open("quickbar") == true, "pkg.settings.open returns true")
+eq(calls[#calls][2], "quickbar", "pkg.settings.open reaches the host")
 for _, a in ipairs({ "store", "triggers", "gmcp", "msdp", "events", "session", "perm", "worlds", "screens", "bar", "menu",
   "arrangement", "exec", "dialog", "target" }) do
   ok(cairn.client.can(a), "can " .. a)
