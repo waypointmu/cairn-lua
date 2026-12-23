@@ -46,6 +46,8 @@ ok(code(function() bare.client.on("drop", function() end) end) == "UNSUPPORTED",
 ok(code(function() bare.scope({}) end) == "UNSUPPORTED", "containment is never pretended")
 ok(bare.scope({ contain = false }).contained == false, "an uncontained scope exists")
 
+ok(code(function() bare.gmcp.send("Comm.Channel.List") end) == "UNSUPPORTED", "gmcp.send raises without a host")
+
 -- A WaypointMU with them.
 local rules, seq, sent, logged = {}, 0, {}, {}
 local function add(rule)
@@ -77,7 +79,15 @@ local function count()
   return n
 end
 
+local gmcpSent = {}
+host.gmcp = { send = function(name, data) gmcpSent[#gmcpSent + 1] = { name, data } end }
 local cairn = H.load(host)
+cairn.gmcp.send("Comm.Channel.List")
+cairn.gmcp.send("Comm.Channel.Redirect", { channel = "x" })
+ok(#gmcpSent == 2 and gmcpSent[1][1] == "Comm.Channel.List" and gmcpSent[1][2] == nil
+  and gmcpSent[2][1] == "Comm.Channel.Redirect" and gmcpSent[2][2].channel == "x", "gmcp.send forwards name and data")
+host.gmcp = nil
+cairn = H.load(host)
 cairn.log("warn", "careful")
 ok(logged[1] == "warn careful", "wpmu.log as a function: " .. tostring(logged[1]))
 ok(cairn.client.can("lines") and cairn.client.can("timers") and cairn.client.can("commands"), "abilities appear")

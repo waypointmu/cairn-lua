@@ -31,7 +31,7 @@ The same names and meanings are in cairn-js ([docs/services.md](../../cairn-js/d
 | `cairn.store.get/set/delete/keys` | the package's key/value store; an optional last argument is a callback |
 | `cairn.triggers.add/remove/enable`, `cairn.line.text/gag` | triggers, aliases and the line being handled |
 | `cairn.session.*`, `cairn.sessions.*` | game type, character, capture; other worlds' sessions |
-| `cairn.gmcp.on/off/get/tree/replayed`, `.supports.add/remove` | GMCP |
+| `cairn.gmcp.on/off/get/tree/replayed/send`, `.supports.add/remove` | GMCP |
 | `cairn.msdp.on/off/get/send` | MSDP variables |
 | `cairn.pkg.settings.open(id?)` | pops up a package's settings dialog |
 | `cairn.events.on/off`, `cairn.perm.has/request` | the client's event bus, permissions |
