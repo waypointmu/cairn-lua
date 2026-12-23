@@ -153,7 +153,7 @@
         ],
         "props": {
          "label": "Hh",
-         "role": "widget log"
+         "role": "widget chat"
         },
         "widget": "stack"
        }

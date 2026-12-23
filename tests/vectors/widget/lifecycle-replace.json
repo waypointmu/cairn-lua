@@ -139,7 +139,7 @@
         ],
         "props": {
          "label": "First",
-         "role": "widget log"
+         "role": "widget chat"
         },
         "widget": "stack"
        }
@@ -270,7 +270,7 @@
         ],
         "props": {
          "label": "First",
-         "role": "widget log"
+         "role": "widget chat"
         },
         "widget": "stack"
        }
@@ -430,7 +430,7 @@
         ],
         "props": {
          "label": "Second",
-         "role": "widget log"
+         "role": "widget chat"
         },
         "widget": "stack"
        }
@@ -561,7 +561,7 @@
         ],
         "props": {
          "label": "Second",
-         "role": "widget log"
+         "role": "widget chat"
         },
         "widget": "stack"
        }

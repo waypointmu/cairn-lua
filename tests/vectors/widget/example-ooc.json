@@ -77,7 +77,7 @@
         ],
         "props": {
          "label": "OOC",
-         "role": "widget log"
+         "role": "widget chat"
         },
         "widget": "stack"
        }
@@ -180,7 +180,7 @@
         ],
         "props": {
          "label": "OOC",
-         "role": "widget log"
+         "role": "widget chat"
         },
         "widget": "stack"
        }

@@ -86,7 +86,7 @@
         ],
         "props": {
          "label": "Reloaded",
-         "role": "widget text"
+         "role": "widget chat"
         },
         "widget": "stack"
        }

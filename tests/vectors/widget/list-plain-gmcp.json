@@ -70,7 +70,6 @@
           ],
           "props": {
            "label": "Targets",
-           "role": "members",
            "rows": []
           },
           "widget": "list"
@@ -89,7 +88,7 @@
         ],
         "props": {
          "label": "Targets",
-         "role": "widget list"
+         "role": "widget chat"
         },
         "widget": "stack"
        }
@@ -175,7 +174,6 @@
           ],
           "props": {
            "label": "Targets",
-           "role": "members",
            "rows": []
           },
           "widget": "list"
@@ -194,7 +192,7 @@
         ],
         "props": {
          "label": "Targets",
-         "role": "widget list"
+         "role": "widget chat"
         },
         "widget": "stack"
        }

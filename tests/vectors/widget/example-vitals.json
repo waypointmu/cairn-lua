@@ -121,7 +121,7 @@
         ],
         "props": {
          "label": "Vitals",
-         "role": "widget bars"
+         "role": "widget chat"
         },
         "widget": "stack"
        }

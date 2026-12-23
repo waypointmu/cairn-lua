@@ -95,7 +95,7 @@
         ],
         "props": {
          "label": "HP line",
-         "role": "widget text"
+         "role": "widget chat"
         },
         "widget": "stack"
        }
@@ -197,7 +197,7 @@
         ],
         "props": {
          "label": "HP line",
-         "role": "widget text"
+         "role": "widget chat"
         },
         "widget": "stack"
        }

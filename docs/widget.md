@@ -35,7 +35,7 @@ local cairn = require("cairn")
 | `dock` | `"left"`, `"right"` (default), `"top"`, `"bottom"` or `"float"`. |
 | `tab` | a tab group name: the window joins the tabs of that group instead of docking on its own. |
 | `size` | `{w, h}` as lengths, such as `{w = "26%", h = "30%"}` (default for a dock) or `{w = "30%", h = "30%"}` (float). |
-| `role` | the style role of the widget (lower-case letters, digits, `-`); default: the kind. |
+| `role` | the style role of the widget (lower-case letters, digits, `-`); default: `chat`, the role the desktop renderer gives a body that fills its window (any other role is drawn as a band in the middle of the window, so change it only for a role your theme defines). |
 | `world` | the world it belongs to; default: the script's own world (`""`). |
 | `show` | `false` creates it closed (`w:show()` opens it). |
 | `description`, `icon`, `rules`, `settings`, `version` | what the widget manager shows (see WidgetInfo). |

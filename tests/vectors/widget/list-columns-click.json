@@ -111,7 +111,7 @@
         ],
         "props": {
          "label": "Who",
-         "role": "widget list"
+         "role": "widget chat"
         },
         "widget": "stack"
        }

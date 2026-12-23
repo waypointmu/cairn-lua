@@ -59,7 +59,7 @@ local function esc(s)
 end
 
 local function roleOf(kind, s)
-  local r = (s.role == nil or s.role == "") and kind or tostring(s.role)
+  local r = (s.role == nil or s.role == "") and "chat" or tostring(s.role)
   if not string.find(r, "^[a-z][a-z0-9%-]*$") then
     fail('role "' .. r .. '" is not a style role name (lower-case letters, digits, -)')
   end
@@ -95,7 +95,7 @@ local function widgetXml(kind, s)
   elseif kind == "list" then
     local cols = s.columns or {}
     if #cols == 0 then
-      add('      <list id="rows" weight="1" style="members" label="' .. esc(title) .. '" rows="{@' .. dn .. ':rows}"/>')
+      add('      <list id="rows" weight="1" label="' .. esc(title) .. '" rows="{@' .. dn .. ':rows}"/>')
     else
       add('      <table id="rows" weight="1" style="members" label="' .. esc(title) .. '" rows="{@' .. dn .. ':rows}" selectable="true">')
       for _, c in ipairs(cols) do

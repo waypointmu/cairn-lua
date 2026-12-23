@@ -125,7 +125,7 @@
         ],
         "props": {
          "label": "Quick",
-         "role": "widget buttons"
+         "role": "widget chat"
         },
         "widget": "stack"
        }
@@ -254,7 +254,7 @@
         ],
         "props": {
          "label": "side",
-         "role": "widget buttons"
+         "role": "widget chat"
         },
         "widget": "stack"
        }

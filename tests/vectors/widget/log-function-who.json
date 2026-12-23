@@ -101,7 +101,7 @@
         ],
         "props": {
          "label": "Says",
-         "role": "widget log"
+         "role": "widget chat"
         },
         "widget": "stack"
        }
@@ -204,7 +204,7 @@
         ],
         "props": {
          "label": "Says",
-         "role": "widget log"
+         "role": "widget chat"
         },
         "widget": "stack"
        }
@@ -344,7 +344,7 @@
         ],
         "props": {
          "label": "Marks",
-         "role": "widget log"
+         "role": "widget chat"
         },
         "widget": "stack"
        }
@@ -447,7 +447,7 @@
         ],
         "props": {
          "label": "Marks",
-         "role": "widget log"
+         "role": "widget chat"
         },
         "widget": "stack"
        }

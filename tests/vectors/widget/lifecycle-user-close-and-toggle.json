@@ -133,7 +133,7 @@
         ],
         "props": {
          "label": "T",
-         "role": "widget text"
+         "role": "widget chat"
         },
         "widget": "stack"
        }
@@ -331,7 +331,7 @@
         ],
         "props": {
          "label": "T",
-         "role": "widget text"
+         "role": "widget chat"
         },
         "widget": "stack"
        }
@@ -530,7 +530,7 @@
         ],
         "props": {
          "label": "T",
-         "role": "widget text"
+         "role": "widget chat"
         },
         "widget": "stack"
        }

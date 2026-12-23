@@ -104,7 +104,7 @@
         ],
         "props": {
          "label": "Comms",
-         "role": "widget log"
+         "role": "widget chat"
         },
         "widget": "stack"
        }
@@ -227,7 +227,7 @@
         ],
         "props": {
          "label": "Comms",
-         "role": "widget log"
+         "role": "widget chat"
         },
         "widget": "stack"
        }

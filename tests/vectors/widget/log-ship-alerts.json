@@ -135,7 +135,7 @@
         ],
         "props": {
          "label": "Ship Alerts",
-         "role": "widget log"
+         "role": "widget chat"
         },
         "widget": "stack"
        }
@@ -266,7 +266,7 @@
         ],
         "props": {
          "label": "Ship Alerts",
-         "role": "widget log"
+         "role": "widget chat"
         },
         "widget": "stack"
        }
