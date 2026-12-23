@@ -1,0 +1,494 @@
+{
+ "name": "bars-vitals",
+ "registrar": true,
+ "steps": [
+  {
+   "make": [
+    "bars",
+    {
+     "id": "my-vitals",
+     "title": "Vitals",
+     "dock": "left",
+     "gmcp": "Char.Vitals",
+     "bars": [
+      {
+       "id": "hp",
+       "label": "HP",
+       "value": "hp",
+       "max": "maxhp"
+      },
+      {
+       "id": "mana",
+       "label": "Mana",
+       "colour": "mana",
+       "value": "mana",
+       "max": "maxmana"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "gmcp": {
+    "name": "Char.Vitals",
+    "value": {
+     "hp": 420,
+     "maxhp": 500,
+     "mana": 30,
+     "maxmana": 80
+    }
+   }
+  },
+  {
+   "call": [
+    "set",
+    "hp",
+    400,
+    500
+   ]
+  },
+  {
+   "call": [
+    "set",
+    "mana",
+    10
+   ]
+  },
+  {
+   "call": [
+    "set",
+    "nope",
+    1
+   ]
+  }
+ ],
+ "expect": [
+  {
+   "n": 1,
+   "op": "step"
+  },
+  {
+   "info": {
+    "builtIn": false,
+    "createdBy": "you",
+    "description": "",
+    "dock": "left",
+    "icon": "",
+    "id": "my-vitals",
+    "installed": true,
+    "kind": "bars",
+    "name": "Vitals",
+    "on": false,
+    "onAll": false,
+    "owner": "script",
+    "package": "",
+    "region": "left",
+    "rules": {},
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "source": "script",
+    "title": "Vitals",
+    "version": "",
+    "world": ""
+   },
+   "op": "register"
+  },
+  {
+   "name": "Char.Vitals",
+   "op": "gmcp.on"
+  },
+  {
+   "id": "my-vitals",
+   "op": "change",
+   "type": "add"
+  },
+  {
+   "op": "data.set",
+   "path": "CW_my-vitals",
+   "value": {
+    "bars": {
+     "hp": {
+      "max": 100,
+      "value": 0
+     },
+     "mana": {
+      "max": 100,
+      "value": 0
+     }
+    }
+   }
+  },
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "children": [
+           {
+            "bind": {
+             "max": "data:CW_my-vitals.bars.hp.max",
+             "value": "data:CW_my-vitals.bars.hp.value"
+            },
+            "id": "cw-my-vitals:bar-hp",
+            "on": [
+             "change",
+             "hide",
+             "show"
+            ],
+            "props": {
+             "text": "HP",
+             "value": 0
+            },
+            "widget": "gauge"
+           },
+           {
+            "bind": {
+             "max": "data:CW_my-vitals.bars.mana.max",
+             "value": "data:CW_my-vitals.bars.mana.value"
+            },
+            "id": "cw-my-vitals:bar-mana",
+            "on": [
+             "change",
+             "hide",
+             "show"
+            ],
+            "props": {
+             "role": "mana",
+             "text": "Mana",
+             "value": 0
+            },
+            "widget": "gauge"
+           }
+          ],
+          "id": "cw-my-vitals:bars",
+          "layout": {
+           "dir": "col",
+           "gap": "4px"
+          },
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "role": "meters"
+          },
+          "widget": "stack"
+         }
+        ],
+        "id": "cw-my-vitals:body",
+        "layout": {
+         "dir": "col",
+         "gap": "6px",
+         "weight": 1
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "props": {
+         "label": "Vitals",
+         "role": "widget chat"
+        },
+        "widget": "stack"
+       }
+      ],
+      "id": "cw-my-vitals",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:widget.my-vitals",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window",
+   "spec": {
+    "dock": "left",
+    "id": "widget.my-vitals",
+    "label": "Vitals",
+    "role": "bars",
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "surface": "dock",
+    "title": "Vitals"
+   }
+  },
+  {
+   "info": {
+    "builtIn": false,
+    "createdBy": "you",
+    "description": "",
+    "dock": "left",
+    "icon": "",
+    "id": "my-vitals",
+    "installed": true,
+    "kind": "bars",
+    "name": "Vitals",
+    "on": true,
+    "onAll": false,
+    "owner": "script",
+    "package": "",
+    "region": "left",
+    "rules": {},
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "source": "script",
+    "title": "Vitals",
+    "version": "",
+    "world": ""
+   },
+   "op": "update"
+  },
+  {
+   "id": "my-vitals",
+   "op": "change",
+   "type": "show"
+  },
+  {
+   "n": 2,
+   "op": "step"
+  },
+  {
+   "id": "widget.my-vitals",
+   "name": "close",
+   "op": "wm.op"
+  },
+  {
+   "op": "data.set",
+   "path": "CW_my-vitals",
+   "value": {
+    "bars": {
+     "hp": {
+      "max": 100,
+      "value": 0
+     },
+     "mana": {
+      "max": 100,
+      "value": 0
+     }
+    }
+   }
+  },
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "children": [
+           {
+            "bind": {
+             "max": "data:CW_my-vitals.bars.hp.max",
+             "value": "data:CW_my-vitals.bars.hp.value"
+            },
+            "id": "cw-my-vitals:bar-hp",
+            "on": [
+             "change",
+             "hide",
+             "show"
+            ],
+            "props": {
+             "text": "HP",
+             "value": 0
+            },
+            "widget": "gauge"
+           },
+           {
+            "bind": {
+             "max": "data:CW_my-vitals.bars.mana.max",
+             "value": "data:CW_my-vitals.bars.mana.value"
+            },
+            "id": "cw-my-vitals:bar-mana",
+            "on": [
+             "change",
+             "hide",
+             "show"
+            ],
+            "props": {
+             "role": "mana",
+             "text": "Mana",
+             "value": 0
+            },
+            "widget": "gauge"
+           }
+          ],
+          "id": "cw-my-vitals:bars",
+          "layout": {
+           "dir": "col",
+           "gap": "4px"
+          },
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "role": "meters"
+          },
+          "widget": "stack"
+         }
+        ],
+        "id": "cw-my-vitals:body",
+        "layout": {
+         "dir": "col",
+         "gap": "6px",
+         "weight": 1
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "props": {
+         "label": "Vitals",
+         "role": "widget chat"
+        },
+        "widget": "stack"
+       }
+      ],
+      "id": "cw-my-vitals",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:widget.my-vitals",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window",
+   "spec": {
+    "dock": "left",
+    "id": "widget.my-vitals",
+    "label": "Vitals",
+    "role": "bars",
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "surface": "dock",
+    "title": "Vitals"
+   }
+  },
+  {
+   "op": "data.set",
+   "path": "CW_my-vitals",
+   "value": {
+    "bars": {
+     "hp": {
+      "max": 500,
+      "value": 420
+     },
+     "mana": {
+      "max": 100,
+      "value": 0
+     }
+    }
+   }
+  },
+  {
+   "op": "data.set",
+   "path": "CW_my-vitals",
+   "value": {
+    "bars": {
+     "hp": {
+      "max": 500,
+      "value": 420
+     },
+     "mana": {
+      "max": 80,
+      "value": 30
+     }
+    }
+   }
+  },
+  {
+   "n": 3,
+   "op": "step"
+  },
+  {
+   "op": "data.set",
+   "path": "CW_my-vitals",
+   "value": {
+    "bars": {
+     "hp": {
+      "max": 500,
+      "value": 400
+     },
+     "mana": {
+      "max": 80,
+      "value": 30
+     }
+    }
+   }
+  },
+  {
+   "n": 4,
+   "op": "step"
+  },
+  {
+   "op": "data.set",
+   "path": "CW_my-vitals",
+   "value": {
+    "bars": {
+     "hp": {
+      "max": 500,
+      "value": 400
+     },
+     "mana": {
+      "max": 80,
+      "value": 10
+     }
+    }
+   }
+  },
+  {
+   "n": 5,
+   "op": "step"
+  },
+  {
+   "code": "BAD_OPTION",
+   "op": "error"
+  }
+ ]
+}

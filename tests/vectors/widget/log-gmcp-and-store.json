@@ -1,0 +1,426 @@
+{
+ "name": "log-gmcp-and-store",
+ "store": {
+  "chatlog": [
+   "old line"
+  ]
+ },
+ "steps": [
+  {
+   "make": [
+    "log",
+    {
+     "id": "comm",
+     "title": "Comms",
+     "dock": "float",
+     "gmcp": {
+      "name": "Comm.Channel.Text",
+      "format": "lines"
+     },
+     "store": "chatlog"
+    }
+   ]
+  },
+  {
+   "gmcp": {
+    "name": "Comm.Channel.Text",
+    "value": {
+     "names": [
+      "a",
+      "b"
+     ]
+    }
+   }
+  },
+  {
+   "call": [
+    "add",
+    "by hand"
+   ]
+  }
+ ],
+ "expect": [
+  {
+   "n": 1,
+   "op": "step"
+  },
+  {
+   "name": "Comm.Channel.Text",
+   "op": "gmcp.on"
+  },
+  {
+   "key": "chatlog",
+   "op": "store.get"
+  },
+  {
+   "id": "comm",
+   "op": "change",
+   "type": "add"
+  },
+  {
+   "op": "data.set",
+   "path": "CW_comm",
+   "value": {
+    "rows": []
+   }
+  },
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "bind": {
+           "rows": "data:CW_comm.rows"
+          },
+          "id": "cw-comm:lines",
+          "layout": {
+           "weight": 1
+          },
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "label": "Comms",
+           "role": "messages"
+          },
+          "widget": "console"
+         }
+        ],
+        "id": "cw-comm:body",
+        "layout": {
+         "dir": "col",
+         "gap": "6px",
+         "weight": 1
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "props": {
+         "label": "Comms",
+         "role": "widget chat"
+        },
+        "widget": "stack"
+       }
+      ],
+      "id": "cw-comm",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:widget.comm",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window",
+   "spec": {
+    "id": "widget.comm",
+    "label": "Comms",
+    "role": "log",
+    "size": {
+     "h": "30%",
+     "w": "30%"
+    },
+    "surface": "float",
+    "title": "Comms"
+   }
+  },
+  {
+   "id": "comm",
+   "op": "change",
+   "type": "show"
+  },
+  {
+   "op": "data.set",
+   "path": "CW_comm",
+   "value": {
+    "rows": [
+     {
+      "before": "",
+      "text": "old line",
+      "time": "",
+      "who": ""
+     }
+    ]
+   }
+  },
+  {
+   "n": 2,
+   "op": "step"
+  },
+  {
+   "id": "widget.comm",
+   "name": "close",
+   "op": "wm.op"
+  },
+  {
+   "op": "data.set",
+   "path": "CW_comm",
+   "value": {
+    "rows": [
+     {
+      "before": "",
+      "text": "old line",
+      "time": "",
+      "who": ""
+     }
+    ]
+   }
+  },
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "bind": {
+           "rows": "data:CW_comm.rows"
+          },
+          "id": "cw-comm:lines",
+          "layout": {
+           "weight": 1
+          },
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "label": "Comms",
+           "role": "messages"
+          },
+          "widget": "console"
+         }
+        ],
+        "id": "cw-comm:body",
+        "layout": {
+         "dir": "col",
+         "gap": "6px",
+         "weight": 1
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "props": {
+         "label": "Comms",
+         "role": "widget chat"
+        },
+        "widget": "stack"
+       }
+      ],
+      "id": "cw-comm",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:widget.comm",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window",
+   "spec": {
+    "id": "widget.comm",
+    "label": "Comms",
+    "role": "log",
+    "size": {
+     "h": "30%",
+     "w": "30%"
+    },
+    "surface": "float",
+    "title": "Comms"
+   }
+  },
+  {
+   "op": "data.set",
+   "path": "CW_comm",
+   "value": {
+    "rows": [
+     {
+      "before": "",
+      "text": "old line",
+      "time": "",
+      "who": ""
+     },
+     {
+      "before": "",
+      "text": "seen a",
+      "time": "",
+      "who": ""
+     }
+    ]
+   }
+  },
+  {
+   "key": "chatlog",
+   "op": "store.set",
+   "value": [
+    {
+     "before": "",
+     "text": "old line",
+     "time": "",
+     "who": ""
+    },
+    {
+     "before": "",
+     "text": "seen a",
+     "time": "",
+     "who": ""
+    }
+   ]
+  },
+  {
+   "op": "data.set",
+   "path": "CW_comm",
+   "value": {
+    "rows": [
+     {
+      "before": "",
+      "text": "old line",
+      "time": "",
+      "who": ""
+     },
+     {
+      "before": "",
+      "text": "seen a",
+      "time": "",
+      "who": ""
+     },
+     {
+      "before": "",
+      "text": "seen b",
+      "time": "",
+      "who": ""
+     }
+    ]
+   }
+  },
+  {
+   "key": "chatlog",
+   "op": "store.set",
+   "value": [
+    {
+     "before": "",
+     "text": "old line",
+     "time": "",
+     "who": ""
+    },
+    {
+     "before": "",
+     "text": "seen a",
+     "time": "",
+     "who": ""
+    },
+    {
+     "before": "",
+     "text": "seen b",
+     "time": "",
+     "who": ""
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "op": "step"
+  },
+  {
+   "op": "data.set",
+   "path": "CW_comm",
+   "value": {
+    "rows": [
+     {
+      "before": "",
+      "text": "old line",
+      "time": "",
+      "who": ""
+     },
+     {
+      "before": "",
+      "text": "seen a",
+      "time": "",
+      "who": ""
+     },
+     {
+      "before": "",
+      "text": "seen b",
+      "time": "",
+      "who": ""
+     },
+     {
+      "before": "",
+      "text": "by hand",
+      "time": "",
+      "who": ""
+     }
+    ]
+   }
+  },
+  {
+   "key": "chatlog",
+   "op": "store.set",
+   "value": [
+    {
+     "before": "",
+     "text": "old line",
+     "time": "",
+     "who": ""
+    },
+    {
+     "before": "",
+     "text": "seen a",
+     "time": "",
+     "who": ""
+    },
+    {
+     "before": "",
+     "text": "seen b",
+     "time": "",
+     "who": ""
+    },
+    {
+     "before": "",
+     "text": "by hand",
+     "time": "",
+     "who": ""
+    }
+   ]
+  }
+ ]
+}

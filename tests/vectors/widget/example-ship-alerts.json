@@ -1,0 +1,281 @@
+{
+ "name": "example-ship-alerts",
+ "steps": [
+  {
+   "script": {
+    "js": "cairn.widget.log({ id: \"ship-alerts\", title: \"Ship Alerts\", dock: \"right\",\n                  match: [\"alert\", \"battle stations\", \"condition green\"] });",
+    "lua": "cairn.widget.log{ id = \"ship-alerts\", title = \"Ship Alerts\", dock = \"right\",\n                  match = {\"alert\", \"battle stations\", \"condition green\"} }"
+   }
+  },
+  {
+   "line": "Red alert!"
+  },
+  {
+   "line": "Condition GREEN"
+  },
+  {
+   "line": "chatter"
+  },
+  {
+   "all": true
+  }
+ ],
+ "expect": [
+  {
+   "n": 1,
+   "op": "step"
+  },
+  {
+   "op": "line.listen"
+  },
+  {
+   "id": "ship-alerts",
+   "op": "change",
+   "type": "add"
+  },
+  {
+   "op": "data.set",
+   "path": "CW_ship-alerts",
+   "value": {
+    "rows": []
+   }
+  },
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "bind": {
+           "rows": "data:CW_ship-alerts.rows"
+          },
+          "id": "cw-ship-alerts:lines",
+          "layout": {
+           "weight": 1
+          },
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "label": "Ship Alerts",
+           "role": "messages"
+          },
+          "widget": "console"
+         }
+        ],
+        "id": "cw-ship-alerts:body",
+        "layout": {
+         "dir": "col",
+         "gap": "6px",
+         "weight": 1
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "props": {
+         "label": "Ship Alerts",
+         "role": "widget chat"
+        },
+        "widget": "stack"
+       }
+      ],
+      "id": "cw-ship-alerts",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:widget.ship-alerts",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window",
+   "spec": {
+    "dock": "right",
+    "id": "widget.ship-alerts",
+    "label": "Ship Alerts",
+    "role": "log",
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "surface": "dock",
+    "title": "Ship Alerts"
+   }
+  },
+  {
+   "id": "ship-alerts",
+   "op": "change",
+   "type": "show"
+  },
+  {
+   "n": 2,
+   "op": "step"
+  },
+  {
+   "id": "widget.ship-alerts",
+   "name": "close",
+   "op": "wm.op"
+  },
+  {
+   "op": "data.set",
+   "path": "CW_ship-alerts",
+   "value": {
+    "rows": []
+   }
+  },
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "bind": {
+           "rows": "data:CW_ship-alerts.rows"
+          },
+          "id": "cw-ship-alerts:lines",
+          "layout": {
+           "weight": 1
+          },
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "label": "Ship Alerts",
+           "role": "messages"
+          },
+          "widget": "console"
+         }
+        ],
+        "id": "cw-ship-alerts:body",
+        "layout": {
+         "dir": "col",
+         "gap": "6px",
+         "weight": 1
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "props": {
+         "label": "Ship Alerts",
+         "role": "widget chat"
+        },
+        "widget": "stack"
+       }
+      ],
+      "id": "cw-ship-alerts",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:widget.ship-alerts",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window",
+   "spec": {
+    "dock": "right",
+    "id": "widget.ship-alerts",
+    "label": "Ship Alerts",
+    "role": "log",
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "surface": "dock",
+    "title": "Ship Alerts"
+   }
+  },
+  {
+   "op": "data.set",
+   "path": "CW_ship-alerts",
+   "value": {
+    "rows": [
+     {
+      "before": "",
+      "text": "Red alert!",
+      "time": "",
+      "who": ""
+     }
+    ]
+   }
+  },
+  {
+   "n": 3,
+   "op": "step"
+  },
+  {
+   "op": "data.set",
+   "path": "CW_ship-alerts",
+   "value": {
+    "rows": [
+     {
+      "before": "",
+      "text": "Red alert!",
+      "time": "",
+      "who": ""
+     },
+     {
+      "before": "",
+      "text": "Condition GREEN",
+      "time": "",
+      "who": ""
+     }
+    ]
+   }
+  },
+  {
+   "n": 4,
+   "op": "step"
+  },
+  {
+   "n": 5,
+   "op": "step"
+  },
+  {
+   "list": [
+    "ship-alerts"
+   ],
+   "op": "all"
+  }
+ ]
+}

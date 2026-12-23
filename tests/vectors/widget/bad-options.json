@@ -1,0 +1,68 @@
+{
+ "name": "bad-options",
+ "steps": [
+  {
+   "make": [
+    "log",
+    {
+     "title": "no id"
+    }
+   ]
+  },
+  {
+   "make": [
+    "log",
+    {
+     "id": "x",
+     "dock": "middle"
+    }
+   ]
+  },
+  {
+   "make": [
+    "text",
+    {
+     "id": "y",
+     "timer": 1000
+    }
+   ]
+  },
+  {
+   "all": true
+  }
+ ],
+ "expect": [
+  {
+   "n": 1,
+   "op": "step"
+  },
+  {
+   "code": "BAD_OPTION",
+   "op": "error"
+  },
+  {
+   "n": 2,
+   "op": "step"
+  },
+  {
+   "code": "BAD_OPTION",
+   "op": "error"
+  },
+  {
+   "n": 3,
+   "op": "step"
+  },
+  {
+   "code": "BAD_OPTION",
+   "op": "error"
+  },
+  {
+   "n": 4,
+   "op": "step"
+  },
+  {
+   "list": [],
+   "op": "all"
+  }
+ ]
+}

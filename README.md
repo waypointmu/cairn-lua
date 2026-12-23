@@ -1,6 +1,6 @@
 # cairn-lua
 
-Version 0.9.13 (`cairn.version`).
+Version 0.9.14 (`cairn.version`).
 
 The cairn UI library for Lua: windows, screens, themes, widgets, containers and workspaces, for a
 host that provides the cairn ABI. It is the Lua twin of cairn-js, with the same public names, plus
@@ -11,6 +11,7 @@ host that provides the cairn ABI. It is the Lua twin of cairn-js, with the same 
       cairn.Label({ text = "Hello" }))
     w.title = "Renamed"
 
+- `cairn.widget` builds a widget in a few lines (`docs/widget.md`): `cairn.widget.log{ id = "ooc", match = "^%[OOC%]" }`; tested by `tests/widget.lua` against the vectors shared with cairn-js.
 - `src/` is the library, one module per cairn-js module. It is host-neutral and reads the host
   only through the table `abi` (`src/host.lua`).
 - `hosts/` holds one host ABI file per host, named `cairn.<host>.lua`. `cairn.wpmu.lua` is

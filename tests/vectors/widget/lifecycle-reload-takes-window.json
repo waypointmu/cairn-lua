@@ -1,0 +1,147 @@
+{
+ "name": "lifecycle-reload-takes-window",
+ "preTaken": [
+  "widget.rl"
+ ],
+ "steps": [
+  {
+   "make": [
+    "text",
+    {
+     "id": "rl",
+     "title": "Reloaded",
+     "text": "back"
+    }
+   ]
+  },
+  {
+   "all": true
+  }
+ ],
+ "expect": [
+  {
+   "n": 1,
+   "op": "step"
+  },
+  {
+   "id": "rl",
+   "op": "change",
+   "type": "add"
+  },
+  {
+   "op": "data.set",
+   "path": "CW_rl",
+   "value": {
+    "text": "back"
+   }
+  },
+  {
+   "id": "widget.rl",
+   "name": "close",
+   "op": "wm.op"
+  },
+  {
+   "op": "data.set",
+   "path": "CW_rl",
+   "value": {
+    "text": "back"
+   }
+  },
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "bind": {
+           "text": "data:CW_rl.text"
+          },
+          "id": "cw-rl:text",
+          "layout": {
+           "weight": 1
+          },
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "label": "Reloaded"
+          },
+          "widget": "label"
+         }
+        ],
+        "id": "cw-rl:body",
+        "layout": {
+         "dir": "col",
+         "gap": "6px",
+         "weight": 1
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "props": {
+         "label": "Reloaded",
+         "role": "widget chat"
+        },
+        "widget": "stack"
+       }
+      ],
+      "id": "cw-rl",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:widget.rl",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window",
+   "spec": {
+    "dock": "right",
+    "id": "widget.rl",
+    "label": "Reloaded",
+    "role": "text",
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "surface": "dock",
+    "title": "Reloaded"
+   }
+  },
+  {
+   "id": "rl",
+   "op": "change",
+   "type": "show"
+  },
+  {
+   "n": 2,
+   "op": "step"
+  },
+  {
+   "list": [
+    "rl"
+   ],
+   "op": "all"
+  }
+ ]
+}

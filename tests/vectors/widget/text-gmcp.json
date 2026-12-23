@@ -1,0 +1,293 @@
+{
+ "name": "text-gmcp",
+ "steps": [
+  {
+   "make": [
+    "text",
+    {
+     "id": "hpline",
+     "title": "HP line",
+     "dock": "top",
+     "text": "waiting",
+     "gmcp": {
+      "name": "Char.Vitals",
+      "format": "hpline"
+     }
+    }
+   ]
+  },
+  {
+   "gmcp": {
+    "name": "Char.Vitals",
+    "value": {
+     "hp": 5,
+     "maxhp": 9
+    }
+   }
+  },
+  {
+   "call": [
+    "set",
+    "manual"
+   ]
+  },
+  {
+   "info": true
+  }
+ ],
+ "expect": [
+  {
+   "n": 1,
+   "op": "step"
+  },
+  {
+   "name": "Char.Vitals",
+   "op": "gmcp.on"
+  },
+  {
+   "id": "hpline",
+   "op": "change",
+   "type": "add"
+  },
+  {
+   "op": "data.set",
+   "path": "CW_hpline",
+   "value": {
+    "text": "waiting"
+   }
+  },
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "bind": {
+           "text": "data:CW_hpline.text"
+          },
+          "id": "cw-hpline:text",
+          "layout": {
+           "weight": 1
+          },
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "label": "HP line"
+          },
+          "widget": "label"
+         }
+        ],
+        "id": "cw-hpline:body",
+        "layout": {
+         "dir": "col",
+         "gap": "6px",
+         "weight": 1
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "props": {
+         "label": "HP line",
+         "role": "widget chat"
+        },
+        "widget": "stack"
+       }
+      ],
+      "id": "cw-hpline",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:widget.hpline",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window",
+   "spec": {
+    "dock": "top",
+    "id": "widget.hpline",
+    "label": "HP line",
+    "role": "text",
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "surface": "dock",
+    "title": "HP line"
+   }
+  },
+  {
+   "id": "hpline",
+   "op": "change",
+   "type": "show"
+  },
+  {
+   "n": 2,
+   "op": "step"
+  },
+  {
+   "id": "widget.hpline",
+   "name": "close",
+   "op": "wm.op"
+  },
+  {
+   "op": "data.set",
+   "path": "CW_hpline",
+   "value": {
+    "text": "waiting"
+   }
+  },
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "bind": {
+           "text": "data:CW_hpline.text"
+          },
+          "id": "cw-hpline:text",
+          "layout": {
+           "weight": 1
+          },
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "label": "HP line"
+          },
+          "widget": "label"
+         }
+        ],
+        "id": "cw-hpline:body",
+        "layout": {
+         "dir": "col",
+         "gap": "6px",
+         "weight": 1
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "props": {
+         "label": "HP line",
+         "role": "widget chat"
+        },
+        "widget": "stack"
+       }
+      ],
+      "id": "cw-hpline",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:widget.hpline",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window",
+   "spec": {
+    "dock": "top",
+    "id": "widget.hpline",
+    "label": "HP line",
+    "role": "text",
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "surface": "dock",
+    "title": "HP line"
+   }
+  },
+  {
+   "op": "data.set",
+   "path": "CW_hpline",
+   "value": {
+    "text": "HP 5/9"
+   }
+  },
+  {
+   "n": 3,
+   "op": "step"
+  },
+  {
+   "op": "data.set",
+   "path": "CW_hpline",
+   "value": {
+    "text": "manual"
+   }
+  },
+  {
+   "n": 4,
+   "op": "step"
+  },
+  {
+   "info": {
+    "builtIn": false,
+    "createdBy": "you",
+    "description": "",
+    "dock": "top",
+    "icon": "",
+    "id": "hpline",
+    "installed": true,
+    "kind": "text",
+    "name": "HP line",
+    "on": true,
+    "onAll": false,
+    "owner": "script",
+    "package": "",
+    "region": "top",
+    "rules": {},
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "source": "script",
+    "title": "HP line",
+    "version": "",
+    "world": ""
+   },
+   "op": "info"
+  }
+ ]
+}
