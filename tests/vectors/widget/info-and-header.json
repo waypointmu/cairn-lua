@@ -1,0 +1,394 @@
+{
+ "name": "info-and-header",
+ "registrar": true,
+ "steps": [
+  {
+   "make": [
+    "log",
+    {
+     "id": "h",
+     "title": "Hh",
+     "dock": "right",
+     "icon": "!",
+     "description": "Alerts",
+     "rules": {
+      "when": {
+       "kind": "game",
+       "values": [
+        "mush"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "info": true
+  },
+  {
+   "header": true
+  },
+  {
+   "call": [
+    "setInfo",
+    {
+     "title": "Renamed",
+     "description": "Other",
+     "icon": "?",
+     "rules": {
+      "never": {
+       "kind": "world",
+       "values": [
+        "w1"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "info": true
+  },
+  {
+   "header": true
+  },
+  {
+   "call": [
+    "setInfo",
+    {
+     "colour": "red"
+    }
+   ]
+  }
+ ],
+ "expect": [
+  {
+   "n": 1,
+   "op": "step"
+  },
+  {
+   "info": {
+    "builtIn": false,
+    "createdBy": "you",
+    "description": "Alerts",
+    "dock": "right",
+    "icon": "!",
+    "id": "h",
+    "installed": true,
+    "kind": "log",
+    "name": "Hh",
+    "on": false,
+    "onAll": false,
+    "owner": "script",
+    "package": "",
+    "region": "right",
+    "rules": {
+     "when": {
+      "kind": "game",
+      "values": [
+       "mush"
+      ]
+     }
+    },
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "source": "script",
+    "title": "Hh",
+    "version": "",
+    "world": ""
+   },
+   "op": "register"
+  },
+  {
+   "id": "h",
+   "op": "change",
+   "type": "add"
+  },
+  {
+   "op": "data.set",
+   "path": "CW_h",
+   "value": {
+    "rows": []
+   }
+  },
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "bind": {
+           "rows": "data:CW_h.rows"
+          },
+          "id": "cw-h:lines",
+          "layout": {
+           "weight": 1
+          },
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "label": "Hh",
+           "role": "messages"
+          },
+          "widget": "console"
+         }
+        ],
+        "id": "cw-h:body",
+        "layout": {
+         "dir": "col",
+         "gap": "6px",
+         "weight": 1
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "props": {
+         "label": "Hh",
+         "role": "widget log"
+        },
+        "widget": "stack"
+       }
+      ],
+      "id": "cw-h",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:widget.h",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window",
+   "spec": {
+    "dock": "right",
+    "id": "widget.h",
+    "label": "Hh",
+    "role": "log",
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "surface": "dock",
+    "title": "Hh"
+   }
+  },
+  {
+   "info": {
+    "builtIn": false,
+    "createdBy": "you",
+    "description": "Alerts",
+    "dock": "right",
+    "icon": "!",
+    "id": "h",
+    "installed": true,
+    "kind": "log",
+    "name": "Hh",
+    "on": true,
+    "onAll": false,
+    "owner": "script",
+    "package": "",
+    "region": "right",
+    "rules": {
+     "when": {
+      "kind": "game",
+      "values": [
+       "mush"
+      ]
+     }
+    },
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "source": "script",
+    "title": "Hh",
+    "version": "",
+    "world": ""
+   },
+   "op": "update"
+  },
+  {
+   "id": "h",
+   "op": "change",
+   "type": "show"
+  },
+  {
+   "n": 2,
+   "op": "step"
+  },
+  {
+   "info": {
+    "builtIn": false,
+    "createdBy": "you",
+    "description": "Alerts",
+    "dock": "right",
+    "icon": "!",
+    "id": "h",
+    "installed": true,
+    "kind": "log",
+    "name": "Hh",
+    "on": true,
+    "onAll": false,
+    "owner": "script",
+    "package": "",
+    "region": "right",
+    "rules": {
+     "when": {
+      "kind": "game",
+      "values": [
+       "mush"
+      ]
+     }
+    },
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "source": "script",
+    "title": "Hh",
+    "version": "",
+    "world": ""
+   },
+   "op": "info"
+  },
+  {
+   "n": 3,
+   "op": "step"
+  },
+  {
+   "op": "header",
+   "text": "@widget {\"icon\":\"!\",\"name\":\"Hh\",\"region\":\"right\",\"when\":{\"kind\":\"game\",\"values\":[\"mush\"]}}"
+  },
+  {
+   "n": 4,
+   "op": "step"
+  },
+  {
+   "id": "widget.h",
+   "name": "title",
+   "op": "wm.op"
+  },
+  {
+   "info": {
+    "builtIn": false,
+    "createdBy": "you",
+    "description": "Other",
+    "dock": "right",
+    "icon": "?",
+    "id": "h",
+    "installed": true,
+    "kind": "log",
+    "name": "Renamed",
+    "on": true,
+    "onAll": false,
+    "owner": "script",
+    "package": "",
+    "region": "right",
+    "rules": {
+     "never": {
+      "kind": "world",
+      "values": [
+       "w1"
+      ]
+     }
+    },
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "source": "script",
+    "title": "Renamed",
+    "version": "",
+    "world": ""
+   },
+   "op": "update"
+  },
+  {
+   "id": "h",
+   "op": "change",
+   "type": "info"
+  },
+  {
+   "op": "result",
+   "value": "self"
+  },
+  {
+   "n": 5,
+   "op": "step"
+  },
+  {
+   "info": {
+    "builtIn": false,
+    "createdBy": "you",
+    "description": "Other",
+    "dock": "right",
+    "icon": "?",
+    "id": "h",
+    "installed": true,
+    "kind": "log",
+    "name": "Renamed",
+    "on": true,
+    "onAll": false,
+    "owner": "script",
+    "package": "",
+    "region": "right",
+    "rules": {
+     "never": {
+      "kind": "world",
+      "values": [
+       "w1"
+      ]
+     }
+    },
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "source": "script",
+    "title": "Renamed",
+    "version": "",
+    "world": ""
+   },
+   "op": "info"
+  },
+  {
+   "n": 6,
+   "op": "step"
+  },
+  {
+   "op": "header",
+   "text": "@widget {\"icon\":\"?\",\"name\":\"Renamed\",\"never\":{\"kind\":\"world\",\"values\":[\"w1\"]},\"region\":\"right\"}"
+  },
+  {
+   "n": 7,
+   "op": "step"
+  },
+  {
+   "code": "BAD_OPTION",
+   "op": "error"
+  }
+ ]
+}

@@ -1,0 +1,256 @@
+{
+ "name": "list-plain-gmcp",
+ "steps": [
+  {
+   "make": [
+    "list",
+    {
+     "id": "targets",
+     "title": "Targets",
+     "gmcp": {
+      "name": "Room.Players",
+      "format": "rowsOf"
+     }
+    }
+   ]
+  },
+  {
+   "gmcp": {
+    "name": "Room.Players",
+    "value": {
+     "names": [
+      "x",
+      "y"
+     ]
+    }
+   }
+  }
+ ],
+ "expect": [
+  {
+   "n": 1,
+   "op": "step"
+  },
+  {
+   "name": "Room.Players",
+   "op": "gmcp.on"
+  },
+  {
+   "id": "targets",
+   "op": "change",
+   "type": "add"
+  },
+  {
+   "op": "data.set",
+   "path": "CW_targets",
+   "value": {
+    "rows": []
+   }
+  },
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "bind": {
+           "rows": "data:CW_targets.rows"
+          },
+          "id": "cw-targets:rows",
+          "layout": {
+           "weight": 1
+          },
+          "on": [
+           "change",
+           "hide",
+           "select",
+           "show"
+          ],
+          "props": {
+           "label": "Targets",
+           "role": "members",
+           "rows": []
+          },
+          "widget": "list"
+         }
+        ],
+        "id": "cw-targets:body",
+        "layout": {
+         "dir": "col",
+         "gap": "6px",
+         "weight": 1
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "props": {
+         "label": "Targets",
+         "role": "widget list"
+        },
+        "widget": "stack"
+       }
+      ],
+      "id": "cw-targets",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:widget.targets",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window",
+   "spec": {
+    "dock": "right",
+    "id": "widget.targets",
+    "label": "Targets",
+    "role": "list",
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "surface": "dock",
+    "title": "Targets"
+   }
+  },
+  {
+   "id": "targets",
+   "op": "change",
+   "type": "show"
+  },
+  {
+   "n": 2,
+   "op": "step"
+  },
+  {
+   "id": "widget.targets",
+   "name": "close",
+   "op": "wm.op"
+  },
+  {
+   "op": "data.set",
+   "path": "CW_targets",
+   "value": {
+    "rows": []
+   }
+  },
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "bind": {
+           "rows": "data:CW_targets.rows"
+          },
+          "id": "cw-targets:rows",
+          "layout": {
+           "weight": 1
+          },
+          "on": [
+           "change",
+           "hide",
+           "select",
+           "show"
+          ],
+          "props": {
+           "label": "Targets",
+           "role": "members",
+           "rows": []
+          },
+          "widget": "list"
+         }
+        ],
+        "id": "cw-targets:body",
+        "layout": {
+         "dir": "col",
+         "gap": "6px",
+         "weight": 1
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "props": {
+         "label": "Targets",
+         "role": "widget list"
+        },
+        "widget": "stack"
+       }
+      ],
+      "id": "cw-targets",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:widget.targets",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window",
+   "spec": {
+    "dock": "right",
+    "id": "widget.targets",
+    "label": "Targets",
+    "role": "list",
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "surface": "dock",
+    "title": "Targets"
+   }
+  },
+  {
+   "op": "data.set",
+   "path": "CW_targets",
+   "value": {
+    "rows": [
+     {
+      "kind": "name",
+      "text": "x"
+     },
+     {
+      "kind": "name",
+      "text": "y"
+     }
+    ]
+   }
+  }
+ ]
+}

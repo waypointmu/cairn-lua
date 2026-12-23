@@ -143,6 +143,17 @@ Keeps the line out of the main text.
 function M.line.gag()
 ```
 
+## `pkg`
+
+*value*
+
+The package manager's settings window (`wpmu.pkg.settings`).
+
+
+```lua
+M.pkg = { settings = {} }
+```
+
 ## `session`
 
 *value*
@@ -416,7 +427,7 @@ M.perm = {}
 
 ### `perm.has`
 
-Whether a capability is allowed now.
+Whether a capability is allowed now. False when the host cannot say (it has no `has`); `request` then asks.
 
 - `capability`: string The capability, such as "ui:bar".
 - Returns: boolean
@@ -724,6 +735,43 @@ Reads a file the player chose.
 
 ```lua
 function M.dialog.readFile(path, callback) return fnOf(abi.dialog, "readFile", "dialog.readFile", "dialog")(path, callback) end
+```
+
+### `dialog.form`
+
+Shows a form dialog (labelled with this package); `callback({button, values, cancelled})` is called when it closes
+(without a callback the call waits, in the script's own body). `spec`: {id, title, description, fields = {{id, kind, label,
+hint, help, value, options, min, max, pattern, required, disabled}}, buttons = {{id, label, default, cancel, keepOpen}},
+values, onChange = function(values, fieldId) -> {values, errors, fields, message}}. kind is text, password, number,
+textarea, check, choice, list, color, label, separator or button.
+
+- `spec`: table The form.
+- `callback`: function|nil Called with the result.
+- Returns: table The result, when no callback is given.
+
+```lua
+function M.dialog.form(spec, callback) return fnOf(abi.dialog, "form", "dialog.form", "dialog")(spec, callback) end
+```
+
+### `dialog.update_form`
+
+Updates an open form, named by its `spec.id`: {values, errors, fields, message}.
+
+- `id`: string The form's id.
+- `patch`: table The changes.
+
+```lua
+function M.dialog.update_form(id, patch) return fnOf(abi.dialog, "formUpdate", "dialog.update_form", "dialog")(id, patch) end
+```
+
+### `dialog.close_form`
+
+Closes an open form, named by its `spec.id`; its call answers as cancelled.
+
+- `id`: string The form's id.
+
+```lua
+function M.dialog.close_form(id) return fnOf(abi.dialog, "formClose", "dialog.close_form", "dialog")(id) end
 ```
 
 ### `dialog.raw`

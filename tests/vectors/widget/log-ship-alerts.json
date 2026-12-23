@@ -1,0 +1,429 @@
+{
+ "name": "log-ship-alerts",
+ "registrar": true,
+ "steps": [
+  {
+   "make": [
+    "log",
+    {
+     "id": "ship-alerts",
+     "title": "Ship Alerts",
+     "dock": "right",
+     "match": {
+      "words": [
+       "alert",
+       "battle stations",
+       "condition green"
+      ]
+     }
+    }
+   ],
+   "as": "a"
+  },
+  {
+   "line": "Red ALERT on deck two"
+  },
+  {
+   "line": "just talk"
+  },
+  {
+   "line": "Battle Stations!"
+  },
+  {
+   "info": true
+  },
+  {
+   "all": true
+  },
+  {
+   "call": [
+    "close"
+   ]
+  },
+  {
+   "line": "alert after close"
+  },
+  {
+   "all": true
+  }
+ ],
+ "expect": [
+  {
+   "n": 1,
+   "op": "step"
+  },
+  {
+   "info": {
+    "builtIn": false,
+    "createdBy": "you",
+    "description": "",
+    "dock": "right",
+    "icon": "",
+    "id": "ship-alerts",
+    "installed": true,
+    "kind": "log",
+    "name": "Ship Alerts",
+    "on": false,
+    "onAll": false,
+    "owner": "script",
+    "package": "",
+    "region": "right",
+    "rules": {},
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "source": "script",
+    "title": "Ship Alerts",
+    "version": "",
+    "world": ""
+   },
+   "op": "register"
+  },
+  {
+   "op": "line.listen"
+  },
+  {
+   "id": "ship-alerts",
+   "op": "change",
+   "type": "add"
+  },
+  {
+   "op": "data.set",
+   "path": "CW_ship-alerts",
+   "value": {
+    "rows": []
+   }
+  },
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "bind": {
+           "rows": "data:CW_ship-alerts.rows"
+          },
+          "id": "cw-ship-alerts:lines",
+          "layout": {
+           "weight": 1
+          },
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "label": "Ship Alerts",
+           "role": "messages"
+          },
+          "widget": "console"
+         }
+        ],
+        "id": "cw-ship-alerts:body",
+        "layout": {
+         "dir": "col",
+         "gap": "6px",
+         "weight": 1
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "props": {
+         "label": "Ship Alerts",
+         "role": "widget log"
+        },
+        "widget": "stack"
+       }
+      ],
+      "id": "cw-ship-alerts",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:widget.ship-alerts",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window",
+   "spec": {
+    "dock": "right",
+    "id": "widget.ship-alerts",
+    "label": "Ship Alerts",
+    "role": "log",
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "surface": "dock",
+    "title": "Ship Alerts"
+   }
+  },
+  {
+   "info": {
+    "builtIn": false,
+    "createdBy": "you",
+    "description": "",
+    "dock": "right",
+    "icon": "",
+    "id": "ship-alerts",
+    "installed": true,
+    "kind": "log",
+    "name": "Ship Alerts",
+    "on": true,
+    "onAll": false,
+    "owner": "script",
+    "package": "",
+    "region": "right",
+    "rules": {},
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "source": "script",
+    "title": "Ship Alerts",
+    "version": "",
+    "world": ""
+   },
+   "op": "update"
+  },
+  {
+   "id": "ship-alerts",
+   "op": "change",
+   "type": "show"
+  },
+  {
+   "n": 2,
+   "op": "step"
+  },
+  {
+   "id": "widget.ship-alerts",
+   "name": "close",
+   "op": "wm.op"
+  },
+  {
+   "op": "data.set",
+   "path": "CW_ship-alerts",
+   "value": {
+    "rows": []
+   }
+  },
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "bind": {
+           "rows": "data:CW_ship-alerts.rows"
+          },
+          "id": "cw-ship-alerts:lines",
+          "layout": {
+           "weight": 1
+          },
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "label": "Ship Alerts",
+           "role": "messages"
+          },
+          "widget": "console"
+         }
+        ],
+        "id": "cw-ship-alerts:body",
+        "layout": {
+         "dir": "col",
+         "gap": "6px",
+         "weight": 1
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "props": {
+         "label": "Ship Alerts",
+         "role": "widget log"
+        },
+        "widget": "stack"
+       }
+      ],
+      "id": "cw-ship-alerts",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:widget.ship-alerts",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window",
+   "spec": {
+    "dock": "right",
+    "id": "widget.ship-alerts",
+    "label": "Ship Alerts",
+    "role": "log",
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "surface": "dock",
+    "title": "Ship Alerts"
+   }
+  },
+  {
+   "op": "data.set",
+   "path": "CW_ship-alerts",
+   "value": {
+    "rows": [
+     {
+      "before": "",
+      "text": "Red ALERT on deck two",
+      "time": "",
+      "who": ""
+     }
+    ]
+   }
+  },
+  {
+   "n": 3,
+   "op": "step"
+  },
+  {
+   "n": 4,
+   "op": "step"
+  },
+  {
+   "op": "data.set",
+   "path": "CW_ship-alerts",
+   "value": {
+    "rows": [
+     {
+      "before": "",
+      "text": "Red ALERT on deck two",
+      "time": "",
+      "who": ""
+     },
+     {
+      "before": "",
+      "text": "Battle Stations!",
+      "time": "",
+      "who": ""
+     }
+    ]
+   }
+  },
+  {
+   "n": 5,
+   "op": "step"
+  },
+  {
+   "info": {
+    "builtIn": false,
+    "createdBy": "you",
+    "description": "",
+    "dock": "right",
+    "icon": "",
+    "id": "ship-alerts",
+    "installed": true,
+    "kind": "log",
+    "name": "Ship Alerts",
+    "on": true,
+    "onAll": false,
+    "owner": "script",
+    "package": "",
+    "region": "right",
+    "rules": {},
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "source": "script",
+    "title": "Ship Alerts",
+    "version": "",
+    "world": ""
+   },
+   "op": "info"
+  },
+  {
+   "n": 6,
+   "op": "step"
+  },
+  {
+   "list": [
+    "ship-alerts"
+   ],
+   "op": "all"
+  },
+  {
+   "n": 7,
+   "op": "step"
+  },
+  {
+   "id": "widget.ship-alerts",
+   "name": "close",
+   "op": "wm.op"
+  },
+  {
+   "op": "line.unlisten"
+  },
+  {
+   "op": "unregister"
+  },
+  {
+   "id": "ship-alerts",
+   "op": "change",
+   "reason": "closed",
+   "type": "remove"
+  },
+  {
+   "n": 8,
+   "op": "step"
+  },
+  {
+   "n": 9,
+   "op": "step"
+  },
+  {
+   "list": [],
+   "op": "all"
+  }
+ ]
+}

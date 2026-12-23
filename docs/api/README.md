@@ -25,8 +25,9 @@ Generated from the LDoc-style comments in `src/` by `tools/apidoc.py`.
 - [mudart](mudart.md): 4 exported names
 - [scope](scope.md): 3 exported names
 - [screen](screen.md): 1 exported names
-- [services](services.md): 18 exported names
+- [services](services.md): 19 exported names
 - [theme](theme.md): 2 exported names
+- [widget](widget.md): 11 exported names
 - [widgets](widgets.md): 31 exported names
 - [window](window.md): 1 exported names
 - [wm](wm.md): 2 exported names

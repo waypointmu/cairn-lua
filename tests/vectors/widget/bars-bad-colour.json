@@ -1,0 +1,40 @@
+{
+ "name": "bars-bad-colour",
+ "steps": [
+  {
+   "make": [
+    "bars",
+    {
+     "id": "b",
+     "bars": [
+      {
+       "id": "hp",
+       "colour": "#ff0000"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "all": true
+  }
+ ],
+ "expect": [
+  {
+   "n": 1,
+   "op": "step"
+  },
+  {
+   "code": "BAD_OPTION",
+   "op": "error"
+  },
+  {
+   "n": 2,
+   "op": "step"
+  },
+  {
+   "list": [],
+   "op": "all"
+  }
+ ]
+}

@@ -1,0 +1,171 @@
+[
+ {
+  "name": "log-ship-alerts",
+  "kind": "log",
+  "spec": {
+   "id": "ship-alerts",
+   "title": "Ship Alerts",
+   "dock": "right"
+  },
+  "layoutId": "cw-ship-alerts",
+  "dataName": "CW_ship-alerts",
+  "windowId": "widget.ship-alerts",
+  "xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<layout xmlns=\"http://waypointmu.net/gmcp-plus/1\" format=\"1\" id=\"cw-ship-alerts\" version=\"1.0.0\">\n  <screen id=\"cw-ship-alerts\" title=\"Ship Alerts\">\n    <vbox id=\"body\" weight=\"1\" gap=\"6px\" style=\"widget log\" label=\"Ship Alerts\">\n      <log id=\"lines\" weight=\"1\" style=\"messages\" label=\"Ship Alerts\" rows=\"{@CW_ship-alerts:rows}\"/>\n    </vbox>\n  </screen>\n</layout>\n",
+  "doc": {
+   "rows": []
+  }
+ },
+ {
+  "name": "log-escapes",
+  "kind": "log",
+  "spec": {
+   "id": "my log!",
+   "title": "A & B <\"c\">",
+   "role": "ooc"
+  },
+  "layoutId": "cw-my_log_",
+  "dataName": "CW_my_log_",
+  "windowId": "widget.my_log_",
+  "xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<layout xmlns=\"http://waypointmu.net/gmcp-plus/1\" format=\"1\" id=\"cw-my_log_\" version=\"1.0.0\">\n  <screen id=\"cw-my_log_\" title=\"A &amp; B &lt;&quot;c&quot;&gt;\">\n    <vbox id=\"body\" weight=\"1\" gap=\"6px\" style=\"widget ooc\" label=\"A &amp; B &lt;&quot;c&quot;&gt;\">\n      <log id=\"lines\" weight=\"1\" style=\"messages\" label=\"A &amp; B &lt;&quot;c&quot;&gt;\" rows=\"{@CW_my_log_:rows}\"/>\n    </vbox>\n  </screen>\n</layout>\n",
+  "doc": {
+   "rows": []
+  }
+ },
+ {
+  "name": "text",
+  "kind": "text",
+  "spec": {
+   "id": "motd",
+   "title": "Message",
+   "text": "hello"
+  },
+  "layoutId": "cw-motd",
+  "dataName": "CW_motd",
+  "windowId": "widget.motd",
+  "xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<layout xmlns=\"http://waypointmu.net/gmcp-plus/1\" format=\"1\" id=\"cw-motd\" version=\"1.0.0\">\n  <screen id=\"cw-motd\" title=\"Message\">\n    <vbox id=\"body\" weight=\"1\" gap=\"6px\" style=\"widget text\" label=\"Message\">\n      <label id=\"text\" weight=\"1\" label=\"Message\" text=\"{@CW_motd:text}\"/>\n    </vbox>\n  </screen>\n</layout>\n",
+  "doc": {
+   "text": "hello"
+  }
+ },
+ {
+  "name": "bars-vitals",
+  "kind": "bars",
+  "spec": {
+   "id": "my-vitals",
+   "title": "Vitals",
+   "dock": "left",
+   "bars": [
+    {
+     "id": "hp",
+     "label": "HP"
+    },
+    {
+     "id": "mana",
+     "label": "Mana",
+     "colour": "mana",
+     "max": 50
+    }
+   ]
+  },
+  "layoutId": "cw-my-vitals",
+  "dataName": "CW_my-vitals",
+  "windowId": "widget.my-vitals",
+  "xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<layout xmlns=\"http://waypointmu.net/gmcp-plus/1\" format=\"1\" id=\"cw-my-vitals\" version=\"1.0.0\">\n  <screen id=\"cw-my-vitals\" title=\"Vitals\">\n    <vbox id=\"body\" weight=\"1\" gap=\"6px\" style=\"widget bars\" label=\"Vitals\">\n      <vbox id=\"bars\" gap=\"4px\" style=\"meters\">\n        <gauge id=\"bar-hp\" text=\"HP\" value=\"{@CW_my-vitals:bars.hp.value}\" max=\"{@CW_my-vitals:bars.hp.max}\"/>\n        <gauge id=\"bar-mana\" text=\"Mana\" style=\"mana\" value=\"{@CW_my-vitals:bars.mana.value}\" max=\"{@CW_my-vitals:bars.mana.max}\"/>\n      </vbox>\n    </vbox>\n  </screen>\n</layout>\n",
+  "doc": {
+   "bars": {
+    "hp": {
+     "value": 0,
+     "max": 100
+    },
+    "mana": {
+     "value": 0,
+     "max": 50
+    }
+   }
+  }
+ },
+ {
+  "name": "list-plain",
+  "kind": "list",
+  "spec": {
+   "id": "targets",
+   "title": "Targets"
+  },
+  "layoutId": "cw-targets",
+  "dataName": "CW_targets",
+  "windowId": "widget.targets",
+  "xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<layout xmlns=\"http://waypointmu.net/gmcp-plus/1\" format=\"1\" id=\"cw-targets\" version=\"1.0.0\">\n  <screen id=\"cw-targets\" title=\"Targets\">\n    <vbox id=\"body\" weight=\"1\" gap=\"6px\" style=\"widget list\" label=\"Targets\">\n      <list id=\"rows\" weight=\"1\" style=\"members\" label=\"Targets\" rows=\"{@CW_targets:rows}\"/>\n    </vbox>\n  </screen>\n</layout>\n",
+  "doc": {
+   "rows": []
+  }
+ },
+ {
+  "name": "list-columns",
+  "kind": "list",
+  "spec": {
+   "id": "who",
+   "title": "Who",
+   "columns": [
+    {
+     "key": "name",
+     "title": "Name"
+    },
+    {
+     "key": "idle"
+    }
+   ]
+  },
+  "layoutId": "cw-who",
+  "dataName": "CW_who",
+  "windowId": "widget.who",
+  "xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<layout xmlns=\"http://waypointmu.net/gmcp-plus/1\" format=\"1\" id=\"cw-who\" version=\"1.0.0\">\n  <screen id=\"cw-who\" title=\"Who\">\n    <vbox id=\"body\" weight=\"1\" gap=\"6px\" style=\"widget list\" label=\"Who\">\n      <table id=\"rows\" weight=\"1\" style=\"members\" label=\"Who\" rows=\"{@CW_who:rows}\" selectable=\"true\">\n        <column key=\"name\" title=\"Name\"/>\n        <column key=\"idle\" title=\"idle\"/>\n      </table>\n    </vbox>\n  </screen>\n</layout>\n",
+  "doc": {
+   "rows": []
+  }
+ },
+ {
+  "name": "buttons-row",
+  "kind": "buttons",
+  "spec": {
+   "id": "quick",
+   "title": "Quick",
+   "dock": "bottom",
+   "items": [
+    {
+     "label": "Look",
+     "send": "look",
+     "tip": "Look around"
+    },
+    {
+     "label": "Score",
+     "send": "score"
+    }
+   ]
+  },
+  "layoutId": "cw-quick",
+  "dataName": "CW_quick",
+  "windowId": "widget.quick",
+  "xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<layout xmlns=\"http://waypointmu.net/gmcp-plus/1\" format=\"1\" id=\"cw-quick\" version=\"1.0.0\">\n  <screen id=\"cw-quick\" title=\"Quick\">\n    <vbox id=\"body\" weight=\"1\" gap=\"6px\" style=\"widget buttons\" label=\"Quick\">\n      <hbox id=\"items\" gap=\"4px\" style=\"actions\">\n        <button id=\"item-1\" text=\"Look\" tip=\"Look around\"/>\n        <button id=\"item-2\" text=\"Score\"/>\n      </hbox>\n    </vbox>\n  </screen>\n</layout>\n",
+  "doc": {}
+ },
+ {
+  "name": "buttons-column",
+  "kind": "buttons",
+  "spec": {
+   "id": "quick-side",
+   "title": "Quick",
+   "dock": "right",
+   "items": [
+    {
+     "label": "North",
+     "send": "n"
+    }
+   ]
+  },
+  "layoutId": "cw-quick-side",
+  "dataName": "CW_quick-side",
+  "windowId": "widget.quick-side",
+  "xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<layout xmlns=\"http://waypointmu.net/gmcp-plus/1\" format=\"1\" id=\"cw-quick-side\" version=\"1.0.0\">\n  <screen id=\"cw-quick-side\" title=\"Quick\">\n    <vbox id=\"body\" weight=\"1\" gap=\"6px\" style=\"widget buttons\" label=\"Quick\">\n      <vbox id=\"items\" gap=\"4px\" style=\"actions\">\n        <button id=\"item-1\" text=\"North\"/>\n      </vbox>\n    </vbox>\n  </screen>\n</layout>\n",
+  "doc": {}
+ }
+]

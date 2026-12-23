@@ -1,0 +1,254 @@
+{
+ "name": "example-ooc",
+ "steps": [
+  {
+   "script": {
+    "js": "cairn.widget.log({ id: \"ooc\", title: \"OOC\", dock: \"right\", match: /^\\[OOC\\]/i });",
+    "lua": "cairn.widget.log{ id = \"ooc\", title = \"OOC\", dock = \"right\", match = \"^%[OOC%]\" }"
+   }
+  },
+  {
+   "line": "[OOC] hi"
+  },
+  {
+   "line": "[ic] hi"
+  },
+  {
+   "all": true
+  }
+ ],
+ "expect": [
+  {
+   "n": 1,
+   "op": "step"
+  },
+  {
+   "op": "line.listen"
+  },
+  {
+   "id": "ooc",
+   "op": "change",
+   "type": "add"
+  },
+  {
+   "op": "data.set",
+   "path": "CW_ooc",
+   "value": {
+    "rows": []
+   }
+  },
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "bind": {
+           "rows": "data:CW_ooc.rows"
+          },
+          "id": "cw-ooc:lines",
+          "layout": {
+           "weight": 1
+          },
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "label": "OOC",
+           "role": "messages"
+          },
+          "widget": "console"
+         }
+        ],
+        "id": "cw-ooc:body",
+        "layout": {
+         "dir": "col",
+         "gap": "6px",
+         "weight": 1
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "props": {
+         "label": "OOC",
+         "role": "widget log"
+        },
+        "widget": "stack"
+       }
+      ],
+      "id": "cw-ooc",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:widget.ooc",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window",
+   "spec": {
+    "dock": "right",
+    "id": "widget.ooc",
+    "label": "OOC",
+    "role": "log",
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "surface": "dock",
+    "title": "OOC"
+   }
+  },
+  {
+   "id": "ooc",
+   "op": "change",
+   "type": "show"
+  },
+  {
+   "n": 2,
+   "op": "step"
+  },
+  {
+   "id": "widget.ooc",
+   "name": "close",
+   "op": "wm.op"
+  },
+  {
+   "op": "data.set",
+   "path": "CW_ooc",
+   "value": {
+    "rows": []
+   }
+  },
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "bind": {
+           "rows": "data:CW_ooc.rows"
+          },
+          "id": "cw-ooc:lines",
+          "layout": {
+           "weight": 1
+          },
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "label": "OOC",
+           "role": "messages"
+          },
+          "widget": "console"
+         }
+        ],
+        "id": "cw-ooc:body",
+        "layout": {
+         "dir": "col",
+         "gap": "6px",
+         "weight": 1
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "props": {
+         "label": "OOC",
+         "role": "widget log"
+        },
+        "widget": "stack"
+       }
+      ],
+      "id": "cw-ooc",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:widget.ooc",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window",
+   "spec": {
+    "dock": "right",
+    "id": "widget.ooc",
+    "label": "OOC",
+    "role": "log",
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "surface": "dock",
+    "title": "OOC"
+   }
+  },
+  {
+   "op": "data.set",
+   "path": "CW_ooc",
+   "value": {
+    "rows": [
+     {
+      "before": "",
+      "text": "[OOC] hi",
+      "time": "",
+      "who": ""
+     }
+    ]
+   }
+  },
+  {
+   "n": 3,
+   "op": "step"
+  },
+  {
+   "n": 4,
+   "op": "step"
+  },
+  {
+   "list": [
+    "ooc"
+   ],
+   "op": "all"
+  }
+ ]
+}

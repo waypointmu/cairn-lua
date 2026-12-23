@@ -4,7 +4,7 @@
 set -e
 here="$(cd "$(dirname "$0")/.." && pwd)"
 src="${1:-$here/../cairn-js/tests/vectors}"
-for set in xml-dom xml layout; do
+for set in xml-dom xml layout widget; do
   rm -rf "$here/tests/vectors/$set"
   mkdir -p "$here/tests/vectors/$set"
   cp "$src/$set"/*.json "$here/tests/vectors/$set/"

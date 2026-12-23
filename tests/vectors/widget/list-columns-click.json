@@ -1,0 +1,193 @@
+{
+ "name": "list-columns-click",
+ "steps": [
+  {
+   "make": [
+    "list",
+    {
+     "id": "who",
+     "title": "Who",
+     "dock": "right",
+     "columns": [
+      {
+       "key": "name",
+       "title": "Name"
+      },
+      {
+       "key": "idle"
+      }
+     ],
+     "send": "finger {text}"
+    }
+   ]
+  },
+  {
+   "call": [
+    "rows",
+    [
+     {
+      "text": "Ann",
+      "name": "Ann",
+      "idle": "1m"
+     },
+     "Bob"
+    ]
+   ]
+  },
+  {
+   "call": [
+    "rows",
+    []
+   ]
+  }
+ ],
+ "expect": [
+  {
+   "n": 1,
+   "op": "step"
+  },
+  {
+   "id": "who",
+   "op": "change",
+   "type": "add"
+  },
+  {
+   "op": "data.set",
+   "path": "CW_who",
+   "value": {
+    "rows": []
+   }
+  },
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "bind": {
+           "rows": "data:CW_who.rows"
+          },
+          "id": "cw-who:rows",
+          "layout": {
+           "weight": 1
+          },
+          "on": [
+           "change",
+           "hide",
+           "select",
+           "show"
+          ],
+          "props": {
+           "columns": [
+            {
+             "key": "name",
+             "title": "Name"
+            },
+            {
+             "key": "idle",
+             "title": "idle"
+            }
+           ],
+           "label": "Who",
+           "role": "members",
+           "rows": [],
+           "selectable": true
+          },
+          "widget": "table"
+         }
+        ],
+        "id": "cw-who:body",
+        "layout": {
+         "dir": "col",
+         "gap": "6px",
+         "weight": 1
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "props": {
+         "label": "Who",
+         "role": "widget list"
+        },
+        "widget": "stack"
+       }
+      ],
+      "id": "cw-who",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:widget.who",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window",
+   "spec": {
+    "dock": "right",
+    "id": "widget.who",
+    "label": "Who",
+    "role": "list",
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "surface": "dock",
+    "title": "Who"
+   }
+  },
+  {
+   "id": "who",
+   "op": "change",
+   "type": "show"
+  },
+  {
+   "n": 2,
+   "op": "step"
+  },
+  {
+   "op": "data.set",
+   "path": "CW_who",
+   "value": {
+    "rows": [
+     {
+      "idle": "1m",
+      "name": "Ann",
+      "text": "Ann"
+     },
+     {
+      "text": "Bob"
+     }
+    ]
+   }
+  },
+  {
+   "n": 3,
+   "op": "step"
+  },
+  {
+   "op": "data.set",
+   "path": "CW_who",
+   "value": {
+    "rows": []
+   }
+  }
+ ]
+}

@@ -1,0 +1,225 @@
+{
+ "name": "from-layout",
+ "registrar": true,
+ "steps": [
+  {
+   "make": [
+    "fromLayout",
+    {
+     "id": "mine",
+     "title": "Mine",
+     "dock": "right",
+     "xml": "<layout format=\"1\" id=\"mine\" version=\"1.0.0\"><screen id=\"s\"><vbox id=\"root\"><label id=\"name\" text=\"{@MyData:name}\"/></vbox></screen></layout>",
+     "bindings": {
+      "MyData": {
+       "name": "Ann"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "call": [
+    "set",
+    "MyData",
+    {
+     "name": "Bob"
+    }
+   ]
+  },
+  {
+   "info": true
+  }
+ ],
+ "expect": [
+  {
+   "n": 1,
+   "op": "step"
+  },
+  {
+   "info": {
+    "builtIn": false,
+    "createdBy": "you",
+    "description": "",
+    "dock": "right",
+    "icon": "",
+    "id": "mine",
+    "installed": true,
+    "kind": "layout",
+    "name": "Mine",
+    "on": false,
+    "onAll": false,
+    "owner": "script",
+    "package": "",
+    "region": "right",
+    "rules": {},
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "source": "script",
+    "title": "Mine",
+    "version": "",
+    "world": ""
+   },
+   "op": "register"
+  },
+  {
+   "id": "mine",
+   "op": "change",
+   "type": "add"
+  },
+  {
+   "op": "data.set",
+   "path": "MyData",
+   "value": {
+    "name": "Ann"
+   }
+  },
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "bind": {
+           "text": "data:MyData.name"
+          },
+          "id": "mine:name",
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "widget": "label"
+         }
+        ],
+        "id": "mine:root",
+        "layout": {
+         "dir": "col"
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "widget": "stack"
+       }
+      ],
+      "id": "mine",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:widget.mine",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window",
+   "spec": {
+    "dock": "right",
+    "id": "widget.mine",
+    "label": "Mine",
+    "role": "layout",
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "surface": "dock",
+    "title": "Mine"
+   }
+  },
+  {
+   "info": {
+    "builtIn": false,
+    "createdBy": "you",
+    "description": "",
+    "dock": "right",
+    "icon": "",
+    "id": "mine",
+    "installed": true,
+    "kind": "layout",
+    "name": "Mine",
+    "on": true,
+    "onAll": false,
+    "owner": "script",
+    "package": "",
+    "region": "right",
+    "rules": {},
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "source": "script",
+    "title": "Mine",
+    "version": "",
+    "world": ""
+   },
+   "op": "update"
+  },
+  {
+   "id": "mine",
+   "op": "change",
+   "type": "show"
+  },
+  {
+   "n": 2,
+   "op": "step"
+  },
+  {
+   "op": "data.set",
+   "path": "MyData",
+   "value": {
+    "name": "Bob"
+   }
+  },
+  {
+   "n": 3,
+   "op": "step"
+  },
+  {
+   "info": {
+    "builtIn": false,
+    "createdBy": "you",
+    "description": "",
+    "dock": "right",
+    "icon": "",
+    "id": "mine",
+    "installed": true,
+    "kind": "layout",
+    "name": "Mine",
+    "on": true,
+    "onAll": false,
+    "owner": "script",
+    "package": "",
+    "region": "right",
+    "rules": {},
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "source": "script",
+    "title": "Mine",
+    "version": "",
+    "world": ""
+   },
+   "op": "info"
+  }
+ ]
+}

@@ -1,0 +1,639 @@
+{
+ "name": "lifecycle-replace",
+ "registrar": true,
+ "steps": [
+  {
+   "make": [
+    "log",
+    {
+     "id": "a",
+     "title": "First",
+     "match": {
+      "words": [
+       "x"
+      ]
+     }
+    }
+   ],
+   "as": "first"
+  },
+  {
+   "line": "x one"
+  },
+  {
+   "make": [
+    "log",
+    {
+     "id": "a",
+     "title": "Second",
+     "match": {
+      "words": [
+       "x"
+      ]
+     }
+    }
+   ],
+   "as": "second"
+  },
+  {
+   "line": "x two"
+  },
+  {
+   "all": true
+  },
+  {
+   "use": "first"
+  },
+  {
+   "call": [
+    "add",
+    "ignored by a dead widget"
+   ]
+  }
+ ],
+ "expect": [
+  {
+   "n": 1,
+   "op": "step"
+  },
+  {
+   "info": {
+    "builtIn": false,
+    "createdBy": "you",
+    "description": "",
+    "dock": "right",
+    "icon": "",
+    "id": "a",
+    "installed": true,
+    "kind": "log",
+    "name": "First",
+    "on": false,
+    "onAll": false,
+    "owner": "script",
+    "package": "",
+    "region": "right",
+    "rules": {},
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "source": "script",
+    "title": "First",
+    "version": "",
+    "world": ""
+   },
+   "op": "register"
+  },
+  {
+   "op": "line.listen"
+  },
+  {
+   "id": "a",
+   "op": "change",
+   "type": "add"
+  },
+  {
+   "op": "data.set",
+   "path": "CW_a",
+   "value": {
+    "rows": []
+   }
+  },
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "bind": {
+           "rows": "data:CW_a.rows"
+          },
+          "id": "cw-a:lines",
+          "layout": {
+           "weight": 1
+          },
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "label": "First",
+           "role": "messages"
+          },
+          "widget": "console"
+         }
+        ],
+        "id": "cw-a:body",
+        "layout": {
+         "dir": "col",
+         "gap": "6px",
+         "weight": 1
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "props": {
+         "label": "First",
+         "role": "widget log"
+        },
+        "widget": "stack"
+       }
+      ],
+      "id": "cw-a",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:widget.a",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window",
+   "spec": {
+    "dock": "right",
+    "id": "widget.a",
+    "label": "First",
+    "role": "log",
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "surface": "dock",
+    "title": "First"
+   }
+  },
+  {
+   "info": {
+    "builtIn": false,
+    "createdBy": "you",
+    "description": "",
+    "dock": "right",
+    "icon": "",
+    "id": "a",
+    "installed": true,
+    "kind": "log",
+    "name": "First",
+    "on": true,
+    "onAll": false,
+    "owner": "script",
+    "package": "",
+    "region": "right",
+    "rules": {},
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "source": "script",
+    "title": "First",
+    "version": "",
+    "world": ""
+   },
+   "op": "update"
+  },
+  {
+   "id": "a",
+   "op": "change",
+   "type": "show"
+  },
+  {
+   "n": 2,
+   "op": "step"
+  },
+  {
+   "id": "widget.a",
+   "name": "close",
+   "op": "wm.op"
+  },
+  {
+   "op": "data.set",
+   "path": "CW_a",
+   "value": {
+    "rows": []
+   }
+  },
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "bind": {
+           "rows": "data:CW_a.rows"
+          },
+          "id": "cw-a:lines",
+          "layout": {
+           "weight": 1
+          },
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "label": "First",
+           "role": "messages"
+          },
+          "widget": "console"
+         }
+        ],
+        "id": "cw-a:body",
+        "layout": {
+         "dir": "col",
+         "gap": "6px",
+         "weight": 1
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "props": {
+         "label": "First",
+         "role": "widget log"
+        },
+        "widget": "stack"
+       }
+      ],
+      "id": "cw-a",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:widget.a",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window",
+   "spec": {
+    "dock": "right",
+    "id": "widget.a",
+    "label": "First",
+    "role": "log",
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "surface": "dock",
+    "title": "First"
+   }
+  },
+  {
+   "op": "data.set",
+   "path": "CW_a",
+   "value": {
+    "rows": [
+     {
+      "before": "",
+      "text": "x one",
+      "time": "",
+      "who": ""
+     }
+    ]
+   }
+  },
+  {
+   "n": 3,
+   "op": "step"
+  },
+  {
+   "id": "widget.a",
+   "name": "close",
+   "op": "wm.op"
+  },
+  {
+   "op": "line.unlisten"
+  },
+  {
+   "op": "unregister"
+  },
+  {
+   "id": "a",
+   "op": "change",
+   "reason": "replaced",
+   "type": "remove"
+  },
+  {
+   "info": {
+    "builtIn": false,
+    "createdBy": "you",
+    "description": "",
+    "dock": "right",
+    "icon": "",
+    "id": "a",
+    "installed": true,
+    "kind": "log",
+    "name": "Second",
+    "on": false,
+    "onAll": false,
+    "owner": "script",
+    "package": "",
+    "region": "right",
+    "rules": {},
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "source": "script",
+    "title": "Second",
+    "version": "",
+    "world": ""
+   },
+   "op": "register"
+  },
+  {
+   "op": "line.listen"
+  },
+  {
+   "id": "a",
+   "op": "change",
+   "type": "add"
+  },
+  {
+   "op": "data.set",
+   "path": "CW_a",
+   "value": {
+    "rows": []
+   }
+  },
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "bind": {
+           "rows": "data:CW_a.rows"
+          },
+          "id": "cw-a:lines",
+          "layout": {
+           "weight": 1
+          },
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "label": "Second",
+           "role": "messages"
+          },
+          "widget": "console"
+         }
+        ],
+        "id": "cw-a:body",
+        "layout": {
+         "dir": "col",
+         "gap": "6px",
+         "weight": 1
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "props": {
+         "label": "Second",
+         "role": "widget log"
+        },
+        "widget": "stack"
+       }
+      ],
+      "id": "cw-a",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:widget.a",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window",
+   "spec": {
+    "dock": "right",
+    "id": "widget.a",
+    "label": "Second",
+    "role": "log",
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "surface": "dock",
+    "title": "Second"
+   }
+  },
+  {
+   "info": {
+    "builtIn": false,
+    "createdBy": "you",
+    "description": "",
+    "dock": "right",
+    "icon": "",
+    "id": "a",
+    "installed": true,
+    "kind": "log",
+    "name": "Second",
+    "on": true,
+    "onAll": false,
+    "owner": "script",
+    "package": "",
+    "region": "right",
+    "rules": {},
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "source": "script",
+    "title": "Second",
+    "version": "",
+    "world": ""
+   },
+   "op": "update"
+  },
+  {
+   "id": "a",
+   "op": "change",
+   "type": "show"
+  },
+  {
+   "n": 4,
+   "op": "step"
+  },
+  {
+   "id": "widget.a",
+   "name": "close",
+   "op": "wm.op"
+  },
+  {
+   "op": "data.set",
+   "path": "CW_a",
+   "value": {
+    "rows": []
+   }
+  },
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "bind": {
+           "rows": "data:CW_a.rows"
+          },
+          "id": "cw-a:lines",
+          "layout": {
+           "weight": 1
+          },
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "label": "Second",
+           "role": "messages"
+          },
+          "widget": "console"
+         }
+        ],
+        "id": "cw-a:body",
+        "layout": {
+         "dir": "col",
+         "gap": "6px",
+         "weight": 1
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "props": {
+         "label": "Second",
+         "role": "widget log"
+        },
+        "widget": "stack"
+       }
+      ],
+      "id": "cw-a",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:widget.a",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window",
+   "spec": {
+    "dock": "right",
+    "id": "widget.a",
+    "label": "Second",
+    "role": "log",
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "surface": "dock",
+    "title": "Second"
+   }
+  },
+  {
+   "op": "data.set",
+   "path": "CW_a",
+   "value": {
+    "rows": [
+     {
+      "before": "",
+      "text": "x two",
+      "time": "",
+      "who": ""
+     }
+    ]
+   }
+  },
+  {
+   "n": 5,
+   "op": "step"
+  },
+  {
+   "list": [
+    "a"
+   ],
+   "op": "all"
+  },
+  {
+   "n": 6,
+   "op": "step"
+  },
+  {
+   "n": 7,
+   "op": "step"
+  }
+ ]
+}

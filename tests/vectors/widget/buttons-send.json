@@ -1,0 +1,305 @@
+{
+ "name": "buttons-send",
+ "steps": [
+  {
+   "make": [
+    "buttons",
+    {
+     "id": "quick",
+     "title": "Quick",
+     "dock": "bottom",
+     "items": [
+      {
+       "label": "Look",
+       "send": "look",
+       "tip": "Look around"
+      },
+      {
+       "label": "Score",
+       "send": "score"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "click": "cw-quick:item-1"
+  },
+  {
+   "click": "cw-quick:item-2"
+  },
+  {
+   "make": [
+    "buttons",
+    {
+     "id": "side",
+     "dock": "left",
+     "items": [
+      {
+       "label": "N",
+       "send": "n"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "expect": [
+  {
+   "n": 1,
+   "op": "step"
+  },
+  {
+   "id": "quick",
+   "op": "change",
+   "type": "add"
+  },
+  {
+   "op": "data.set",
+   "path": "CW_quick",
+   "value": {}
+  },
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "children": [
+           {
+            "id": "cw-quick:item-1",
+            "on": [
+             "change",
+             "click",
+             "hide",
+             "show"
+            ],
+            "props": {
+             "text": "Look",
+             "tip": "Look around"
+            },
+            "widget": "button"
+           },
+           {
+            "id": "cw-quick:item-2",
+            "on": [
+             "change",
+             "click",
+             "hide",
+             "show"
+            ],
+            "props": {
+             "text": "Score"
+            },
+            "widget": "button"
+           }
+          ],
+          "id": "cw-quick:items",
+          "layout": {
+           "dir": "row",
+           "gap": "4px"
+          },
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "role": "actions"
+          },
+          "widget": "stack"
+         }
+        ],
+        "id": "cw-quick:body",
+        "layout": {
+         "dir": "col",
+         "gap": "6px",
+         "weight": 1
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "props": {
+         "label": "Quick",
+         "role": "widget buttons"
+        },
+        "widget": "stack"
+       }
+      ],
+      "id": "cw-quick",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:widget.quick",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window",
+   "spec": {
+    "dock": "bottom",
+    "id": "widget.quick",
+    "label": "Quick",
+    "role": "buttons",
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "surface": "dock",
+    "title": "Quick"
+   }
+  },
+  {
+   "id": "quick",
+   "op": "change",
+   "type": "show"
+  },
+  {
+   "n": 2,
+   "op": "step"
+  },
+  {
+   "op": "send",
+   "text": "look"
+  },
+  {
+   "n": 3,
+   "op": "step"
+  },
+  {
+   "op": "send",
+   "text": "score"
+  },
+  {
+   "n": 4,
+   "op": "step"
+  },
+  {
+   "id": "side",
+   "op": "change",
+   "type": "add"
+  },
+  {
+   "op": "data.set",
+   "path": "CW_side",
+   "value": {}
+  },
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "children": [
+           {
+            "id": "cw-side:item-1",
+            "on": [
+             "change",
+             "click",
+             "hide",
+             "show"
+            ],
+            "props": {
+             "text": "N"
+            },
+            "widget": "button"
+           }
+          ],
+          "id": "cw-side:items",
+          "layout": {
+           "dir": "col",
+           "gap": "4px"
+          },
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "role": "actions"
+          },
+          "widget": "stack"
+         }
+        ],
+        "id": "cw-side:body",
+        "layout": {
+         "dir": "col",
+         "gap": "6px",
+         "weight": 1
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "props": {
+         "label": "side",
+         "role": "widget buttons"
+        },
+        "widget": "stack"
+       }
+      ],
+      "id": "cw-side",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:widget.side",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window",
+   "spec": {
+    "dock": "left",
+    "id": "widget.side",
+    "label": "side",
+    "role": "buttons",
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "surface": "dock",
+    "title": "side"
+   }
+  },
+  {
+   "id": "side",
+   "op": "change",
+   "type": "show"
+  }
+ ]
+}

@@ -1,0 +1,178 @@
+{
+ "name": "lifecycle-show-false-timer",
+ "steps": [
+  {
+   "make": [
+    "text",
+    {
+     "id": "clock",
+     "title": "Clock",
+     "show": false,
+     "timer": 1000,
+     "tick": "count"
+    }
+   ]
+  },
+  {
+   "timer": true
+  },
+  {
+   "timer": true
+  },
+  {
+   "call": [
+    "show"
+   ]
+  },
+  {
+   "call": [
+    "close"
+   ]
+  },
+  {
+   "timer": true
+  }
+ ],
+ "expect": [
+  {
+   "n": 1,
+   "op": "step"
+  },
+  {
+   "ms": 1000,
+   "op": "timer.every"
+  },
+  {
+   "id": "clock",
+   "op": "change",
+   "type": "add"
+  },
+  {
+   "n": 2,
+   "op": "step"
+  },
+  {
+   "n": 3,
+   "op": "step"
+  },
+  {
+   "n": 4,
+   "op": "step"
+  },
+  {
+   "op": "data.set",
+   "path": "CW_clock",
+   "value": {
+    "text": "tick 2"
+   }
+  },
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "bind": {
+           "text": "data:CW_clock.text"
+          },
+          "id": "cw-clock:text",
+          "layout": {
+           "weight": 1
+          },
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "label": "Clock"
+          },
+          "widget": "label"
+         }
+        ],
+        "id": "cw-clock:body",
+        "layout": {
+         "dir": "col",
+         "gap": "6px",
+         "weight": 1
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "props": {
+         "label": "Clock",
+         "role": "widget text"
+        },
+        "widget": "stack"
+       }
+      ],
+      "id": "cw-clock",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:widget.clock",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window",
+   "spec": {
+    "dock": "right",
+    "id": "widget.clock",
+    "label": "Clock",
+    "role": "text",
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "surface": "dock",
+    "title": "Clock"
+   }
+  },
+  {
+   "id": "clock",
+   "op": "change",
+   "type": "show"
+  },
+  {
+   "n": 5,
+   "op": "step"
+  },
+  {
+   "id": "widget.clock",
+   "name": "close",
+   "op": "wm.op"
+  },
+  {
+   "op": "timer.cancel"
+  },
+  {
+   "id": "clock",
+   "op": "change",
+   "reason": "closed",
+   "type": "remove"
+  },
+  {
+   "n": 6,
+   "op": "step"
+  }
+ ]
+}

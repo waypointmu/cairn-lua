@@ -1,0 +1,655 @@
+{
+ "name": "lifecycle-user-close-and-toggle",
+ "registrar": true,
+ "steps": [
+  {
+   "make": [
+    "text",
+    {
+     "id": "t",
+     "title": "T",
+     "text": "hi"
+    }
+   ]
+  },
+  {
+   "userClose": true
+  },
+  {
+   "info": true
+  },
+  {
+   "call": [
+    "set",
+    "while closed"
+   ]
+  },
+  {
+   "toggle": true
+  },
+  {
+   "info": true
+  },
+  {
+   "toggle": false
+  },
+  {
+   "call": [
+    "show"
+   ]
+  },
+  {
+   "call": [
+    "hide"
+   ]
+  },
+  {
+   "call": [
+    "hide"
+   ]
+  }
+ ],
+ "expect": [
+  {
+   "n": 1,
+   "op": "step"
+  },
+  {
+   "info": {
+    "builtIn": false,
+    "createdBy": "you",
+    "description": "",
+    "dock": "right",
+    "icon": "",
+    "id": "t",
+    "installed": true,
+    "kind": "text",
+    "name": "T",
+    "on": false,
+    "onAll": false,
+    "owner": "script",
+    "package": "",
+    "region": "right",
+    "rules": {},
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "source": "script",
+    "title": "T",
+    "version": "",
+    "world": ""
+   },
+   "op": "register"
+  },
+  {
+   "id": "t",
+   "op": "change",
+   "type": "add"
+  },
+  {
+   "op": "data.set",
+   "path": "CW_t",
+   "value": {
+    "text": "hi"
+   }
+  },
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "bind": {
+           "text": "data:CW_t.text"
+          },
+          "id": "cw-t:text",
+          "layout": {
+           "weight": 1
+          },
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "label": "T"
+          },
+          "widget": "label"
+         }
+        ],
+        "id": "cw-t:body",
+        "layout": {
+         "dir": "col",
+         "gap": "6px",
+         "weight": 1
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "props": {
+         "label": "T",
+         "role": "widget text"
+        },
+        "widget": "stack"
+       }
+      ],
+      "id": "cw-t",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:widget.t",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window",
+   "spec": {
+    "dock": "right",
+    "id": "widget.t",
+    "label": "T",
+    "role": "text",
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "surface": "dock",
+    "title": "T"
+   }
+  },
+  {
+   "info": {
+    "builtIn": false,
+    "createdBy": "you",
+    "description": "",
+    "dock": "right",
+    "icon": "",
+    "id": "t",
+    "installed": true,
+    "kind": "text",
+    "name": "T",
+    "on": true,
+    "onAll": false,
+    "owner": "script",
+    "package": "",
+    "region": "right",
+    "rules": {},
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "source": "script",
+    "title": "T",
+    "version": "",
+    "world": ""
+   },
+   "op": "update"
+  },
+  {
+   "id": "t",
+   "op": "change",
+   "type": "show"
+  },
+  {
+   "n": 2,
+   "op": "step"
+  },
+  {
+   "info": {
+    "builtIn": false,
+    "createdBy": "you",
+    "description": "",
+    "dock": "right",
+    "icon": "",
+    "id": "t",
+    "installed": true,
+    "kind": "text",
+    "name": "T",
+    "on": false,
+    "onAll": false,
+    "owner": "script",
+    "package": "",
+    "region": "right",
+    "rules": {},
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "source": "script",
+    "title": "T",
+    "version": "",
+    "world": ""
+   },
+   "op": "update"
+  },
+  {
+   "id": "t",
+   "op": "change",
+   "type": "hide"
+  },
+  {
+   "n": 3,
+   "op": "step"
+  },
+  {
+   "info": {
+    "builtIn": false,
+    "createdBy": "you",
+    "description": "",
+    "dock": "right",
+    "icon": "",
+    "id": "t",
+    "installed": true,
+    "kind": "text",
+    "name": "T",
+    "on": false,
+    "onAll": false,
+    "owner": "script",
+    "package": "",
+    "region": "right",
+    "rules": {},
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "source": "script",
+    "title": "T",
+    "version": "",
+    "world": ""
+   },
+   "op": "info"
+  },
+  {
+   "n": 4,
+   "op": "step"
+  },
+  {
+   "n": 5,
+   "op": "step"
+  },
+  {
+   "op": "data.set",
+   "path": "CW_t",
+   "value": {
+    "text": "while closed"
+   }
+  },
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "bind": {
+           "text": "data:CW_t.text"
+          },
+          "id": "cw-t:text",
+          "layout": {
+           "weight": 1
+          },
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "label": "T"
+          },
+          "widget": "label"
+         }
+        ],
+        "id": "cw-t:body",
+        "layout": {
+         "dir": "col",
+         "gap": "6px",
+         "weight": 1
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "props": {
+         "label": "T",
+         "role": "widget text"
+        },
+        "widget": "stack"
+       }
+      ],
+      "id": "cw-t",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:widget.t",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window",
+   "spec": {
+    "dock": "right",
+    "id": "widget.t",
+    "label": "T",
+    "role": "text",
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "surface": "dock",
+    "title": "T"
+   }
+  },
+  {
+   "info": {
+    "builtIn": false,
+    "createdBy": "you",
+    "description": "",
+    "dock": "right",
+    "icon": "",
+    "id": "t",
+    "installed": true,
+    "kind": "text",
+    "name": "T",
+    "on": true,
+    "onAll": false,
+    "owner": "script",
+    "package": "",
+    "region": "right",
+    "rules": {},
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "source": "script",
+    "title": "T",
+    "version": "",
+    "world": ""
+   },
+   "op": "update"
+  },
+  {
+   "id": "t",
+   "op": "change",
+   "type": "show"
+  },
+  {
+   "n": 6,
+   "op": "step"
+  },
+  {
+   "info": {
+    "builtIn": false,
+    "createdBy": "you",
+    "description": "",
+    "dock": "right",
+    "icon": "",
+    "id": "t",
+    "installed": true,
+    "kind": "text",
+    "name": "T",
+    "on": true,
+    "onAll": false,
+    "owner": "script",
+    "package": "",
+    "region": "right",
+    "rules": {},
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "source": "script",
+    "title": "T",
+    "version": "",
+    "world": ""
+   },
+   "op": "info"
+  },
+  {
+   "n": 7,
+   "op": "step"
+  },
+  {
+   "id": "widget.t",
+   "name": "close",
+   "op": "wm.op"
+  },
+  {
+   "info": {
+    "builtIn": false,
+    "createdBy": "you",
+    "description": "",
+    "dock": "right",
+    "icon": "",
+    "id": "t",
+    "installed": true,
+    "kind": "text",
+    "name": "T",
+    "on": false,
+    "onAll": false,
+    "owner": "script",
+    "package": "",
+    "region": "right",
+    "rules": {},
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "source": "script",
+    "title": "T",
+    "version": "",
+    "world": ""
+   },
+   "op": "update"
+  },
+  {
+   "id": "t",
+   "op": "change",
+   "type": "hide"
+  },
+  {
+   "n": 8,
+   "op": "step"
+  },
+  {
+   "op": "data.set",
+   "path": "CW_t",
+   "value": {
+    "text": "while closed"
+   }
+  },
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "bind": {
+           "text": "data:CW_t.text"
+          },
+          "id": "cw-t:text",
+          "layout": {
+           "weight": 1
+          },
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "label": "T"
+          },
+          "widget": "label"
+         }
+        ],
+        "id": "cw-t:body",
+        "layout": {
+         "dir": "col",
+         "gap": "6px",
+         "weight": 1
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "props": {
+         "label": "T",
+         "role": "widget text"
+        },
+        "widget": "stack"
+       }
+      ],
+      "id": "cw-t",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:widget.t",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window",
+   "spec": {
+    "dock": "right",
+    "id": "widget.t",
+    "label": "T",
+    "role": "text",
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "surface": "dock",
+    "title": "T"
+   }
+  },
+  {
+   "info": {
+    "builtIn": false,
+    "createdBy": "you",
+    "description": "",
+    "dock": "right",
+    "icon": "",
+    "id": "t",
+    "installed": true,
+    "kind": "text",
+    "name": "T",
+    "on": true,
+    "onAll": false,
+    "owner": "script",
+    "package": "",
+    "region": "right",
+    "rules": {},
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "source": "script",
+    "title": "T",
+    "version": "",
+    "world": ""
+   },
+   "op": "update"
+  },
+  {
+   "id": "t",
+   "op": "change",
+   "type": "show"
+  },
+  {
+   "n": 9,
+   "op": "step"
+  },
+  {
+   "id": "widget.t",
+   "name": "close",
+   "op": "wm.op"
+  },
+  {
+   "info": {
+    "builtIn": false,
+    "createdBy": "you",
+    "description": "",
+    "dock": "right",
+    "icon": "",
+    "id": "t",
+    "installed": true,
+    "kind": "text",
+    "name": "T",
+    "on": false,
+    "onAll": false,
+    "owner": "script",
+    "package": "",
+    "region": "right",
+    "rules": {},
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "source": "script",
+    "title": "T",
+    "version": "",
+    "world": ""
+   },
+   "op": "update"
+  },
+  {
+   "id": "t",
+   "op": "change",
+   "type": "hide"
+  },
+  {
+   "n": 10,
+   "op": "step"
+  }
+ ]
+}

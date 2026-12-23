@@ -1,0 +1,507 @@
+{
+ "name": "log-function-who",
+ "steps": [
+  {
+   "make": [
+    "log",
+    {
+     "id": "says",
+     "title": "Says",
+     "dock": "bottom",
+     "match": {
+      "fn": "who"
+     }
+    }
+   ]
+  },
+  {
+   "line": "Ann says: hi"
+  },
+  {
+   "line": "plain"
+  },
+  {
+   "line": "Bob says: yo"
+  },
+  {
+   "make": [
+    "log",
+    {
+     "id": "marks",
+     "title": "Marks",
+     "dock": "left",
+     "match": {
+      "fn": "contains",
+      "arg": "orc"
+     }
+    }
+   ]
+  },
+  {
+   "line": "an orc"
+  }
+ ],
+ "expect": [
+  {
+   "n": 1,
+   "op": "step"
+  },
+  {
+   "op": "line.listen"
+  },
+  {
+   "id": "says",
+   "op": "change",
+   "type": "add"
+  },
+  {
+   "op": "data.set",
+   "path": "CW_says",
+   "value": {
+    "rows": []
+   }
+  },
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "bind": {
+           "rows": "data:CW_says.rows"
+          },
+          "id": "cw-says:lines",
+          "layout": {
+           "weight": 1
+          },
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "label": "Says",
+           "role": "messages"
+          },
+          "widget": "console"
+         }
+        ],
+        "id": "cw-says:body",
+        "layout": {
+         "dir": "col",
+         "gap": "6px",
+         "weight": 1
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "props": {
+         "label": "Says",
+         "role": "widget log"
+        },
+        "widget": "stack"
+       }
+      ],
+      "id": "cw-says",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:widget.says",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window",
+   "spec": {
+    "dock": "bottom",
+    "id": "widget.says",
+    "label": "Says",
+    "role": "log",
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "surface": "dock",
+    "title": "Says"
+   }
+  },
+  {
+   "id": "says",
+   "op": "change",
+   "type": "show"
+  },
+  {
+   "n": 2,
+   "op": "step"
+  },
+  {
+   "id": "widget.says",
+   "name": "close",
+   "op": "wm.op"
+  },
+  {
+   "op": "data.set",
+   "path": "CW_says",
+   "value": {
+    "rows": []
+   }
+  },
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "bind": {
+           "rows": "data:CW_says.rows"
+          },
+          "id": "cw-says:lines",
+          "layout": {
+           "weight": 1
+          },
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "label": "Says",
+           "role": "messages"
+          },
+          "widget": "console"
+         }
+        ],
+        "id": "cw-says:body",
+        "layout": {
+         "dir": "col",
+         "gap": "6px",
+         "weight": 1
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "props": {
+         "label": "Says",
+         "role": "widget log"
+        },
+        "widget": "stack"
+       }
+      ],
+      "id": "cw-says",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:widget.says",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window",
+   "spec": {
+    "dock": "bottom",
+    "id": "widget.says",
+    "label": "Says",
+    "role": "log",
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "surface": "dock",
+    "title": "Says"
+   }
+  },
+  {
+   "op": "data.set",
+   "path": "CW_says",
+   "value": {
+    "rows": [
+     {
+      "before": "",
+      "text": "hi",
+      "time": "",
+      "who": "Ann"
+     }
+    ]
+   }
+  },
+  {
+   "n": 3,
+   "op": "step"
+  },
+  {
+   "n": 4,
+   "op": "step"
+  },
+  {
+   "op": "data.set",
+   "path": "CW_says",
+   "value": {
+    "rows": [
+     {
+      "before": "",
+      "text": "hi",
+      "time": "",
+      "who": "Ann"
+     },
+     {
+      "before": "",
+      "text": "yo",
+      "time": "",
+      "who": "Bob"
+     }
+    ]
+   }
+  },
+  {
+   "n": 5,
+   "op": "step"
+  },
+  {
+   "id": "marks",
+   "op": "change",
+   "type": "add"
+  },
+  {
+   "op": "data.set",
+   "path": "CW_marks",
+   "value": {
+    "rows": []
+   }
+  },
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "bind": {
+           "rows": "data:CW_marks.rows"
+          },
+          "id": "cw-marks:lines",
+          "layout": {
+           "weight": 1
+          },
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "label": "Marks",
+           "role": "messages"
+          },
+          "widget": "console"
+         }
+        ],
+        "id": "cw-marks:body",
+        "layout": {
+         "dir": "col",
+         "gap": "6px",
+         "weight": 1
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "props": {
+         "label": "Marks",
+         "role": "widget log"
+        },
+        "widget": "stack"
+       }
+      ],
+      "id": "cw-marks",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:widget.marks",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window",
+   "spec": {
+    "dock": "left",
+    "id": "widget.marks",
+    "label": "Marks",
+    "role": "log",
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "surface": "dock",
+    "title": "Marks"
+   }
+  },
+  {
+   "id": "marks",
+   "op": "change",
+   "type": "show"
+  },
+  {
+   "n": 6,
+   "op": "step"
+  },
+  {
+   "id": "widget.marks",
+   "name": "close",
+   "op": "wm.op"
+  },
+  {
+   "op": "data.set",
+   "path": "CW_marks",
+   "value": {
+    "rows": []
+   }
+  },
+  {
+   "node": {
+    "children": [
+     {
+      "children": [
+       {
+        "children": [
+         {
+          "bind": {
+           "rows": "data:CW_marks.rows"
+          },
+          "id": "cw-marks:lines",
+          "layout": {
+           "weight": 1
+          },
+          "on": [
+           "change",
+           "hide",
+           "show"
+          ],
+          "props": {
+           "label": "Marks",
+           "role": "messages"
+          },
+          "widget": "console"
+         }
+        ],
+        "id": "cw-marks:body",
+        "layout": {
+         "dir": "col",
+         "gap": "6px",
+         "weight": 1
+        },
+        "on": [
+         "change",
+         "hide",
+         "show"
+        ],
+        "props": {
+         "label": "Marks",
+         "role": "widget log"
+        },
+        "widget": "stack"
+       }
+      ],
+      "id": "cw-marks",
+      "layout": {
+       "dir": "col"
+      },
+      "on": [
+       "change",
+       "hide",
+       "show"
+      ],
+      "widget": "stack"
+     }
+    ],
+    "id": "root:widget.marks",
+    "layout": {
+     "dir": "col"
+    },
+    "on": [
+     "change",
+     "hide",
+     "show"
+    ],
+    "widget": "stack"
+   },
+   "op": "window",
+   "spec": {
+    "dock": "left",
+    "id": "widget.marks",
+    "label": "Marks",
+    "role": "log",
+    "size": {
+     "h": "30%",
+     "w": "26%"
+    },
+    "surface": "dock",
+    "title": "Marks"
+   }
+  },
+  {
+   "op": "data.set",
+   "path": "CW_marks",
+   "value": {
+    "rows": [
+     {
+      "before": "",
+      "text": "* an orc",
+      "time": "",
+      "who": ""
+     }
+    ]
+   }
+  }
+ ]
+}
