@@ -57,7 +57,8 @@ end
 local lineCursor = { text = function() return "a line" end, gag = rec("line.gag") }
 local host = {
   ui = { _raw = ui(), bar = { set = rec("bar.set"), remove = rec("bar.remove", true) },
-    menu = { section = { set = rec("menu.section.set") } },
+    menu = { section = { set = rec("menu.section.set"), remove = rec("menu.section.remove", true) } },
+    commands = { set = rec("commands.set"), remove = rec("commands.remove", true) }, chrome = { info = function() return { platform = "windows", menuStyle = "menubar" } end },
     arrangement = { get = rec("arrangement.get", { a = 1 }), set = rec("arrangement.set"), legacy = rec("arrangement.legacy", {}), capabilities = rec("arrangement.capabilities", {}) },
     target = rec("target", function(a) return { address = a } end) },
   log = H.quietLog,
@@ -145,7 +146,11 @@ cairn.screens.post("layouts", { a = 1 }, "w")
 eq(calls[#calls][2], "layouts", "screens post")
 cairn.bar.set("room", { items = {} })
 eq(cairn.bar.remove("room"), true, "bar remove")
-cairn.menu.section.set({ id = "s", title = "S" })
+cairn.menu.section.set({ id = "s", title = "S", order = 5 })
+assert(cairn.menu.section.remove("s") == true)
+cairn.chrome.commands.set({ id = "c", items = {} })
+assert(cairn.chrome.commands.remove("c") == true)
+assert(cairn.chrome.info().menuStyle == "menubar")
 eq(cairn.arrangement.get({ world = "w" }).a, 1, "arrangement get")
 eq(cairn.exec.run({ path = "/bin/x" }).ok, "/bin/x", "exec run")
 eq(cairn.dialog.available(), true, "dialog available")
